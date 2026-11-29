@@ -9,12 +9,24 @@ Everything a plan is made from apart from the catalogue: the schedule, the goals
 _Avoid_: plan, brief
 
 **Plan**:
-One result of planning: a recipe and a meal size for each meal of the plan period, with the totals and misses that follow. A plan feeds one person.
+One result of planning: a recipe and a meal size for each meal of the plan period, with the totals and misses that follow. A plan feeds one or more eaters.
 _Avoid_: plan result, menu
 
 **Saved plan**:
 A plan that has been kept. At most one plan is unsaved at a time.
 _Avoid_: archived plan, plan result
+
+**Eater**:
+A person a plan feeds. A plan has one or more eaters.
+_Avoid_: user, person, diner, household member
+
+**Planner**:
+The part of the app that makes plans: it picks a recipe and a meal size for each meal so that the goals are met as well as possible.
+_Avoid_: solver, optimiser
+
+**Make a plan**:
+Run the planner on the plan setup and the catalogue.
+_Avoid_: solve, compose, optimise
 
 **Plan period**:
 The consecutive days a plan covers, from one to 31.
@@ -42,6 +54,22 @@ _Avoid_: at least, min meals per day
 **Meal size**:
 How much of its recipe a meal uses, counted in the recipe's portions (for example 1.5 portions), within limits set per recipe.
 _Avoid_: portion, portion size, serving, serving multiplier, multiplier
+
+**Meal size range**:
+The meal sizes the planner aims to keep a recipe's meals within, set per recipe (by default 0.5 to 2 portions).
+_Avoid_: multiplier bounds, from/to
+
+**Meal size step**:
+The step a recipe's meal sizes move in, such as half portions, or any amount.
+_Avoid_: multiplier step
+
+**Meal size ceiling**:
+The meal size a recipe's meals may never go above.
+_Avoid_: hard max, never more than
+
+**Over-size penalty**:
+How much it costs, against the goals, for a meal to go above the top of its recipe's meal size range.
+_Avoid_: serving cap
 
 **Recipe filter**:
 A tag set to Only (keep only recipes with it) or Never (drop recipes with it) for planning.
@@ -192,6 +220,13 @@ _Avoid_: unit factor, density
 A read-only reference table of numbers per food, such as Livsmedelsverket's, that ingredients can be linked to and copy values from. Always written in full.
 _Avoid_: source
 
+**Source food**:
+One food in a data source's table, such as a raw ingredient, a dish or a drink, with its numbers per 100 g. An ingredient can be linked to one.
+_Avoid_: food (alone), source ingredient, ingredient source, entry
+
+**Linked ingredient**:
+An ingredient that keeps a link to the source food it was added from, so it can take updated source values.
+
 **Source value**:
 A data source's number for one of a linked ingredient's attributes, as it was when last copied.
 
@@ -218,6 +253,11 @@ The solver library (`meal_planner/`) uses general optimisation words. Each maps 
 | slot (generated / absent) | Meal (planned / skipped) |
 | min_meals_per_day | Day minimum |
 | serving multiplier | Meal size |
+| min / max multiplier | Meal size range |
+| multiplier step | Meal size step |
+| hard max multiplier | Meal size ceiling |
+| serving cap | Over-size penalty |
+| solve, plan() | Make a plan |
 | derive (all / any) | Inheritance |
 | extra_tags | Manual tags |
 | guardrail | Day guard-rail |
@@ -234,6 +274,8 @@ The web app, The Weekly Table, is laid out like a printed weekly. Its words are 
 | UI | Glossary term |
 |---|---|
 | This week's brief | Plan setup |
+| Compose the week, Make plan | Make a plan |
+| "From" / "To", "In steps", "Never more than" | Meal size range, Meal size step, Meal size ceiling |
 | The Menu | Plan |
 | The archive, Filed | Saved plans, saved |
 | Colophon ("How the week turned out") | The plan's goals met and misses, with its totals |
