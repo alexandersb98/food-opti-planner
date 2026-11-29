@@ -9,7 +9,7 @@ Everything a plan is made from apart from the catalogue: the schedule, the goals
 _Avoid_: plan, brief
 
 **Plan**:
-One result of planning: a recipe and an amount for each meal of the plan period, with the totals and misses that follow.
+One result of planning: a recipe and a meal size for each meal of the plan period, with the totals and misses that follow. A plan feeds one person.
 _Avoid_: plan result, menu
 
 **Saved plan**:
@@ -19,6 +19,29 @@ _Avoid_: archived plan, plan result
 **Plan period**:
 The consecutive days a plan covers, from one to 31.
 _Avoid_: horizon, whole plan, week
+
+**Schedule**:
+The plan period's days and its mealtimes, with the meals that are skipped and each day's minimum.
+
+**Mealtime**:
+A named position in every day, such as Breakfast or Dinner. Its name is only a label.
+_Avoid_: slot, meal, column
+
+**Meal**:
+One mealtime on one day, such as lunch on Monday: what a plan fills with a recipe and a meal size (the solver's slot).
+_Avoid_: slot, cell, place setting, course, dish
+
+**Skipped meal**:
+A meal in the schedule that the plan leaves empty, for example because you eat out.
+_Avoid_: skipped slot, absent slot, out
+
+**Day minimum**:
+The fewest of a day's meals that must get a recipe. Like a Must goal, it has to hold.
+_Avoid_: at least, min meals per day
+
+**Meal size**:
+How much of its recipe a meal uses, counted in the recipe's portions (for example 1.5 portions), within limits set per recipe.
+_Avoid_: portion, portion size, serving, serving multiplier, multiplier
 
 **Recipe filter**:
 A tag set to Only (keep only recipes with it) or Never (drop recipes with it) for planning.
@@ -76,8 +99,16 @@ A number tracked for every ingredient and summed over recipes and plans, such as
 _Avoid_: nutrient (only one kind of attribute), measure
 
 **Ingredient**:
-Something recipes are made of, measured in one unit of its own and holding a value for each attribute.
+Something recipes are made of, measured in its ingredient unit and holding a value for each attribute.
 _Avoid_: food, item
+
+**Ingredient unit**:
+The one unit an ingredient is measured in, which every line of it converts to.
+_Avoid_: own unit, base unit, standard unit
+
+**Pantry**:
+The ingredients you have at home, as opposed to every ingredient you know of.
+_Avoid_: larder, stock, inventory
 
 **Value basis**:
 The amount of an ingredient that its attribute values are given for, such as 100 g.
@@ -87,13 +118,29 @@ _Avoid_: basis amount, reference amount
 An ingredient's number for one attribute, per value basis. A missing value counts as zero.
 
 **Tag**:
-A yes/no label on ingredients, which recipes then get from their ingredients.
+A yes/no label on ingredients, which recipes inherit from their ingredients, or which is put on a recipe by hand.
 _Avoid_: label, category
+
+**Inheritance**:
+A tag's setting for when a recipe inherits it: when all its ingredients have the tag (vegan), or when any ingredient has it (contains nuts).
+_Avoid_: rule, derive rule
+
+**Inherited tag**:
+A tag a recipe has because of its ingredients, under the tag's inheritance.
+_Avoid_: derived tag, auto tag
+
+**Manual tag**:
+A tag put on a recipe by hand, on top of its inherited tags.
+_Avoid_: added tag, extra tag
+
+**Tag group**:
+Tags that mean the same thing and count as one tag, for inheritance and for recipe filters, under one shared inheritance.
+_Avoid_: equivalent tags, synonyms
 
 ## Recipes
 
 **Recipe**:
-A dish with fixed amounts of ingredients for the whole recipe, which serves a number of portions.
+A dish with fixed amounts of ingredients for the whole recipe, which serves a number of portions, and instructions.
 _Avoid_: dish
 
 **Section**:
@@ -102,6 +149,10 @@ An ordered part of a recipe's lines, with an optional heading such as "For the s
 **Line**:
 One amount of one ingredient in a recipe, in a unit that converts to the ingredient's. The same ingredient may appear on several lines.
 _Avoid_: item, ingredient amount
+
+**Instructions**:
+A recipe's cooking steps, as text.
+_Avoid_: method
 
 **Usable recipe**:
 A recipe the planner may pick: it passes the recipe filters and all its lines convert.
@@ -132,7 +183,7 @@ _Avoid_: dimension, unit group
 The unit of each category that new ingredients and attributes start in.
 
 **Conversion**:
-A per-ingredient equivalence between another unit and the ingredient's own, such as "1 dl = 40 g".
+A per-ingredient equivalence between another unit and the ingredient unit, such as "1 dl = 40 g".
 _Avoid_: unit factor, density
 
 ## Data sources
@@ -164,6 +215,11 @@ The solver library (`meal_planner/`) uses general optimisation words. Each maps 
 | weight, weight_below / weight_above | Importance |
 | scope (day / horizon), aggregate (total / average_per_day) | Applies to |
 | horizon | Plan period |
+| slot (generated / absent) | Meal (planned / skipped) |
+| min_meals_per_day | Day minimum |
+| serving multiplier | Meal size |
+| derive (all / any) | Inheritance |
+| extra_tags | Manual tags |
 | guardrail | Day guard-rail |
 | require_tags / exclude_tags | Recipe filter (Only / Never) |
 | eligible recipes | Usable recipe |
@@ -185,3 +241,7 @@ The web app, The Weekly Table, is laid out like a printed weekly. Its words are 
 | The recipe index | Recipes |
 | spread | One recipe's page |
 | rule tag | Recipe filter |
+| place setting, "a place is set" | Meal |
+| "out", "Skipped, eating out" | Skipped meal |
+| course, dish (on The Menu) | Meal |
+| "auto" / "added by hand" (tags) | Inherited tag / Manual tag |
