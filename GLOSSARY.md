@@ -5,11 +5,11 @@ A planner that picks recipes, and how much of each, for the meals of a stretch o
 ## Planning
 
 **Plan setup**:
-Everything a plan is made from apart from the catalogue: the schedule, the goals, the recipe filters and the time allowed. There is one plan setup at a time.
+Everything a plan is made from apart from the catalogue: the eaters, the schedule, the goals, the recipe filters and the time allowed. There is one plan setup at a time.
 _Avoid_: plan, brief
 
 **Plan**:
-One result of planning: a recipe and a meal size for each meal of the plan period, with the totals and misses that follow. A plan feeds one or more eaters.
+One result of planning: a recipe for each meal of the plan period and a meal size for each eater at it, with the totals and misses that follow.
 _Avoid_: plan result, menu
 
 **Saved plan**:
@@ -17,8 +17,16 @@ A plan that has been kept. At most one plan is unsaved at a time.
 _Avoid_: archived plan, plan result
 
 **Eater**:
-A person a plan feeds. A plan has one or more eaters.
+A person a plan feeds, with their own goals, skipped meals and appetite. A plan has one or more eaters.
 _Avoid_: user, person, diner, household member
+
+**Household**:
+All of a plan's eaters together. Household goals are measured on everyone's totals combined.
+_Avoid_: family, everyone
+
+**Appetite**:
+An eater's factor for how much they eat compared with an adult (1), which scales each recipe's meal size range, step and ceiling for them.
+_Avoid_: portion scale, size factor
 
 **Planner**:
 The part of the app that makes plans: it picks a recipe and a meal size for each meal so that the goals are met as well as possible.
@@ -40,19 +48,19 @@ A named position in every day, such as Breakfast or Dinner. Its name is only a l
 _Avoid_: slot, meal, column
 
 **Meal**:
-One mealtime on one day, such as lunch on Monday: what a plan fills with a recipe and a meal size (the solver's slot).
+One mealtime on one day, such as lunch on Monday: what a plan fills with one recipe, shared by the eaters who eat it (the solver's slot).
 _Avoid_: slot, cell, place setting, course, dish
 
 **Skipped meal**:
-A meal in the schedule that the plan leaves empty, for example because you eat out.
+A meal an eater does not eat at home, for example because they eat out. A meal every eater skips gets no recipe.
 _Avoid_: skipped slot, absent slot, out
 
 **Day minimum**:
-The fewest of a day's meals that must get a recipe. Like a Must goal, it has to hold.
+The fewest of an eater's meals on a day that must get a recipe. Like a Must goal, it has to hold.
 _Avoid_: at least, min meals per day
 
 **Meal size**:
-How much of its recipe a meal uses, counted in the recipe's portions (for example 1.5 portions), within limits set per recipe.
+How much of a meal's recipe one eater gets, counted in the recipe's portions (for example 1.5 portions), within the recipe's limits scaled by the eater's appetite.
 _Avoid_: portion, portion size, serving, serving multiplier, multiplier
 
 **Meal size range**:
@@ -85,7 +93,7 @@ The saved plan most recently chosen for use that covers today's date.
 ## Goals
 
 **Goal**:
-A lower and/or upper bound on the total of one attribute: the solver's constraint, as the user states it.
+A lower and/or upper bound on the total of one attribute, for one eater or for the household: the solver's constraint, as the user states it.
 _Avoid_: constraint, target
 
 **Must**:
