@@ -36,6 +36,10 @@ _Avoid_: solver, optimiser
 Run the planner on the plan setup and the catalogue.
 _Avoid_: solve, compose, optimise
 
+**Outcome**:
+How a run of the planner ended. With a plan: proven best (no better plan exists), time ran out or stopped early (the best found so far). Without one: a clash, no usable recipes, too large, no plan in time, or stopped before any plan.
+_Avoid_: status, result, optimal, feasible
+
 **Plan period**:
 The consecutive days a plan covers, from one to 31.
 _Avoid_: horizon, whole plan, week
@@ -266,6 +270,7 @@ The solver library (`meal_planner/`) uses general optimisation words. Each maps 
 | hard max multiplier | Meal size ceiling |
 | serving cap | Over-size penalty |
 | solve, plan() | Make a plan |
+| solve status (optimal / feasible / infeasible / timeout no solution) | Outcome |
 | derive (all / any) | Inheritance |
 | extra_tags | Manual tags |
 | guardrail | Day guard-rail |
@@ -288,6 +293,7 @@ The web app, The Weekly Table, is laid out like a printed weekly. Its words are 
 | The archive, Filed | Saved plans, saved |
 | Colophon ("How the week turned out") | The plan's goals met and misses, with its totals |
 | Editor's note | Clash |
+| stamp ("Best plan") | Outcome (proven best) |
 | The recipe index | Recipes |
 | spread | One recipe's page |
 | rule tag | Recipe filter |
