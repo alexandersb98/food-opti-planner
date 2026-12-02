@@ -17,16 +17,12 @@ A plan that has been kept. At most one plan is unsaved at a time.
 _Avoid_: archived plan, plan result
 
 **Eater**:
-A person a plan feeds, with their own goals, skipped meals and appetite. A plan has one or more eaters.
+A person a plan feeds, with their own goals and skipped meals. A plan has one or more eaters.
 _Avoid_: user, person, diner, household member
 
 **Household**:
 All of a plan's eaters together. Household goals are measured on everyone's totals combined.
 _Avoid_: family, everyone
-
-**Appetite**:
-An eater's factor for how much they eat compared with an adult (1), which scales each recipe's meal size range, step and ceiling for them.
-_Avoid_: portion scale, size factor
 
 **Planner**:
 The part of the app that makes plans: it picks a recipe and a meal size for each meal so that the goals are met as well as possible.
@@ -64,7 +60,7 @@ The fewest of an eater's meals on a day that must get a recipe. Like a Must goal
 _Avoid_: at least, min meals per day
 
 **Meal size**:
-How much of a meal's recipe one eater gets, counted in the recipe's portions (for example 1.5 portions), within the recipe's limits scaled by the eater's appetite.
+How much of a meal's recipe one eater gets, counted in the recipe's portions (for example 1.5 portions), within the recipe's meal size limits, tuned by the planner to that eater's goals.
 _Avoid_: portion, portion size, serving, serving multiplier, multiplier
 
 **Meal size range**:

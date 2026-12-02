@@ -160,6 +160,16 @@ after design review — see decisions #1 and #22 in
     violation report; report the miss and its percent as now, plus the
     penalty it cost.
 
+- **Meal size limits per eater (from the glossary session, 2026-12).**
+  Plans are to feed several eaters, each eater's meal size tuned by their
+  own goals, while a recipe's meal size limits (range, step, ceiling) are
+  set per recipe with a hard floor of 0.5 portions by default. A small
+  child may need less than that floor. Two ways were discussed: an
+  "appetite" factor per eater that scales the recipe's limits (dropped as
+  an odd concept), or each eater's own meal size limits applied on top of
+  the recipe's, the tighter winning. Add one only if children turn out to
+  be squeezed in practice.
+
 ## Deferred from the recipe import design
 
 Left out of
