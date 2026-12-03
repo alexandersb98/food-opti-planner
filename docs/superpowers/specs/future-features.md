@@ -170,6 +170,12 @@ after design review — see decisions #1 and #22 in
   the recipe's, the tighter winning. Add one only if children turn out to
   be squeezed in practice.
 
+- **Finer sharing between eaters (from the glossary session, 2026-12).**
+  Sharing is set per mealtime (Together, Prefer together, Separate; see
+  `docs/adr/0001-plans-feed-several-eaters.md`). Not covered: overriding
+  it for one day ("Friday dinner is separate"), and sharing among only
+  some eaters ("the children eat together").
+
 ## Deferred from the recipe import design
 
 Left out of

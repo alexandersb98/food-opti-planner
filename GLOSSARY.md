@@ -9,7 +9,7 @@ Everything a plan is made from apart from the catalogue: the eaters, the schedul
 _Avoid_: plan, brief
 
 **Plan**:
-One result of planning: a recipe for each meal of the plan period and a meal size for each eater at it, with the totals and misses that follow.
+One result of planning: the dishes to cook over the plan period and each eater's meals from them, with the totals and misses that follow.
 _Avoid_: plan result, menu
 
 **Saved plan**:
@@ -25,7 +25,7 @@ All of a plan's eaters together. Household goals are measured on everyone's tota
 _Avoid_: family, everyone
 
 **Planner**:
-The part of the app that makes plans: it picks a recipe and a meal size for each meal so that the goals are met as well as possible.
+The part of the app that makes plans: it picks the dishes and each eater's meal sizes so that the goals are met as well as possible.
 _Avoid_: solver, optimiser
 
 **Make a plan**:
@@ -48,11 +48,19 @@ A named position in every day, such as Breakfast or Dinner. Its name is only a l
 _Avoid_: slot, meal, column
 
 **Meal**:
-One mealtime on one day, such as lunch on Monday: what a plan fills with one recipe, shared by the eaters who eat it (the solver's slot).
-_Avoid_: slot, cell, place setting, course, dish
+What one eater eats at a mealtime on a day: a dish and a meal size. Two eaters eating Tuesday's dinner together have two meals from one dish.
+_Avoid_: slot, cell, place setting, course, plate
+
+**Dish**:
+One cooking of a recipe, which one or more eaters' meals at the same mealtime on the same day are served from.
+_Avoid_: recipe, course
+
+**Sharing**:
+A mealtime's setting for how many dishes its eaters eat from: Together (one dish, a must), Prefer together (each extra dish counts against the plan, with an importance), or Separate (no preference).
+_Avoid_: shared meal, communal
 
 **Skipped meal**:
-A meal an eater does not eat at home, for example because they eat out. A meal every eater skips gets no recipe.
+An eater having no meal at a mealtime on a day, for example because they eat out. When every eater skips, nothing is cooked.
 _Avoid_: skipped slot, absent slot, out
 
 **Day minimum**:
@@ -60,7 +68,7 @@ The fewest of an eater's meals on a day that must get a recipe. Like a Must goal
 _Avoid_: at least, min meals per day
 
 **Meal size**:
-How much of a meal's recipe one eater gets, counted in the recipe's portions (for example 1.5 portions), within the recipe's meal size limits, tuned by the planner to that eater's goals.
+How much of its dish a meal is, counted in the recipe's portions (for example 1.5 portions), within the recipe's meal size limits, tuned by the planner to the eater's goals.
 _Avoid_: portion, portion size, serving, serving multiplier, multiplier
 
 **Meal size range**:
@@ -176,7 +184,7 @@ _Avoid_: equivalent tags, synonyms
 ## Recipes
 
 **Recipe**:
-A dish with fixed amounts of ingredients for the whole recipe, which serves a number of portions, and instructions.
+How to make a dish: amounts of ingredients that together serve a number of portions, and instructions.
 _Avoid_: dish
 
 **Section**:
@@ -258,7 +266,7 @@ The solver library (`meal_planner/`) uses general optimisation words. Each maps 
 | weight, weight_below / weight_above | Importance |
 | scope (day / horizon), aggregate (total / average_per_day) | Applies to |
 | horizon | Plan period |
-| slot (generated / absent) | Meal (planned / skipped) |
+| slot (generated / absent) | A mealtime on a day (planned / skipped) |
 | min_meals_per_day | Day minimum |
 | serving multiplier | Meal size |
 | min / max multiplier | Meal size range |
@@ -295,5 +303,5 @@ The web app, The Weekly Table, is laid out like a printed weekly. Its words are 
 | rule tag | Recipe filter |
 | place setting, "a place is set" | Meal |
 | "out", "Skipped, eating out" | Skipped meal |
-| course, dish (on The Menu) | Meal |
+| course, dish (on The Menu) | Dish, or a meal from it |
 | "auto" / "added by hand" (tags) | Inherited tag / Manual tag |
