@@ -64,7 +64,7 @@ An eater having no meal at a mealtime on a day, for example because they eat out
 _Avoid_: skipped slot, absent slot, out
 
 **Day minimum**:
-The fewest of an eater's meals on a day that must get a recipe. Like a Must goal, it has to hold.
+The fewest of an eater's meals on a day that must get a recipe. It is a requirement.
 _Avoid_: at least, min meals per day
 
 **Meal size**:
@@ -88,7 +88,7 @@ How much it costs, against the goals, for a meal to go above the top of its reci
 _Avoid_: serving cap
 
 **Recipe filter**:
-A tag set to Only (keep only recipes with it) or Never (drop recipes with it) for planning.
+A tag set to Only (keep only recipes with it) or Never (drop recipes with it), for the household or for one eater. A dish must pass the filters of every eater who eats from it.
 _Avoid_: rule tag, pantry rule
 
 **Time allowed**:
@@ -132,11 +132,19 @@ _Avoid_: normalization reference
 How far a plan falls short of or goes over a Prefer goal's bound (the solver's violation).
 _Avoid_: violation, deviation
 
+**Requirement**:
+Anything a plan must satisfy: a Must goal, a day minimum, Together sharing, or a recipe's meal size limits.
+_Avoid_: rule, hard constraint
+
 **Clash**:
-A smallest set of Must goals and day minimums that cannot all hold at once, shown instead of a plan (the solver's conflict report).
+A smallest set of requirements that cannot all hold at once, shown instead of a plan (the solver's conflict report).
 _Avoid_: conflict, infeasibility
 
 ## Catalogue
+
+**Catalogue**:
+Your ingredients, attributes, tags and recipes: what plans are made from.
+_Avoid_: catalog, library, database
 
 **Attribute**:
 A number tracked for every ingredient and summed over recipes and plans, such as protein, energy or cost. Goals are set on attributes.
@@ -215,9 +223,9 @@ _Avoid_: skipped line
 
 ## Units
 
-**Unit catalogue**:
-The units the app knows, each with an exact factor to its category's base unit. Any other text can still be used as a unit, but converts to nothing.
-_Avoid_: catalog
+**Known units**:
+The units the app can convert between, each with an exact factor to its category's base unit. Any other text can still be used as a unit, but converts to nothing.
+_Avoid_: unit catalogue, unit catalog
 
 **Unit category**:
 A family of units that convert to each other: mass, volume or energy.
