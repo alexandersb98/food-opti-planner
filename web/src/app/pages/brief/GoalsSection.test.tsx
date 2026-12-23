@@ -24,7 +24,7 @@ async function mountGoals(goals: Goal[], server: FakeServer = {}) {
     'POST /api/plan/recipe-count': { body: { usable: 6, total: 8 } },
     ...server,
   })
-  const app = await mountApp('/plan')
+  const app = await mountApp('/plan/goals')
   const section = await screen.findByRole('region', { name: 'The goals' })
   return { ...app, calls, section }
 }

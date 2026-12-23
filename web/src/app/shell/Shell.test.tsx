@@ -65,7 +65,7 @@ test('the Contents list the nine pages in order, with folios and descriptions', 
     ['Settings', 'page 9'],
   ])
   expect(links.map((link) => link.getAttribute('href'))).toEqual(
-    ['/', '/plan', '/plans/new', '/recipes', '/plans', '/ingredients', '/attributes', '/tags', '/settings'],
+    ['/', '/plan/schedule', '/plans/new', '/recipes', '/plans', '/ingredients', '/attributes', '/tags', '/settings'],
   )
   expect(within(links[2]).getByText('The composed week, day by day')).toBeDefined()
   expect(within(links[3]).getByText('Every dish, A to Z')).toBeDefined()
@@ -215,18 +215,8 @@ test('a 401 from a later call leads to the login page, then back here', async ()
 })
 
 test.each([
-  ['/plan/schedule', '/plan?sheet=schedule'],
-  ['/plan/recipes', '/plan?sheet=filters'],
-])('the old link %s opens the brief with its sheet', async (old, brief) => {
-  fakeServer(session)
-  const { router } = await mountApp(old)
-  expect(await screen.findByRole('heading', { level: 1, name: 'Plan the week' })).toBeDefined()
-  expect(where(router)).toBe(brief)
-})
-
-test.each([
   ['/', 'Today', 1, 'Today'],
-  ['/plan', 'Plan the week', 2, 'Plan the week'],
+  ['/plan/schedule', 'When are you eating?', 2, 'Plan the week'],
   ['/plans/new', 'The Menu', 3, 'The Menu'],
   ['/recipes', 'The recipe index', 4, 'Recipes'],
   ['/recipes/import', 'Import a recipe', 4, 'Recipes'],

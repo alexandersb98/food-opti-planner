@@ -159,7 +159,7 @@ test('Discard deletes the unsaved plan and returns to the brief; a failure says 
   await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Discard' }))
   expect(calls.filter((call) => call === 'DELETE /api/plan-results/7')).toHaveLength(2)
   expect(await screen.findByText('Plan discarded.')).toBeDefined()
-  await expectReplacedBy(router, '/plan')
+  await expectReplacedBy(router, '/plan/review')
 })
 
 test('a saved plan is filed in the archive, and Delete asks first naming the plan', async () => {

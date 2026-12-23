@@ -1,61 +1,13 @@
-/* This week's brief, after D2's #plan (prototypes/d2-editorial-refined):
-   the cover, the numbered sections' frame, time allowed and Compose. The
-   sections' own contents bring their own stylesheets. */
+/* The planning steps' content, after D2's #plan (prototypes/d2-editorial-refined):
+   the sections' frame, time allowed and Compose. The sections' own contents
+   bring their own stylesheets; the flow's frame is plan-steps.css. */
 
-/* ---------- cover ---------- */
-/* the cover is base.css's .cover, .cover-title and .standfirst (D2's) */
-
-/* in this brief: four links in a two-by-two table of contents */
-.brief-toc {
-  list-style: none; margin: var(--s5) 0 0; padding: 0;
-  display: grid; grid-template-columns: 1fr 1fr;
-  border-top: 3px double var(--rule-strong);
-}
-.brief-toc li { border-bottom: 1px solid var(--rule); min-width: 0; }
-.brief-toc li:nth-child(odd) { border-right: 1px solid var(--rule); }
-.brief-toc li:nth-last-child(-n+2) { border-bottom: 0; }
-.brief-toc a {
-  display: flex; align-items: baseline; gap: 10px;
-  min-height: var(--touch); padding: 10px 8px 10px 0; text-decoration: none;
-  font-family: var(--serif); font-size: 17px; line-height: 24px;
-}
-.brief-toc li:nth-child(even) a { padding-left: 12px; }
-.brief-toc-no { font-style: italic; color: var(--accent); font-variant-numeric: oldstyle-nums; }
-.brief-toc a:active { background: var(--press); }
-@media (hover: hover) {
-  .brief-toc a:hover { color: var(--accent); }
-}
-@media (max-width: 340px) {
-  .brief-toc { grid-template-columns: 1fr; }
-  .brief-toc li:nth-child(odd) { border-right: 0; }
-  .brief-toc li:nth-child(even) a { padding-left: 0; }
-  .brief-toc li:nth-last-child(2) { border-bottom: 1px solid var(--rule); }
-}
-
-/* ---------- the numbered sections ---------- */
-.brief-section { padding: var(--s6) 0 var(--s2); border-top: 1px solid var(--rule-strong); }
-.brief-section + .brief-section { margin-top: var(--s5); }
-.brief-section-head {
-  display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; column-gap: var(--s3);
-  margin-bottom: var(--s4);
-}
-.brief-section-no {
-  font-family: var(--serif); font-style: italic; font-weight: 300;
-  font-size: var(--fs-h2); line-height: var(--lh-h2); color: var(--accent);
-  font-variant-numeric: oldstyle-nums;
-  font-variation-settings: "opsz" 144;
-}
-.brief-section-title {
-  font-family: var(--serif); font-size: var(--fs-h2); line-height: var(--lh-h2); font-weight: 380;
-  margin: 0; letter-spacing: -.02em; font-variation-settings: "opsz" 96;
-}
-/* reached from "In this brief": focused for screen readers, no ring on a heading */
-.brief-section-title:focus { outline: none; box-shadow: none; }
-.brief-section-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+/* ---------- the sections ---------- */
+.brief-section-action { display: flex; justify-content: flex-end; margin-bottom: var(--s2); }
 .brief-section-intro { color: var(--muted); font-size: var(--fs-sm); line-height: var(--lh-sm); margin-top: var(--s3); max-width: 36em; }
 .brief-section-intro b { color: var(--ink); font-weight: 600; }
 
-/* ---------- 4 time allowed ---------- */
+/* ---------- time allowed ---------- */
 .brief-time-row { display: flex; align-items: center; gap: var(--s4); flex-wrap: wrap; }
 .brief-time-text { flex: 1 1 180px; }
 /* the figure is a field to write in, marked like D2's annotations */

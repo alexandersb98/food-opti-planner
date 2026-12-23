@@ -56,7 +56,7 @@ test('today’s meals come from the plan used for today, asked for by the browse
   expect(screen.getByRole('link', { name: /^Lunch: ?Chili, 1\.5 portions$/ })).toBe(meals[1])
   expect(meals[2]!.textContent).toBe('Dinner: Skipped')
   expect(screen.getByRole('link', { name: /See the whole week/ }).getAttribute('href')).toBe('/plans/3?day=1')
-  expect(screen.getByRole('link', { name: 'Plan a new week' }).getAttribute('href')).toBe('/plan')
+  expect(screen.getByRole('link', { name: 'Plan a new week' }).getAttribute('href')).toBe('/plan/schedule')
   expect(screen.queryByText('Nothing is planned for today.')).toBeNull()
 
   await user.click(meals[1]!)
@@ -128,7 +128,7 @@ test('a solve left running shows as a line, and its plan when it ends', async ()
     'GET /api/plan-results/today': { body: null },
     'POST /api/plan/solve': () => answer,
   })
-  const { user, router } = await mountApp('/plan')
+  const { user, router } = await mountApp('/plan/review')
   const compose = await screen.findByRole('button', { name: /^Compose/ })
   await waitFor(() => expect(compose).toHaveProperty('disabled', false))
   await user.click(compose)
@@ -136,7 +136,7 @@ test('a solve left running shows as a line, and its plan when it ends', async ()
 
   await act(() => router.navigate('/'))
   expect(await screen.findByText('The week is being composed.')).toBeDefined()
-  expect(screen.getByRole('link', { name: 'See how it goes' }).getAttribute('href')).toBe('/plan')
+  expect(screen.getByRole('link', { name: 'See how it goes' }).getAttribute('href')).toBe('/plan/review')
   expect(screen.queryByRole('link', { name: 'Open The Menu' })).toBeNull()
 
   made = true

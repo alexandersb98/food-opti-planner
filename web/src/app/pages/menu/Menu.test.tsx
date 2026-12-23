@@ -267,7 +267,7 @@ test('no unsaved plan and no clash: a blank card that leads to the brief', async
   const card = await screen.findByRole('article', { name: 'The Menu' })
   expect(within(card).getByText('Nothing is on the menu yet. Plan the week to fill it.')).toBeDefined()
   await user.click(within(card).getByRole('link', { name: 'Plan the week' }))
-  expect(router.state.location.pathname).toBe('/plan')
+  expect(router.state.location.pathname).toBe('/plan/schedule')
   expect(calls).not.toContain('GET /api/plan-results/null')
 })
 

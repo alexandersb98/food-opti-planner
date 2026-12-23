@@ -1,5 +1,4 @@
-import { Fragment, useEffect, useId, useRef, useState, type CSSProperties } from 'react'
-import { useSearchParams } from 'react-router'
+import { Fragment, useId, useRef, useState, type CSSProperties } from 'react'
 import type { Plan } from '../../../api/types'
 import { dayLabel } from '../../../dates'
 import type { Translate } from '../../../translator'
@@ -12,10 +11,6 @@ import { ScheduleSheet } from './ScheduleSheet'
 import { isSkipped, longDay, minimumOn, setCell } from './scheduleGrid'
 import { numberWord, richText } from './words'
 import './schedule.css'
-
-/** The value of `?sheet=` that opens the schedule sheet (old `/plan/schedule`
- * links, the Editor's note). */
-const SHEET_PARAM = 'schedule'
 
 /** "Breakfast, Lunch and Dinner". */
 function mealList(t: Translate, names: string[]): string {
@@ -33,13 +28,12 @@ function shortName(name: string, meals: number): string | null {
 }
 
 /**
- * Section 1 of the brief, the schedule (D2's `#plan`): the start, the days
+ * The schedule (D2's `#plan`): the start, the days
  * and the meals in a sentence, and the week as a grid of days by meals,
  * each planned meal a place set and each skipped one "out". A tap on a
  * meal skips or plans it and saves at once (taken back, with a note, when
  * the save fails); a tap on a day opens its "at least" sheet. "Change"
- * opens the schedule sheet (start, days and meal names); so does
- * `?sheet=schedule`, which is then removed from the address.
+ * opens the schedule sheet (start, days and meal names).
  */
 export function ScheduleSection({ plan }: { plan: Plan }) {
   const t = useT()
@@ -56,23 +50,8 @@ export function ScheduleSection({ plan }: { plan: Plan }) {
     opened: number
   } | null>(null)
 
-  const [params, setParams] = useSearchParams()
   const [editing, setEditing] = useState(false)
   const changeRef = useRef<HTMLButtonElement>(null)
-
-  const asked = params.get('sheet') === SHEET_PARAM
-  if (asked && !editing) setEditing(true)
-  useEffect(() => {
-    if (!asked) return
-    setParams(
-      (current) => {
-        const next = new URLSearchParams(current)
-        next.delete('sheet')
-        return next
-      },
-      { replace: true },
-    )
-  }, [asked, setParams])
 
   const { start_date: start, days, meals } = plan
 

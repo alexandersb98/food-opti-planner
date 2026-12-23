@@ -25,7 +25,7 @@ function typedSeconds(text: string): number | null {
 }
 
 /**
- * Section 4 of the brief: how long the planner may think. The figure in
+ * The time allowed: how long the planner may think. The figure in
  * the sentence is a field for any whole number of seconds (saved when it is
  * left or on Enter), and the stepper moves in D2's steps. Each change is
  * saved with the rest of the setup at once, and taken back with a note if

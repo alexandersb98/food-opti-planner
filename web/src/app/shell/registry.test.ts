@@ -16,7 +16,7 @@ test('the Contents pages in order, numbered from 1', () => {
 })
 
 test('each page has its route and its message keys', () => {
-  expect(registry.map(({ path }) => path)).toEqual(['/', '/plan', '/plans/new', '/recipes', '/plans', '/ingredients', '/attributes', '/tags', '/settings'])
+  expect(registry.map(({ path }) => path)).toEqual(['/', '/plan/schedule', '/plans/new', '/recipes', '/plans', '/ingredients', '/attributes', '/tags', '/settings'])
   expect(registryPage('menu')).toMatchObject({
     title: 'shell.pages.menu.title',
     description: 'shell.pages.menu.description',
@@ -30,7 +30,7 @@ test('a Contents page belongs to itself', () => {
 
 test('a detail route belongs to the page that lists it', () => {
   const parents = Object.fromEntries(
-    ['/plans/3', '/recipes/new', '/recipes/import', '/recipes/12', '/ingredients/new', '/ingredients/7', '/settings/data-sources/livsmedelsverket', '/plan/schedule', '/plan/recipes'].map(
+    ['/plans/3', '/recipes/new', '/recipes/import', '/recipes/12', '/ingredients/new', '/ingredients/7', '/settings/data-sources/livsmedelsverket', '/plan', '/plan/schedule', '/plan/goals', '/plan/filters', '/plan/time', '/plan/review', '/plan/recipes'].map(
       (path) => [path, pageFor(path)?.id],
     ),
   )
@@ -42,7 +42,12 @@ test('a detail route belongs to the page that lists it', () => {
     '/ingredients/new': 'ingredients',
     '/ingredients/7': 'ingredients',
     '/settings/data-sources/livsmedelsverket': 'settings',
+    '/plan': 'plan',
     '/plan/schedule': 'plan',
+    '/plan/goals': 'plan',
+    '/plan/filters': 'plan',
+    '/plan/time': 'plan',
+    '/plan/review': 'plan',
     '/plan/recipes': 'plan',
   })
   // the unsaved plan is The Menu itself, not a saved one
@@ -53,4 +58,5 @@ test('a detail route belongs to the page that lists it', () => {
 test('a path the app does not have belongs to no page', () => {
   expect(pageFor('/nowhere')).toBeUndefined()
   expect(pageFor('/recipes/3/extra')).toBeUndefined()
+  expect(pageFor('/plan/nowhere')).toBeUndefined()
 })

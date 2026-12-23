@@ -3,7 +3,6 @@ import { Link } from 'react-router'
 import type { PlanResults } from '../../../api/types'
 import { dateRange } from '../../../dates'
 import { useT } from '../../i18n/i18n'
-import { registryPage } from '../../shell/registry'
 import { buttonClass } from '../../ui/button/Button'
 
 /** The one line Today has for a plan in the making: a solve still running
@@ -13,7 +12,7 @@ export function StatusLine({ solving, unsaved }: { solving: boolean; unsaved: Pl
   const t = useT()
   if (solving) {
     return (
-      <Note to={registryPage('plan').path} link={t('today.solving.open')}>
+      <Note to="/plan/review" link={t('today.solving.open')}>
         {t('today.solving.text')}
       </Note>
     )

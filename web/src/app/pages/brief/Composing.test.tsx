@@ -25,8 +25,8 @@ async function mountBrief(server: FakeServer = {}) {
     'GET /api/recipes': { body: [] },
     ...server,
   })
-  const app = await mountApp('/plan')
-  await screen.findByRole('navigation', { name: 'In this brief' }, { timeout: 3000 })
+  const app = await mountApp('/plan/review')
+  await waitFor(() => expect(composeButton()).toHaveProperty('disabled', false), { timeout: 3000 })
   return { ...app, calls }
 }
 
@@ -161,7 +161,7 @@ test('leaving the brief while it composes and coming back shows the view again',
   await screen.findByRole('dialog', { name: 'Composing the week' })
   await act(() => router.navigate('/recipes'))
   await waitFor(() => expect(view()).toBeNull())
-  await act(() => router.navigate('/plan'))
+  await act(() => router.navigate('/plan/review'))
   const dialog = await screen.findByRole('dialog', { name: 'Composing the week' }, { timeout: 3000 })
   expect(dialog.hasAttribute('open')).toBe(true)
   await solve.answer({ body: { plan: null, failure: 'no_recipes' } })
@@ -225,7 +225,7 @@ test.each([
   })
   await user.click(composeButton())
   const note = await screen.findByRole('alert')
-  expect(where(router)).toBe('/plan')
+  expect(where(router)).toBe('/plan/review')
   expect(note.textContent).toBe(`The week could not be composed. ${text}Dismiss`)
   await user.click(within(note).getByRole('button', { name: 'Dismiss' }))
   expect(screen.queryByRole('alert')).toBeNull()
@@ -252,6 +252,6 @@ test('a note for one solve given up while away is on the brief when the owner co
   await screen.findByRole('dialog', { name: 'Composing the week' })
   await act(() => router.navigate('/recipes'))
   await solve.answer({ body: { plan: null, failure: 'too_large' } })
-  await act(() => router.navigate('/plan'))
+  await act(() => router.navigate('/plan/review'))
   expect((await screen.findByRole('alert', {}, { timeout: 3000 })).textContent).toContain('This week is too large to solve.')
 })

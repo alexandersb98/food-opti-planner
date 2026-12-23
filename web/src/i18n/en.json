@@ -572,9 +572,33 @@
       "across": "{from} {fromMonth} – {to} {toMonth}",
       "oneDay": "{day} {month}"
     },
-    "title": "Plan the {week}",
-    "titleWord": "week",
     "loadFailed": "Could not load the plan.",
+    "steps": {
+      "label": "Planning steps",
+      "next": "Next: {step}",
+      "back": "Back",
+      "composeNow": "Compose now",
+      "schedule": {
+        "name": "Schedule",
+        "title": "When are you eating?"
+      },
+      "goals": {
+        "name": "Goals",
+        "title": "What should the week achieve?"
+      },
+      "filters": {
+        "name": "Filters",
+        "title": "Which recipes may be used?"
+      },
+      "time": {
+        "name": "Time",
+        "title": "How long may the planner think?"
+      },
+      "review": {
+        "name": "Review",
+        "title": "Ready to compose?"
+      }
+    },
     "numbers": {
       "1": "one",
       "2": "two",
@@ -602,7 +626,6 @@
       "must": "none of them Must | one of them Must | {word} of them Must",
       "recipes": "No recipe can be used. | One recipe in play. | {word} recipes in play."
     },
-    "inThisBrief": "In this brief",
     "sections": {
       "schedule": "The schedule",
       "goals": "The goals",

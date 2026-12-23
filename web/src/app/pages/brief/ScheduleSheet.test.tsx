@@ -14,7 +14,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-async function mountBrief(server: FakeServer = {}, path = '/plan') {
+async function mountBrief(server: FakeServer = {}, path = '/plan/schedule') {
   const calls = fakeServer({
     'GET /api/session': 204,
     'GET /api/plan': { body: stored },
@@ -309,11 +309,4 @@ test('what the server refuses shows on its field and the sheet stays open', asyn
   // A later save clears the refusals; any other failure says so.
   await user.click(sheet.button('Done'))
   await waitFor(() => expect(alerts()).toEqual(['Could not save. Try again.']))
-})
-
-test('/plan/schedule opens the brief with the sheet, and the address loses the parameter', async () => {
-  const { router } = await mountBrief({}, '/plan/schedule')
-  expect(await screen.findByRole('dialog', { name: 'The schedule' })).toBeDefined()
-  await waitFor(() => expect(router.state.location.search).toBe(''))
-  expect(router.state.location.pathname).toBe('/plan')
 })

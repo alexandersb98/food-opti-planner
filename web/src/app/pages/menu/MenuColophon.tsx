@@ -89,7 +89,7 @@ export function MenuColophon({ plan }: { plan: PlanResult }) {
     if (!sure) return
     if (!(await act(() => api.DELETE('/api/plan-results/{plan_id}', path), t('common.deleteFailed')))) return
     toast(t('menu.discarded'))
-    await navigate('/plan', { replace: true })
+    await navigate('/plan/review', { replace: true })
   }
 
   async function remove() {

@@ -20,7 +20,7 @@ function countFor(body: unknown): FakeReply {
   return { body: { usable: 200 - 58 * filters.length, total: 200 } }
 }
 
-async function mountBrief(server: FakeServer = {}, path = '/plan') {
+async function mountBrief(server: FakeServer = {}, path = '/plan/filters') {
   const asked: unknown[] = []
   const calls = fakeServer({
     'GET /api/session': 204,
@@ -282,11 +282,4 @@ test('a failed save says so and the sheet stays open', async () => {
   expect(screen.getByRole('dialog', { name: 'Recipe filters' })).toBe(sheet)
   expect(within(sheet).getByRole('button', { name: 'Done' })).toHaveProperty('disabled', false)
   expect(rules()).toEqual(['Never: contains-nuts'])
-})
-
-test('/plan/recipes opens the brief with the sheet, and the address loses the parameter', async () => {
-  const { router } = await mountBrief({}, '/plan/recipes')
-  expect(screen.getByRole('dialog', { name: 'Recipe filters' })).toBeDefined()
-  await waitFor(() => expect(router.state.location.search).toBe(''))
-  expect(router.state.location.pathname).toBe('/plan')
 })

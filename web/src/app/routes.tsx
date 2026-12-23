@@ -1,5 +1,7 @@
 import { redirect, type RouteObject } from 'react-router'
-import { Brief } from './pages/brief/Brief'
+import { PlanSteps } from './pages/brief/PlanSteps'
+import { ReviewStep } from './pages/brief/ReviewStep'
+import { FiltersStep, GoalsStep, ScheduleStep, TimeStep } from './pages/brief/stepPages'
 import { Ingredients } from './pages/ingredients/Ingredients'
 import { Login } from './pages/login/Login'
 import { RecipeIndex } from './pages/recipes/RecipeIndex'
@@ -12,7 +14,7 @@ import { Shell } from './shell/Shell'
  * route, each pointing at its page's file. A page ticket replaces only its
  * own line(s); don't reorder them. The pages' order, folios and running
  * heads come from the page registry (shell/registry.ts). Today (the
- * home page), the brief, the two indexes and the login page are in the main bundle;
+ * home page), the planning steps, the two indexes and the login page are in the main bundle;
  * every other page is a lazy route with its own bundle. */
 export const routes: RouteObject[] = [
   // The type specimen: dev server and tests only, never in a production build.
@@ -28,7 +30,20 @@ export const routes: RouteObject[] = [
     HydrateFallback: () => null,
     children: [
       { index: true, Component: Today },
-      { path: 'plan', Component: Brief },
+      {
+        path: 'plan',
+        Component: PlanSteps,
+        children: [
+          { index: true, loader: () => redirect('/plan/schedule') },
+          { path: 'schedule', Component: ScheduleStep },
+          { path: 'goals', Component: GoalsStep },
+          { path: 'filters', Component: FiltersStep },
+          { path: 'time', Component: TimeStep },
+          { path: 'review', Component: ReviewStep },
+          // an old link to the filters
+          { path: 'recipes', loader: () => redirect('/plan/filters') },
+        ],
+      },
       { path: 'plans/new', lazy: async () => ({ Component: (await import('./pages/menu/Menu')).Menu }) },
       { path: 'plans', lazy: async () => ({ Component: (await import('./pages/archive/Archive')).Archive }) },
       { path: 'plans/:id', lazy: async () => ({ Component: (await import('./pages/menu/Menu')).Menu }) },
@@ -43,9 +58,6 @@ export const routes: RouteObject[] = [
       { path: 'tags', lazy: async () => ({ Component: (await import('./pages/tags/Tags')).Tags }) },
       { path: 'settings', lazy: async () => ({ Component: (await import('./pages/settings/Settings')).Settings }) },
       { path: 'settings/data-sources/:key', lazy: async () => ({ Component: (await import('./pages/data-source/DataSource')).DataSource }) },
-      // Old links to the brief's editors open them as sheets on the brief.
-      { path: 'plan/schedule', loader: () => redirect('/plan?sheet=schedule') },
-      { path: 'plan/recipes', loader: () => redirect('/plan?sheet=filters') },
       { path: '*', Component: NotFound },
     ],
   },

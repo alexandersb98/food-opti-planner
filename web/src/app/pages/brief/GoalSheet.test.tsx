@@ -61,7 +61,7 @@ async function openSheet(toEdit: Goal | null, goals: Goal[] = [protein, energy],
   }
   const putReply: { current: FakeServer[string] | undefined } = { current: put }
   fakeServer({ ...server, 'PUT /api/plan': reply })
-  const app = await mountApp('/plan')
+  const app = await mountApp('/plan/goals')
   const section = await screen.findByRole('region', { name: 'The goals' }, { timeout: 5000 })
   const list = within(section).queryByRole('list')
   const opener = toEdit

@@ -88,7 +88,7 @@ export function Menu() {
   )
 }
 
-/** No unsaved plan and no clash: a blank card that points to the brief. */
+/** No unsaved plan and no clash: a blank card that points to the planning steps. */
 function BlankCard() {
   const t = useT()
   return (
@@ -107,7 +107,7 @@ function BlankCard() {
             <i />
           </div>
           <p className="menu-blank-text">{t('menu.blank')}</p>
-          <Link className={buttonClass({ variant: 'primary' })} to="/plan">
+          <Link className={buttonClass({ variant: 'primary' })} to="/plan/schedule">
             {t('menu.compose')}
           </Link>
         </div>

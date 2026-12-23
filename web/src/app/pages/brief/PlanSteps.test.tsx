@@ -1,7 +1,7 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { PlanFields } from '../../../api/types'
-import { goal, plan } from '../../../test-data'
+import { goal, plan, planResult } from '../../../test-data'
 import { fakeServer, mountApp, type FakeReply, type FakeServer } from '../../test-app'
 import { stepTime } from './TimeSection'
 
@@ -9,8 +9,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function brief(server: FakeServer = {}) {
-  const calls = fakeServer({
+function setup(server: FakeServer = {}) {
+  return fakeServer({
     'GET /api/session': 204,
     'GET /api/plan': { body: plan() },
     'GET /api/attributes': { body: [] },
@@ -20,15 +20,20 @@ function brief(server: FakeServer = {}) {
     'POST /api/plan/recipe-count': { body: { usable: 6, total: 8 } },
     ...server,
   })
-  return calls
 }
 
-async function mountBrief(server: FakeServer = {}) {
-  const calls = brief(server)
-  const app = await mountApp('/plan')
-  await screen.findByRole('navigation', { name: 'In this brief' })
+/** The planning steps at `path`, their data loaded. */
+async function mountStep(path: string, server: FakeServer = {}) {
+  const calls = setup(server)
+  const app = await mountApp(path)
+  await waitFor(() => expect(composeButton()).toHaveProperty('disabled', false))
   return { ...app, calls }
 }
+
+/** "Compose now", or Review's "Compose the week". */
+const composeButton = () => screen.getByRole('button', { name: /^Compose (now|the week)$/ })
+const title = () => screen.getByRole('heading', { level: 1 }).textContent
+const where = (router: Awaited<ReturnType<typeof mountApp>>['router']) => router.state.location.pathname
 
 function standfirst() {
   return document.querySelector('.brief-standfirst')!.textContent
@@ -41,8 +46,107 @@ function held() {
   return { reply: () => reply, release: (answer: FakeReply) => release(answer) }
 }
 
-test('the cover gives the week, the title and the setup in words', async () => {
-  await mountBrief({
+const steps = [
+  ['/plan/schedule', 'Schedule', 'When are you eating?', 'The schedule'],
+  ['/plan/goals', 'Goals', 'What should the week achieve?', 'The goals'],
+  ['/plan/filters', 'Filters', 'Which recipes may be used?', 'Recipe filters'],
+  ['/plan/time', 'Time', 'How long may the planner think?', 'Time allowed'],
+  ['/plan/review', 'Review', 'Ready to compose?', null],
+] as const
+
+test.each(steps)('%s is the step %s, with its own title and only its own content', async (path, name, heading, region) => {
+  await mountStep(path)
+  const links = within(screen.getByRole('navigation', { name: 'Planning steps' })).getAllByRole('link')
+  expect(links.map((link) => [link.getAttribute('href'), link.textContent])).toEqual(steps.map(([to, label]) => [to, label]))
+  expect(links.filter((link) => link.getAttribute('aria-current') === 'step').map((link) => link.textContent)).toEqual([name])
+  expect(title()).toBe(heading)
+  expect(screen.queryAllByRole('heading', { level: 2 })).toEqual([])
+  for (const other of ['The schedule', 'The goals', 'Recipe filters', 'Time allowed']) {
+    expect(screen.queryAllByRole('region', { name: other })).toHaveLength(other === region ? 1 : 0)
+  }
+})
+
+test('Next leads through the steps in order, and Back and the browser lead back', async () => {
+  const { user, router } = await mountStep('/plan/schedule')
+  expect(screen.queryByRole('link', { name: 'Back' })).toBeNull()
+  for (const [path, name] of steps.slice(1)) {
+    await user.click(screen.getByRole('link', { name: `Next: ${name}` }))
+    expect(where(router)).toBe(path)
+  }
+  expect(screen.queryByRole('link', { name: /^Next: / })).toBeNull()
+  await user.click(screen.getByRole('link', { name: 'Back' }))
+  expect(where(router)).toBe('/plan/time')
+  await act(() => router.navigate(-1))
+  expect(where(router)).toBe('/plan/review')
+})
+
+test('the data loads once for the whole flow', async () => {
+  const { user, calls } = await mountStep('/plan/schedule')
+  for (const [, name] of steps.slice(1)) await user.click(screen.getByRole('link', { name: `Next: ${name}` }))
+  await waitFor(() => expect(standfirst()).toContain('Six recipes in play.'))
+  for (const call of ['GET /api/plan', 'GET /api/attributes', 'GET /api/tags', 'POST /api/plan/recipe-count']) {
+    expect(calls.filter((made) => made === call)).toHaveLength(1)
+  }
+})
+
+test.each(steps.slice(0, 4))('%s can compose at once, and opens The Menu', async (path) => {
+  const { user, router } = await mountStep(path, {
+    'POST /api/plan/solve': { body: { plan: planResult({ id: 5 }), failure: null } },
+  })
+  expect(screen.queryByRole('button', { name: 'Compose the week' })).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Compose now' }))
+  await waitFor(() => expect(where(router)).toBe('/plans/new'))
+})
+
+test('moving to another step while a solve runs still opens The Menu', async () => {
+  const solving = held()
+  const { user, router } = await mountStep('/plan/goals', { 'POST /api/plan/solve': solving.reply })
+  await user.click(composeButton())
+  await screen.findByRole('dialog', { name: 'Composing the week' })
+  await act(() => router.navigate('/plan/time'))
+  expect(screen.getByRole('dialog', { name: 'Composing the week' })).toBeDefined()
+  solving.release({ body: { plan: planResult({ id: 5 }), failure: null } })
+  await waitFor(() => expect(where(router)).toBe('/plans/new'))
+})
+
+test('a failed solve shows its note on whichever step is open, until dismissed', async () => {
+  const { user } = await mountStep('/plan/time', { 'POST /api/plan/solve': { body: { plan: null, failure: 'no_recipes' } } })
+  await user.click(composeButton())
+  expect((await screen.findByRole('alert')).textContent).toContain('The week could not be composed.')
+  await user.click(screen.getByRole('link', { name: 'Next: Review' }))
+  expect(screen.getByRole('alert').textContent).toContain('The week could not be composed.')
+  await user.click(screen.getByRole('button', { name: 'Dismiss' }))
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+test('a time out of range is dropped on leaving the step', async () => {
+  const { user, calls } = await mountStep('/plan/time')
+  const field = screen.getByRole('textbox', { name: 'Seconds allowed' })
+  await user.clear(field)
+  await user.type(field, '999')
+  await user.click(screen.getByRole('link', { name: 'Next: Review' }))
+  await user.click(screen.getByRole('link', { name: 'Back' }))
+  expect(screen.getByRole('textbox', { name: 'Seconds allowed' })).toHaveProperty('value', '30')
+  expect(calls).not.toContain('PUT /api/plan')
+})
+
+test.each([
+  ['/plan', '/plan/schedule'],
+  ['/plan/recipes', '/plan/filters'],
+])('%s leads to %s', async (from, to) => {
+  const { router } = await mountStep(from)
+  expect(where(router)).toBe(to)
+})
+
+test('an unknown step is no page', async () => {
+  setup()
+  await mountApp('/plan/nowhere')
+  expect(await screen.findByRole('heading', { level: 1, name: 'No such page' })).toBeDefined()
+  expect(screen.queryByRole('navigation', { name: 'Planning steps' })).toBeNull()
+})
+
+test('Review sums up the week, the setup and the time allowed in words', async () => {
+  await mountStep('/plan/review', {
     'GET /api/plan': {
       body: plan({
         start_date: '2026-09-21',
@@ -57,14 +161,15 @@ test('the cover gives the week, the title and the setup in words', async () => {
       }),
     },
   })
-  expect(screen.getByRole('heading', { level: 1, name: 'Plan the week' })).toBeDefined()
+  expect(title()).toBe('Ready to compose?')
   expect(screen.getByText('Week 39, 21–25 September')).toBeDefined()
   await waitFor(() => expect(standfirst()).toContain('recipes'))
   expect(standfirst()).toBe('Five days, three meals a day: 14 to plan. Four goals, two of them Must. Six recipes in play.')
+  expect(screen.getByText('Up to 30 seconds to think it over.')).toBeDefined()
 })
 
 test('the standfirst says one, none and figures in the singular and the zero cases', async () => {
-  await mountBrief({
+  await mountStep('/plan/review', {
     'GET /api/plan': { body: plan({ start_date: '2026-10-30', days: 1, meals: [{ id: 1, name: 'Dinner' }], goals: [goal({ id: 1, attribute_id: 1, must: true })] }) },
     'POST /api/plan/recipe-count': { body: { usable: 1, total: 8 } },
   })
@@ -74,7 +179,7 @@ test('the standfirst says one, none and figures in the singular and the zero cas
 })
 
 test('the standfirst with nothing to plan, no goals, no usable recipe, and a week across two months', async () => {
-  await mountBrief({
+  await mountStep('/plan/review', {
     'GET /api/plan': {
       body: plan({
         start_date: '2026-09-28',
@@ -93,7 +198,7 @@ test('the standfirst with nothing to plan, no goals, no usable recipe, and a wee
 
 test('the usable count is asked for with the setup’s filters', async () => {
   const asked: unknown[] = []
-  await mountBrief({
+  await mountStep('/plan/review', {
     'GET /api/plan': { body: plan({ tag_filters: [{ tag_id: 2, mode: 'never' }] }) },
     'POST /api/plan/recipe-count': (body) => {
       asked.push(body)
@@ -104,51 +209,25 @@ test('the usable count is asked for with the setup’s filters', async () => {
   expect(asked).toEqual([{ tag_filters: [{ tag_id: 2, mode: 'never' }] }])
 })
 
-test('"In this brief" lists the four sections and moves focus to the one chosen', async () => {
-  const { user } = await mountBrief()
-  const index = screen.getByRole('navigation', { name: 'In this brief' })
-  const links = within(index).getAllByRole('link')
-  expect(links.map((link) => link.textContent)).toEqual(['1The schedule', '2The goals', '3Recipe filters', '4Time allowed'])
-  expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
-    'The schedule',
-    'The goals',
-    'Recipe filters',
-    'Time allowed',
-  ])
-
-  await user.click(within(index).getByRole('link', { name: 'Recipe filters' }))
-  expect(document.activeElement).toBe(screen.getByRole('heading', { level: 2, name: 'Recipe filters' }))
-  await user.click(within(index).getByRole('link', { name: 'Time allowed' }))
-  expect(document.activeElement).toBe(screen.getByRole('heading', { level: 2, name: 'Time allowed' }))
-  expect(screen.getByRole('region', { name: 'Time allowed' })).toBeDefined()
-})
-
-test('a brief that fails to load says so, and Try again loads it', async () => {
-  const calls = brief({ 'GET /api/plan': 500 })
-  const { user } = await mountApp('/plan')
+test('steps that fail to load say so, and Try again loads them', async () => {
+  let broken = true
+  setup({ 'GET /api/plan': () => (broken ? 500 : { body: plan() }) })
+  const { user } = await mountApp('/plan/schedule')
   expect((await screen.findByRole('alert')).textContent).toContain('Could not load the plan.')
-  expect(screen.queryByRole('navigation', { name: 'In this brief' })).toBeNull()
-  expect(screen.getByRole('button', { name: 'Compose the week' })).toHaveProperty('disabled', true)
+  expect(screen.queryByRole('region', { name: 'The schedule' })).toBeNull()
+  expect(composeButton()).toHaveProperty('disabled', true)
 
-  fakeServer({
-    'GET /api/plan': { body: plan() },
-    'GET /api/attributes': { body: [] },
-    'GET /api/tags': { body: [] },
-    'GET /api/plan-results': { body: { unsaved: null, saved: [] } },
-    'GET /api/plan-results/today': { body: null },
-    'POST /api/plan/recipe-count': { body: { usable: 6, total: 8 } },
-  })
+  broken = false
   await user.click(screen.getByRole('button', { name: 'Try again' }))
-  expect(await screen.findByRole('navigation', { name: 'In this brief' })).toBeDefined()
+  expect(await screen.findByRole('region', { name: 'The schedule' })).toBeDefined()
   expect(screen.queryByRole('alert')).toBeNull()
-  expect(screen.getByRole('button', { name: 'Compose the week' })).toHaveProperty('disabled', false)
-  expect(calls).toContain('GET /api/plan')
+  expect(composeButton()).toHaveProperty('disabled', false)
 })
 
 test('the time allowed steps by 5 s up to a minute and by 30 s above, saving the whole setup each time', async () => {
   const stored = plan({ solve_time_limit: 55, skips: [{ day: 2, meal: 1 }] })
   const sent: PlanFields[] = []
-  const { user } = await mountBrief({
+  const { user } = await mountStep('/plan/time', {
     'GET /api/plan': { body: stored },
     'PUT /api/plan': (body) => {
       sent.push(body as PlanFields)
@@ -178,7 +257,7 @@ test('the steps from any value, within 1 to 300 s', () => {
 
 test('any whole number of seconds can be typed; one out of range is explained and not sent', async () => {
   const sent: PlanFields[] = []
-  const { user, calls } = await mountBrief({
+  const { user, calls } = await mountStep('/plan/time', {
     'PUT /api/plan': (body) => {
       sent.push(body as PlanFields)
       return { body: { ...plan(), ...(body as object) } }
@@ -205,7 +284,7 @@ test('any whole number of seconds can be typed; one out of range is explained an
 })
 
 test('a failed save puts the time back and says so; a refused time is explained', async () => {
-  const { user } = await mountBrief({ 'PUT /api/plan': 500 })
+  const { user } = await mountStep('/plan/time', { 'PUT /api/plan': 500 })
   const time = screen.getByRole('group', { name: 'Time allowed' })
   await user.click(within(time).getByRole('button', { name: 'More time' }))
   expect((await screen.findByRole('alert')).textContent).toBe('Could not save. Try again.')
@@ -221,14 +300,14 @@ test('a failed save puts the time back and says so; a refused time is explained'
   expect(field.value).toBe('30')
 })
 
-test('Compose the week tells how many meals it fills, and is disabled while the brief loads', async () => {
-  const setup = held()
-  brief({ 'GET /api/plan': setup.reply })
-  await mountApp('/plan')
+test('Compose the week tells how many meals it fills, and is disabled while the setup loads', async () => {
+  const loading = held()
+  setup({ 'GET /api/plan': loading.reply })
+  await mountApp('/plan/review')
   const compose = await screen.findByRole('button', { name: 'Compose the week' })
   expect(compose).toHaveProperty('disabled', true)
 
-  setup.release({ body: plan({ skips: [{ day: 0, meal: 1 }] }) })
+  loading.release({ body: plan({ skips: [{ day: 0, meal: 1 }] }) })
   await waitFor(() => expect(compose).toHaveProperty('disabled', false))
   expect(compose.getAttribute('aria-describedby')).toBeTruthy()
   expect(document.getElementById(compose.getAttribute('aria-describedby')!)!.textContent).toBe(
@@ -238,7 +317,7 @@ test('Compose the week tells how many meals it fills, and is disabled while the 
 
 test('Compose the week starts the solve, and is disabled while it runs', async () => {
   const solving = held()
-  const { user, calls } = await mountBrief({ 'POST /api/plan/solve': solving.reply })
+  const { user, calls } = await mountStep('/plan/review', { 'POST /api/plan/solve': solving.reply })
   const compose = screen.getByRole('button', { name: 'Compose the week' })
   await user.click(compose)
   await waitFor(() => expect(calls).toContain('POST /api/plan/solve'))
@@ -250,10 +329,10 @@ test('Compose the week starts the solve, and is disabled while it runs', async (
   await waitFor(() => expect(compose).toHaveProperty('disabled', false))
 })
 
-test('Compose the week waits for a time still being saved, so the solve uses it', async () => {
+test('Compose now waits for a time still being saved, so the solve uses it', async () => {
   const saving = held()
   const order: string[] = []
-  const { user } = await mountBrief({
+  const { user } = await mountStep('/plan/time', {
     'PUT /api/plan': (body) => {
       order.push(`save ${(body as PlanFields).solve_time_limit}`)
       return saving.reply()
@@ -264,7 +343,7 @@ test('Compose the week waits for a time still being saved, so the solve uses it'
     },
   })
   await user.click(screen.getByRole('button', { name: 'More time' }))
-  await user.click(screen.getByRole('button', { name: 'Compose the week' }))
+  await user.click(screen.getByRole('button', { name: 'Compose now' }))
   expect(order).toEqual(['save 35'])
   saving.release({ body: plan({ solve_time_limit: 35 }) })
   await waitFor(() => expect(order).toEqual(['save 35', 'solve']))

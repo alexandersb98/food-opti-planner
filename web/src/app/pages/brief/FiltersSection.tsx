@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { useMemo, useRef, useState, type RefObject } from 'react'
+import { Link } from 'react-router'
 import type { Plan, Tag } from '../../../api/types'
 import { useT } from '../../i18n/i18n'
 import type { RecipeCountReader } from '../../hooks/useRecipeCount'
@@ -9,29 +9,23 @@ import { BriefSection } from './BriefSection'
 import { FiltersSheet } from './FiltersSheet'
 import './filters.css'
 
-/** The value of `?sheet=` that opens the filters sheet (old `/plan/recipes`
- * links, the Editor's note). */
-const SHEET_PARAM = 'filters'
-
 /** The id of a filter's rule tag. */
 const ruleId = (tagId: number) => `brief-filter-${tagId}`
 
 /**
- * Section 3 of the brief, the recipe filters: each filter as a rule tag
+ * The recipe filters: each filter as a rule tag
  * ("Never: pork", "Only: weeknight"), how many recipes they leave as the
- * server counts it (the brief's count, for its standfirst too; the sheet
+ * server counts it (the flow's count, for the review too; the sheet
  * asks it again when Done saves new filters), and "See them".
- * "Change" or a rule tag opens the filters sheet; so does `?sheet=filters`,
- * which is then removed from the address.
+ * "Change" or a rule tag opens the filters sheet.
  */
 export function FiltersSection({ plan, tags, count }: { plan: Plan; tags: Tag[]; count: RecipeCountReader }) {
   const t = useT()
-  const [params, setParams] = useSearchParams()
   const [open, setOpen] = useState(false)
   const changeRef = useRef<HTMLButtonElement>(null)
   // The rule tag that opened the sheet (by tag id), which gets focus back
-  // when it closes; "Change" when there is none (opened by "Change" or from
-  // the address) or it is gone (its tag set to Any).
+  // when it closes; "Change" when there is none (opened by "Change")
+  // or it is gone (its tag set to Any).
   const opener = useRef<number | null>(null)
   const returnFocus = useMemo<RefObject<HTMLElement | null>>(
     () => ({
@@ -42,21 +36,6 @@ export function FiltersSection({ plan, tags, count }: { plan: Plan; tags: Tag[];
     }),
     [],
   )
-
-  const asked = params.get('sheet') === SHEET_PARAM
-  if (asked && !open) setOpen(true)
-  useEffect(() => {
-    if (!asked) return
-    opener.current = null
-    setParams(
-      (current) => {
-        const next = new URLSearchParams(current)
-        next.delete('sheet')
-        return next
-      },
-      { replace: true },
-    )
-  }, [asked, setParams])
 
   function openFrom(tagId: number | null) {
     opener.current = tagId
