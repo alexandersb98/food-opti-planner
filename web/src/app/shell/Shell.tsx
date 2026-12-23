@@ -7,6 +7,7 @@ import { Contents, type ContentsClose } from './Contents'
 import { Masthead } from './Masthead'
 import { PageFoot, SkipLink } from './PageTurn'
 import { usePageTurns } from './turning'
+import { planStepIndex } from './planSteps'
 import { pageFor } from './registry'
 import { createRunningHeadOverride, RunningHeadContext } from './runningHead'
 import { loginPath } from './session'
@@ -25,7 +26,10 @@ export function Shell() {
   const [contentsOpen, setContentsOpen] = useState(false)
   const contentsButton = useRef<HTMLButtonElement>(null)
   const main = useRef<HTMLElement>(null)
-  usePageTurns(main, page)
+  // The planning steps have their own Back and Next: turning to a page
+  // either side would leave the flow.
+  const turns = planStepIndex(location.pathname) < 0
+  usePageTurns(main, page, turns)
 
   // A 401 from any later call (login and the session check answer their
   // own) means the session ended: log in again, then come back here.
@@ -68,7 +72,7 @@ export function Shell() {
             />
             <main ref={main} id="page" className="shell-page" tabIndex={-1}>
               <Outlet />
-              {page ? <PageFoot page={page} /> : null}
+              {page ? <PageFoot page={page} turns={turns} /> : null}
             </main>
           </div>
           {contentsOpen ? (

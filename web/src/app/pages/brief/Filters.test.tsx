@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { TagFilter } from '../../../api/types'
 import { plan, tag } from '../../../test-data'
 import { fakeServer, mountApp, type FakeReply, type FakeServer } from '../../test-app'
@@ -7,7 +7,13 @@ import { fakeServer, mountApp, type FakeReply, type FakeServer } from '../../tes
 // Section 3 of the brief, the recipe filters, and its sheet. Ports the Vue
 // RecipeFiltersPage and RecipesCard tests.
 
+// The day the setup starts, so the steps leave its start date alone.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 8, 21, 12) })
+})
+
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
@@ -20,7 +26,7 @@ function countFor(body: unknown): FakeReply {
   return { body: { usable: 200 - 58 * filters.length, total: 200 } }
 }
 
-async function mountBrief(server: FakeServer = {}, path = '/') {
+async function mountBrief(server: FakeServer = {}, path = '/plan/filters') {
   const asked: unknown[] = []
   const calls = fakeServer({
     'GET /api/session': 204,
@@ -282,11 +288,4 @@ test('a failed save says so and the sheet stays open', async () => {
   expect(screen.getByRole('dialog', { name: 'Recipe filters' })).toBe(sheet)
   expect(within(sheet).getByRole('button', { name: 'Done' })).toHaveProperty('disabled', false)
   expect(rules()).toEqual(['Never: contains-nuts'])
-})
-
-test('/plan/recipes opens the brief with the sheet, and the address loses the parameter', async () => {
-  const { router } = await mountBrief({}, '/plan/recipes')
-  expect(screen.getByRole('dialog', { name: 'Recipe filters' })).toBeDefined()
-  await waitFor(() => expect(router.state.location.search).toBe(''))
-  expect(router.state.location.pathname).toBe('/')
 })

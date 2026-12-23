@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { plan, planResult, planSummary } from '../../../test-data'
 import { fakeServer, mountApp, type FakeReply, type FakeServer } from '../../test-app'
 import { isComposed } from '../menu/composed'
@@ -7,6 +7,11 @@ import { isComposed } from '../menu/composed'
 // Composing the week (ticket 20): the view while the solve runs, Cancel,
 // and where each outcome leads. Parity with the Vue PlanPage solve tests
 // and SolveCard.
+
+// The day the setup starts, so the steps leave its start date alone.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 8, 21, 12) })
+})
 
 afterEach(() => {
   vi.useRealTimers()
@@ -25,8 +30,8 @@ async function mountBrief(server: FakeServer = {}) {
     'GET /api/recipes': { body: [] },
     ...server,
   })
-  const app = await mountApp('/')
-  await screen.findByRole('navigation', { name: 'In this brief' }, { timeout: 3000 })
+  const app = await mountApp('/plan/review')
+  await waitFor(() => expect(composeButton()).toHaveProperty('disabled', false), { timeout: 3000 })
   return { ...app, calls }
 }
 
@@ -161,7 +166,7 @@ test('leaving the brief while it composes and coming back shows the view again',
   await screen.findByRole('dialog', { name: 'Composing the week' })
   await act(() => router.navigate('/recipes'))
   await waitFor(() => expect(view()).toBeNull())
-  await act(() => router.navigate('/'))
+  await act(() => router.navigate('/plan/review'))
   const dialog = await screen.findByRole('dialog', { name: 'Composing the week' }, { timeout: 3000 })
   expect(dialog.hasAttribute('open')).toBe(true)
   await solve.answer({ body: { plan: null, failure: 'no_recipes' } })
@@ -179,7 +184,7 @@ test('a plan made opens The Menu from the brief, with its reveal', async () => {
   expect(isComposed(router.state.location.state)).toBe(true)
 })
 
-test('a plan made while the owner is on another page leaves them there; the brief then shows the new plan', async () => {
+test('a plan made while the owner is on another page leaves them there; Today then shows the new plan', async () => {
   const solve = slowSolve()
   const made = planResult({ id: 5, saved: false, saved_at: null })
   const { user, router } = await mountBrief({
@@ -225,7 +230,7 @@ test.each([
   })
   await user.click(composeButton())
   const note = await screen.findByRole('alert')
-  expect(where(router)).toBe('/')
+  expect(where(router)).toBe('/plan/review')
   expect(note.textContent).toBe(`The week could not be composed. ${text}Dismiss`)
   await user.click(within(note).getByRole('button', { name: 'Dismiss' }))
   expect(screen.queryByRole('alert')).toBeNull()
@@ -252,6 +257,6 @@ test('a note for one solve given up while away is on the brief when the owner co
   await screen.findByRole('dialog', { name: 'Composing the week' })
   await act(() => router.navigate('/recipes'))
   await solve.answer({ body: { plan: null, failure: 'too_large' } })
-  await act(() => router.navigate('/'))
+  await act(() => router.navigate('/plan/review'))
   expect((await screen.findByRole('alert', {}, { timeout: 3000 })).textContent).toContain('This week is too large to solve.')
 })

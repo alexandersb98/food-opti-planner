@@ -4,8 +4,8 @@ import { expect, test, type Page } from '@playwright/test'
 // source the server loaded from its fixture file (its page and colour), build
 // a small catalogue and a recipe from it (the unit fields are combo boxes over
 // the unit catalogue), change the unit of an ingredient in use (its basis and
-// recipe amount convert after a question), then compose a week from the brief
-// and file it in the archive, then one that clashes and is fixed from the
+// recipe amount convert after a question), then compose a week through the planning
+// steps and file it in the archive, then one that clashes and is fixed from the
 // Editor's note, then map the source's columns to attributes (and create one
 // from a column), and see what that blocks and clears, then add an ingredient
 // from a source food (search, preview, the source line on its page, mass
@@ -33,6 +33,13 @@ async function openPage(page: Page, name: string, heading = name) {
   const contents = page.getByRole('dialog', { name: 'Contents' })
   await contents.getByRole('link', { name: new RegExp(`^${name}\\b`) }).click()
   await expect(contents).toBeHidden()
+  await expect(title(page)).toHaveText(heading)
+}
+
+/** Opens a planning step: Plan the week in the Contents, then the step's name. */
+async function openStep(page: Page, name: string, heading: string) {
+  await openPage(page, 'Plan the week', 'When are you eating?')
+  await page.getByRole('navigation', { name: 'Planning steps' }).getByRole('link', { name, exact: true }).click()
   await expect(title(page)).toHaveText(heading)
 }
 
@@ -81,7 +88,8 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   await expect(page).toHaveURL(/\/login/)
   await page.getByLabel('Password').fill(password)
   await page.getByRole('button', { name: 'Log in' }).click()
-  await expect(title(page)).toHaveText('This week’s brief')
+  await expect(title(page)).toHaveText('Today')
+  await expect(page.getByText('Nothing is planned for today.')).toBeVisible()
 
   // Settings: the preferred units start at the defaults, and a change is
   // saved, not just shown. It ends as it started: the Oats ingredient below
@@ -523,9 +531,11 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   await expect(page.getByRole('alertdialog')).toContainText('This also removes its values from 1 ingredient')
   await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click()
 
-  // Compose a week. The schedule: two days, changed in its sheet from the
-  // brief.
-  await openPage(page, 'This week’s brief')
+  // Compose a week, step by step from Today. The schedule: two days, changed
+  // in its sheet.
+  await openPage(page, 'Today')
+  await page.getByRole('link', { name: 'Plan a new week' }).click()
+  await expect(title(page)).toHaveText('When are you eating?')
   const schedule = page.getByRole('region', { name: 'The schedule' })
   await schedule.getByRole('button', { name: 'Change the schedule' }).click()
   const scheduleSheet = page.getByRole('dialog', { name: 'The schedule' })
@@ -535,8 +545,9 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   await expect(scheduleSheet).toBeHidden()
   await expect(schedule.getByRole('button', { name: /Set how many meals must be served/ })).toHaveCount(2)
 
-  // A goal: at least 100 kcal of Energy each day, a must. The goals section
+  // A goal: at least 100 kcal of Energy each day, a must. The goals step
   // shows it as a sentence.
+  await page.getByRole('link', { name: 'Next: Goals' }).click()
   const goals = page.getByRole('region', { name: 'The goals' })
   await goals.getByRole('button', { name: 'Add goal' }).click()
   const goalSheet = page.getByRole('dialog', { name: 'Add goal' })
@@ -561,7 +572,8 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   await expect(goals.getByRole('listitem')).toHaveText([/Energy floor/])
 
   // Recipe filters: the sheet counts the recipes the filters leave. Never
-  // vegan leaves none, Only vegan leaves the one; the brief shows the filter.
+  // vegan leaves none, Only vegan leaves the one; the step shows the filter.
+  await page.getByRole('link', { name: 'Next: Filters' }).click()
   const filters = page.getByRole('region', { name: 'Recipe filters' })
   await expect(filters).toContainText('1 of 1 recipe can be used')
   await filters.getByRole('button', { name: 'Change the recipe filters' }).click()
@@ -576,8 +588,13 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   await expect(filters).toContainText('Only: vegan')
   await expect(filters).toContainText('1 of 1 recipe can be used')
 
-  // Compose: the week opens on The Menu with the recipe in every meal, and is
-  // filed in the archive, which returns to the brief.
+  // The time allowed as it is, and the review: the week opens on The Menu with
+  // the recipe in every meal, and is filed in the archive, which leads to Today
+  // with the day's meals.
+  await page.getByRole('link', { name: 'Next: Time' }).click()
+  await page.getByRole('link', { name: 'Next: Review' }).click()
+  await expect(page.getByRole('main')).toContainText('Two days, three meals a day: 6 to plan. One goal, a Must. One recipe in play.')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false)
   await page.getByRole('button', { name: 'Compose the week' }).click()
   const menu = page.getByRole('article', { name: 'The Menu' })
   await expect(menu).toBeVisible({ timeout: 60_000 })
@@ -588,21 +605,23 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   await expect(main).toContainText('Every goal was met.')
   await main.getByRole('button', { name: 'Save to the archive' }).click()
   await expect(page.getByText('Saved to the archive.')).toBeVisible()
-  await expect(title(page)).toHaveText('This week’s brief')
+  await expect(title(page)).toHaveText('Today')
+  await expect(page.getByRole('list', { name: 'Today’s meals' }).getByRole('link', { name: /Porridge/ })).toHaveCount(3)
+  await expect(page.getByRole('link', { name: 'See the whole week' })).toBeVisible()
   await openPage(page, 'The archive')
   await expect(page.getByRole('list', { name: 'Saved plans' }).getByRole('link')).toHaveText([/2 days\. Saved .*Today/])
 
   // A Must goal no meal can meet: at most 10 kcal each day. No plan is
   // possible; the Editor's note names the goal. Made Prefer, Try again
   // composes the plan.
-  await openPage(page, 'This week’s brief')
+  await openStep(page, 'Goals', 'What should the week achieve?')
   await goals.getByRole('button', { name: 'Add goal' }).click()
   await goalSheet.getByRole('textbox', { name: 'Max (kcal)' }).fill('10')
   await goalSheet.getByRole('button', { name: 'Each day' }).click()
   await goalSheet.getByRole('button', { name: 'Must', exact: true }).click()
   await goalSheet.getByRole('button', { name: 'Add goal' }).click()
   await expect(goalSheet).toBeHidden()
-  await page.getByRole('button', { name: 'Compose the week' }).click()
+  await page.getByRole('button', { name: 'Compose now' }).click()
   const note = page.getByRole('article', { name: 'No plan possible' })
   await expect(note).toBeVisible({ timeout: 60_000 })
   await expect(note).toContainText('Editor’s note')
@@ -615,7 +634,7 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   await note.getByRole('button', { name: 'Try again' }).click()
   await expect(menu).toBeVisible({ timeout: 60_000 })
   await expect(menu).toContainText('Best possible plan')
-  await openPage(page, 'This week’s brief')
+  await openStep(page, 'Goals', 'What should the week achieve?')
   await expect(goals.getByRole('listitem').nth(1)).toContainText(/at most 10 kcal/i)
   await expect(goals.getByRole('listitem').nth(1)).toContainText(/prefer/i)
 
@@ -819,7 +838,7 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   // Only vegan is set, so Never TEST Grains contradicts it; a recipe fails
   // that only while the two are one tag.
   const neverGrains = async () => {
-    await openPage(page, 'This week’s brief')
+    await openStep(page, 'Filters', 'Which recipes may be used?')
     await filters.getByRole('button', { name: 'Change the recipe filters' }).click()
     await filterSheet.getByRole('group', { name: 'Filter for TEST Grains' }).getByRole('button', { name: 'Never' }).click()
   }

@@ -1,0 +1,40 @@
+/* The planning steps' frame: the row of step names, the title, the way on. */
+
+.plan-steps { padding-top: var(--s4); }
+.plan-steps ol {
+  list-style: none; margin: 0; padding: 0;
+  display: flex; justify-content: space-between; border-bottom: 1px solid var(--rule-strong);
+}
+.plan-steps a {
+  display: flex; align-items: center; min-height: var(--touch);
+  border-bottom: 3px solid transparent; margin-bottom: -1px;
+  font-family: var(--serif); font-size: 17px; line-height: 24px; color: var(--muted); text-decoration: none; white-space: nowrap;
+}
+.plan-steps a[aria-current] { color: var(--accent); font-style: italic; border-bottom-color: var(--accent); }
+.plan-steps a:active { background: var(--press); }
+@media (hover: hover) {
+  .plan-steps a:hover { color: var(--accent); }
+}
+@media (max-width: 360px) {
+  .plan-steps a { font-size: 15px; }
+}
+
+.plan-step-title { font-size: var(--fs-h1); line-height: var(--lh-h1); margin: var(--s6) 0 var(--s5); }
+/* focused when the step changes, for screen readers: no ring on a heading */
+.plan-step-title:focus { outline: none; box-shadow: none; }
+
+.plan-review .plan-review-week { color: var(--accent); margin-bottom: var(--s3); }
+.plan-review-time { margin-top: var(--s4); }
+
+/* Next leads; Back and Compose now sit under it. */
+.plan-step-foot {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--s3) var(--s4);
+  margin-top: var(--s6);
+}
+.plan-step-next, .plan-step-foot .brief-compose { grid-column: 1 / -1; }
+.plan-step-back { justify-self: start; }
+.plan-step-compose { grid-column: 2; }
+.plan-step-foot .brief-compose { margin-top: 0; }
+
+/* a change that could not be saved, when its step is not there to say so */
+.plan-save-error { margin-bottom: var(--s4); font-size: var(--fs-sm); line-height: var(--lh-sm); font-weight: 500; color: var(--accent); }

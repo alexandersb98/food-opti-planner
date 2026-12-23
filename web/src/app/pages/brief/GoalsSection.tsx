@@ -23,7 +23,7 @@ function splitImportance(goal: Goal): [number, number] | null {
 }
 
 /**
- * Section 2 of the brief (D2's goals as statements): each goal a sentence,
+ * The goals (D2's goals as statements): each goal a sentence,
  * "Between 1 500 and 2 000 kcal energy, as a daily average", tagged Must or
  * Prefer with Prefer's importance as dots, its name when it has one, and
  * marked in red pencil when it is in the last solve's clash. Each goal and

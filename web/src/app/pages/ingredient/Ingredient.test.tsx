@@ -437,10 +437,10 @@ test('the back link returns to the list without saving', async () => {
 test('the running head names the ingredient, on the Ingredients folio', async () => {
   const page = await openForm('/ingredients/7')
   await waitFor(() => expect(within(screen.getByRole('banner')).queryByText('Oats')).not.toBeNull())
-  expect(within(screen.getByRole('banner')).getByText('5')).toBeDefined()
+  expect(within(screen.getByRole('banner')).getByText('6')).toBeDefined()
   page.unmount()
 
   await openForm('/ingredients/new')
   expect(within(screen.getByRole('banner')).getByText('Ingredients')).toBeDefined()
-  expect(within(screen.getByRole('banner')).getByText('5')).toBeDefined()
+  expect(within(screen.getByRole('banner')).getByText('6')).toBeDefined()
 })

@@ -1,11 +1,12 @@
 import { matchPath } from 'react-router'
+import { planSteps } from './planSteps'
 
 // The page registry: the Contents pages in order. The Contents list, the
 // folios (page numbers), the running head, swipe order and turn links all
 // come from it. Complete from the start; page tickets don't edit it (a page
 // that needs another running head uses `useRunningHead`).
 
-export type PageId = 'brief' | 'menu' | 'recipes' | 'archive' | 'ingredients' | 'attributes' | 'tags' | 'settings'
+export type PageId = 'today' | 'plan' | 'menu' | 'recipes' | 'archive' | 'ingredients' | 'attributes' | 'tags' | 'settings'
 
 export interface RegistryPage {
   id: PageId
@@ -21,7 +22,8 @@ export interface RegistryPage {
 }
 
 const order: ReadonlyArray<[PageId, string]> = [
-  ['brief', '/'],
+  ['today', '/'],
+  ['plan', planSteps[0]!.path],
   ['menu', '/plans/new'],
   ['recipes', '/recipes'],
   ['archive', '/plans'],
@@ -52,8 +54,9 @@ export const detailRoutes: ReadonlyArray<{ path: string; page: PageId }> = [
   { path: '/ingredients/new', page: 'ingredients' },
   { path: '/ingredients/:id', page: 'ingredients' },
   { path: '/settings/data-sources/:key', page: 'settings' },
-  { path: '/plan/schedule', page: 'brief' },
-  { path: '/plan/recipes', page: 'brief' },
+  { path: '/plan', page: 'plan' },
+  ...planSteps.slice(1).map(({ path }) => ({ path, page: 'plan' as const })),
+  { path: '/plan/recipes', page: 'plan' },
 ]
 
 const byId = new Map(registry.map((page) => [page.id, page]))

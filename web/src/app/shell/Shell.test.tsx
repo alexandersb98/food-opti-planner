@@ -33,41 +33,42 @@ function runningHead() {
   return within(screen.getByRole('banner'))
 }
 
-test('the masthead has the wordmark, home to the brief, and the running head', async () => {
+test('the masthead has the wordmark, home to Today, and the running head', async () => {
   fakeServer(session)
   const { user, router } = await mountApp('/ingredients')
 
-  const wordmark = await screen.findByRole('link', { name: 'The Weekly Table, go to this week’s brief' })
+  const wordmark = await screen.findByRole('link', { name: 'The Weekly Table, go to Today' })
   expect(wordmark.textContent).toContain('The Weekly Table')
   expect(runningHead().getByText('Ingredients')).toBeDefined()
-  expect(runningHead().getByText('5')).toBeDefined()
+  expect(runningHead().getByText('6')).toBeDefined()
 
   await user.click(wordmark)
   expect(where(router)).toBe('/')
-  expect(await screen.findByRole('heading', { level: 1, name: 'This week’s brief' })).toBeDefined()
+  expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeDefined()
 })
 
-test('the Contents list the eight pages in order, with folios and descriptions', async () => {
+test('the Contents list the nine pages in order, with folios and descriptions', async () => {
   fakeServer(session)
   const { user } = await mountApp('/')
   const contents = await openContents(user)
 
   const links = within(within(contents).getByRole('navigation')).getAllByRole('link')
   expect(links.map((link) => [link.querySelector('.contents-name')?.textContent, within(link).getByText(/^page \d$/).textContent])).toEqual([
-    ['This week’s brief', 'page 1'],
-    ['The Menu', 'page 2'],
-    ['The recipe index', 'page 3'],
-    ['The archive', 'page 4'],
-    ['Ingredients', 'page 5'],
-    ['Attributes', 'page 6'],
-    ['Tags', 'page 7'],
-    ['Settings', 'page 8'],
+    ['Today', 'page 1'],
+    ['Plan the week', 'page 2'],
+    ['The Menu', 'page 3'],
+    ['The recipe index', 'page 4'],
+    ['The archive', 'page 5'],
+    ['Ingredients', 'page 6'],
+    ['Attributes', 'page 7'],
+    ['Tags', 'page 8'],
+    ['Settings', 'page 9'],
   ])
   expect(links.map((link) => link.getAttribute('href'))).toEqual(
-    ['/', '/plans/new', '/recipes', '/plans', '/ingredients', '/attributes', '/tags', '/settings'],
+    ['/', '/plan/schedule', '/plans/new', '/recipes', '/plans', '/ingredients', '/attributes', '/tags', '/settings'],
   )
-  expect(within(links[1]).getByText('The composed week, day by day')).toBeDefined()
-  expect(within(links[2]).getByText('Every dish, A to Z')).toBeDefined()
+  expect(within(links[2]).getByText('The composed week, day by day')).toBeDefined()
+  expect(within(links[3]).getByText('Every dish, A to Z')).toBeDefined()
   // the last thing in the Contents is Log out
   expect(within(contents).getByRole('button', { name: 'Log out' })).toBeDefined()
 })
@@ -97,7 +98,7 @@ test('the Contents open at once, without waiting for the counts', async () => {
   fakeServer({ ...session, 'GET /api/counts': () => new Promise(() => {}) })
   const { user } = await mountApp('/')
   const contents = await openContents(user)
-  expect(within(contents).getAllByRole('link')).toHaveLength(8)
+  expect(within(contents).getAllByRole('link')).toHaveLength(9)
   expect(within(contents).queryByText(/recipes$/)).toBeNull()
 })
 
@@ -214,26 +215,17 @@ test('a 401 from a later call leads to the login page, then back here', async ()
 })
 
 test.each([
-  ['/plan/schedule', '/?sheet=schedule'],
-  ['/plan/recipes', '/?sheet=filters'],
-])('the old link %s opens the brief with its sheet', async (old, brief) => {
-  fakeServer(session)
-  const { router } = await mountApp(old)
-  expect(await screen.findByRole('heading', { level: 1, name: 'This week’s brief' })).toBeDefined()
-  expect(where(router)).toBe(brief)
-})
-
-test.each([
-  ['/', 'This week’s brief', 1, 'This week’s brief'],
-  ['/plans/new', 'The Menu', 2, 'The Menu'],
-  ['/recipes', 'The recipe index', 3, 'Recipes'],
-  ['/recipes/import', 'Import a recipe', 3, 'Recipes'],
-  ['/plans', 'The archive', 4, 'The archive'],
-  ['/plans/3', 'The Menu', 4, 'The archive'],
-  ['/ingredients', 'Ingredients', 5, 'Ingredients'],
-  ['/attributes', 'Attributes', 6, 'Attributes'],
-  ['/tags', 'Tags', 7, 'Tags'],
-  ['/settings', 'Settings', 8, 'Settings'],
+  ['/', 'Today', 1, 'Today'],
+  ['/plan/schedule', 'When are you eating?', 2, 'Plan the week'],
+  ['/plans/new', 'The Menu', 3, 'The Menu'],
+  ['/recipes', 'The recipe index', 4, 'Recipes'],
+  ['/recipes/import', 'Import a recipe', 4, 'Recipes'],
+  ['/plans', 'The archive', 5, 'The archive'],
+  ['/plans/3', 'The Menu', 5, 'The archive'],
+  ['/ingredients', 'Ingredients', 6, 'Ingredients'],
+  ['/attributes', 'Attributes', 7, 'Attributes'],
+  ['/tags', 'Tags', 8, 'Tags'],
+  ['/settings', 'Settings', 9, 'Settings'],
 ])('%s shows its page under the running head %i, %s', async (path, title, folio, run) => {
   fakeServer(session)
   await mountApp(path)
@@ -255,7 +247,7 @@ test('an address the app does not have says so, inside the shell', async () => {
   fakeServer(session)
   await mountApp('/nowhere')
   expect(await screen.findByRole('heading', { level: 1, name: 'No such page' })).toBeDefined()
-  expect(screen.getByRole('link', { name: 'Go to this week’s brief' })).toBeDefined()
+  expect(screen.getByRole('link', { name: 'Go to Today' })).toBeDefined()
   expect(screen.getByRole('button', { name: 'Contents' })).toBeDefined()
 })
 
@@ -265,7 +257,7 @@ test('a toast is announced in the polite status region, then goes', async () => 
   await screen.findByRole('heading', { level: 1 })
   vi.useFakeTimers()
   act(() => toast('Goal changed.'))
-  // The brief behind it may still show its own "Loading…" status, so find
+  // The page behind it may still show its own "Loading…" status, so find
   // the toast's region through its text rather than as the only status.
   const region = screen.getByText('Goal changed.').closest('[role="status"]') as HTMLElement
   expect(region).not.toBeNull()
@@ -289,7 +281,7 @@ test('a page can put its own text in the running head while it is open', async (
   render(<App router={router} />)
   await screen.findByRole('heading', { name: 'Pea soup' })
   expect(runningHead().getByText('Pea soup')).toBeDefined()
-  expect(runningHead().getByText('3')).toBeDefined()
+  expect(runningHead().getByText('4')).toBeDefined()
 
   await act(() => router.navigate('/recipes'))
   expect(runningHead().getByText('Recipes')).toBeDefined()

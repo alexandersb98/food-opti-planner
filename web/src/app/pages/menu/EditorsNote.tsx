@@ -69,7 +69,7 @@ const solveMinimal = () => solve.getSnapshot().clashMinimal
  * D2's "No plan possible"): the rules that clash, each clashing Must goal
  * with its bounds to loosen and Make Prefer, each day whose meals take part
  * with Change the schedule. Try again saves the note's changes, if any, then
- * goes back to the brief and composes the week again; Dismiss closes it.
+ * goes back to the review and composes the week again; Dismiss closes it.
  */
 export function EditorsNote() {
   const t = useT()
@@ -83,8 +83,8 @@ export function EditorsNote() {
   // Here, not in the note: a save that changes a clashing goal starts the
   // note over (its key), and the retry must still run.
   function retry() {
-    // Back to the brief, where the composing view shows while it solves.
-    void navigate('/')
+    // Back to the review, where the composing view shows while it solves.
+    void navigate('/plan/review')
     void compose()
   }
 
@@ -197,7 +197,7 @@ function Note({
                 <p className="enote-detail">
                   {row.atLeast === null ? t('clash.allPlanned') : t('clash.atLeast', row.atLeast)}
                 </p>
-                <Link className={buttonClass({ variant: 'text' }, 'enote-action')} to="/?sheet=schedule">
+                <Link className={buttonClass({ variant: 'text' }, 'enote-action')} to="/plan/schedule">
                   {t('clash.note.changeSchedule')}
                 </Link>
               </li>

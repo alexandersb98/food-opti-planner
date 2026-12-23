@@ -19,7 +19,7 @@ function useScrolledPast(px: number): boolean {
   return past
 }
 
-/** The masthead: the wordmark (home to the brief), which gives way to the
+/** The masthead: the wordmark (home to Today), which gives way to the
  * running head (folio and page name) once the page is scrolled, and the
  * Contents button. */
 export function Masthead({

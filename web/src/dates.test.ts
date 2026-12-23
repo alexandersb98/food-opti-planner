@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { dateRange, dayLabel, isoWeek, localDate } from './dates'
+import { comingStart, dateRange, dayLabel, isoWeek, localDate } from './dates'
 
 test('days are labelled by weekday and day of the month, across a month end', () => {
   expect(dayLabel('2026-10-26', 0)).toBe('Mon 26')
@@ -29,4 +29,16 @@ test('ISO weeks start on Monday; week 1 holds the first Thursday', () => {
   expect(isoWeek(new Date(2026, 0, 1))).toBe(1)
   expect(isoWeek(new Date(2027, 0, 1))).toBe(53)
   expect(isoWeek(new Date(2024, 11, 30))).toBe(1)
+})
+
+test.each([
+  ['2026-12-21', '2026-12-23', '2026-12-28'], // Monday, opened on Wednesday
+  ['2026-12-16', '2026-12-23', '2026-12-23'], // the same weekday: today
+  ['2026-12-23', '2026-12-23', '2026-12-23'],
+  ['2027-01-04', '2026-12-23', '2027-01-04'], // still to come
+  ['2026-12-25', '2026-12-30', '2027-01-01'], // across the year
+  ['2026-03-23', '2026-03-30', '2026-03-30'], // across a clock change
+  ['2025-01-06', '2026-12-23', '2026-12-28'], // long ago
+])('a plan start of %s, seen on %s, comes to %s', (start, today, expected) => {
+  expect(comingStart(start, today)).toBe(expected)
 })

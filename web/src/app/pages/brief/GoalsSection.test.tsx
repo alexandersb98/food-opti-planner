@@ -1,9 +1,18 @@
 import { act, screen, within } from '@testing-library/react'
-import { expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Goal } from '../../../api/types'
 import { attribute, goal, plan } from '../../../test-data'
 import * as solve from '../../stores/solve'
 import { fakeServer, mountApp, type FakeServer } from '../../test-app'
+
+// The day the setup starts, so the steps leave its start date alone.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 8, 21, 12) })
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 // Section 2 of the brief, the goals (ticket 17); the parity checklist is
 // the Vue GoalsCard tests and the goal-sentence cases of the goals module.
@@ -24,7 +33,7 @@ async function mountGoals(goals: Goal[], server: FakeServer = {}) {
     'POST /api/plan/recipe-count': { body: { usable: 6, total: 8 } },
     ...server,
   })
-  const app = await mountApp('/')
+  const app = await mountApp('/plan/goals')
   const section = await screen.findByRole('region', { name: 'The goals' })
   return { ...app, calls, section }
 }
