@@ -25,6 +25,8 @@
   background-color: color-mix(in srgb, var(--accent) 13%, var(--paper));
 }
 .brief-time-input[aria-invalid="true"] { border-bottom-style: solid; }
+/* the note or the error, two lines high either way: what is below stays put */
+.brief-time-note { min-height: calc(var(--s3) + 2 * var(--lh-sm)); }
 .brief-time-error {
   display: flex; gap: 6px; align-items: baseline; margin-top: var(--s3);
   font-family: var(--sans); font-size: var(--fs-sm); line-height: var(--lh-sm); font-weight: 500; color: var(--accent);

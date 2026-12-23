@@ -3,12 +3,12 @@ import type { Plan } from '../../../api/types'
 import { dayLabel } from '../../../dates'
 import type { Translate } from '../../../translator'
 import { useLocale, useT } from '../../i18n/i18n'
-import * as planSetup from '../../stores/planSetup'
 import { Button } from '../../ui/button/Button'
 import { BriefSection } from './BriefSection'
 import { DaySheet } from './DaySheet'
 import { ScheduleSheet } from './ScheduleSheet'
 import { isSkipped, longDay, minimumOn, setCell } from './scheduleGrid'
+import { useStepSave } from './useStepSave'
 import { numberWord, richText } from './words'
 import './schedule.css'
 
@@ -35,8 +35,16 @@ function shortName(name: string, meals: number): string | null {
  * the save fails); a tap on a day opens its "at least" sheet. "Change"
  * opens the schedule sheet (start, days and meal names).
  */
-export function ScheduleSection({ plan }: { plan: Plan }) {
+export function ScheduleSection({
+  plan,
+  onLost,
+}: {
+  plan: Plan
+  /** A tap's save failed after the step was left. */
+  onLost: () => void
+}) {
   const t = useT()
+  const saveChange = useStepSave(onLost)
   const { locale } = useLocale()
   const instructionId = useId()
   const errorId = `${instructionId}-error`
@@ -58,7 +66,7 @@ export function ScheduleSection({ plan }: { plan: Plan }) {
   async function tap(day: number, meal: number) {
     setFailed(false)
     const skipped = !isSkipped(plan, day, meal)
-    const saved = await planSetup.change((latest) => setCell(latest, day, meal, skipped))
+    const saved = await saveChange((latest) => setCell(latest, day, meal, skipped))
     if (!saved.plan) setFailed(true)
   }
 

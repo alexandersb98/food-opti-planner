@@ -1,8 +1,8 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useT } from '../../i18n/i18n'
-import * as planSetup from '../../stores/planSetup'
 import { Stepper } from '../../ui/stepper/Stepper'
 import { BriefSection, briefSections, headingId } from './BriefSection'
+import { useStepSave } from './useStepSave'
 import { richText } from './words'
 
 /** The server's limits for the time allowed (the solve runs inside the
@@ -29,10 +29,19 @@ function typedSeconds(text: string): number | null {
  * the sentence is a field for any whole number of seconds (saved when it is
  * left or on Enter), and the stepper moves in D2's steps. Each change is
  * saved with the rest of the setup at once, and taken back with a note if
- * the save fails.
+ * the save fails. An error takes the note's place, so that leaving the
+ * field by pressing Next does not move Next away from the press.
  */
-export function TimeSection({ seconds }: { seconds: number }) {
+export function TimeSection({
+  seconds,
+  onLost,
+}: {
+  seconds: number
+  /** A change's save failed after the step was left. */
+  onLost: () => void
+}) {
   const t = useT()
+  const saveChange = useStepSave(onLost)
   const inputId = useId()
   const errorId = `${inputId}-error`
   // What is being typed; null shows the saved value.
@@ -42,7 +51,7 @@ export function TimeSection({ seconds }: { seconds: number }) {
 
   async function save(next: number) {
     setError(null)
-    const saved = await planSetup.change((plan) => ({ ...plan, solve_time_limit: next }))
+    const saved = await saveChange((plan) => ({ ...plan, solve_time_limit: next }))
     if (!saved.plan) setError(saved.errors.solve_time_limit ? range : t('common.saveFailed'))
   }
 
@@ -62,6 +71,17 @@ export function TimeSection({ seconds }: { seconds: number }) {
     setTyped(null)
     void save(next)
   }
+
+  // Left without the field losing focus first (the browser's Back): a valid
+  // time typed is saved all the same.
+  const leave = useRef(() => {})
+  useEffect(() => {
+    leave.current = () => {
+      const next = typed === null ? null : typedSeconds(typed)
+      if (next !== null && next !== seconds) void saveChange((plan) => ({ ...plan, solve_time_limit: next }))
+    }
+  })
+  useEffect(() => () => leave.current(), [])
 
   const shown = typed ?? String(seconds)
   const field = (
@@ -110,12 +130,15 @@ export function TimeSection({ seconds }: { seconds: number }) {
           onChange={step}
         />
       </div>
-      {error ? (
-        <p id={errorId} className="brief-time-error" role="alert">
-          {error}
-        </p>
-      ) : null}
-      <p className="brief-section-intro">{t('brief.time.note')}</p>
+      <div className="brief-time-note">
+        {error ? (
+          <p id={errorId} className="brief-time-error" role="alert">
+            {error}
+          </p>
+        ) : (
+          <p className="brief-section-intro">{t('brief.time.note')}</p>
+        )}
+      </div>
     </BriefSection>
   )
 }

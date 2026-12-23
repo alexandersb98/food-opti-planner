@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, Outlet, useLocation } from 'react-router'
 import type { Attribute, Plan, Tag, TagFilter } from '../../../api/types'
 import { comingStart, localDate } from '../../../dates'
@@ -6,7 +6,7 @@ import { loadAll } from '../../../load'
 import { useLoad } from '../../hooks/useLoad'
 import { useRecipeCount, type RecipeCountReader } from '../../hooks/useRecipeCount'
 import { useT } from '../../i18n/i18n'
-import { planStepIndex, planSteps } from '../../shell/planSteps'
+import { planStepIndex, planSteps, type PlanStepKey } from '../../shell/planSteps'
 import * as planSetup from '../../stores/planSetup'
 import * as solve from '../../stores/solve'
 import { attributesList, tagsList } from '../../stores/sharedLists'
@@ -26,6 +26,9 @@ export interface PlanStepContext {
   /** How many recipes the filters leave, as the server counts it: asked
    * when the setup loads, and by the filters sheet when Done saves. */
   recipes: RecipeCountReader
+  /** Tells that a change made on a step could not be saved after the step
+   * was left. */
+  onLost: (step: PlanStepKey) => void
 }
 
 /** The id of the page's title, the step's question. */
@@ -36,26 +39,28 @@ const TITLE_ID = 'plan-step-title'
  * filters and moves a passed start date (neither waited for: the count
  * shows when it comes, the date at once, and `onStartStays` tells when it
  * could not be saved). */
-async function loadSetup(askCount: (filters: TagFilter[]) => Promise<void>, onStartStays: () => void): Promise<{ data?: true }> {
+async function loadSetup(askCount: (filters: TagFilter[]) => Promise<void>, onStartStays: (start: string) => void): Promise<{ data?: true }> {
   await planSetup.load()
   const { plan, failed } = planSetup.getSnapshot()
   if (!plan || failed) return {}
   void askCount(plan.tag_filters)
-  void moveStart().then((moved) => {
-    if (!moved) onStartStays()
+  void moveStart().then((stays) => {
+    if (stays) onStartStays(stays)
   })
   return { data: true }
 }
 
 /** Moves a start date that has passed to the next one with the same weekday
  * and saves it, like any change of the setup. Not under a running solve,
- * which has read the setup already. Answers whether that went well. */
-async function moveStart(): Promise<boolean> {
+ * which has read the setup already. Answers the date that stays when it
+ * could not be saved. */
+async function moveStart(): Promise<string | null> {
   const { plan } = planSetup.getSnapshot()
-  if (!plan || isSolving()) return true
+  if (!plan || isSolving()) return null
   const start_date = comingStart(plan.start_date, localDate())
-  if (start_date === plan.start_date) return true
-  return (await planSetup.change((latest) => ({ ...latest, start_date }))).plan !== null
+  if (start_date === plan.start_date) return null
+  const saved = await planSetup.change((latest) => ({ ...latest, start_date }))
+  return saved.plan ? null : plan.start_date
 }
 
 const isSolving = () => solve.getSnapshot().running
@@ -69,12 +74,13 @@ const isSolving = () => solve.getSnapshot().running
  */
 export function PlanSteps() {
   const t = useT()
-  const { pathname } = useLocation()
+  const { pathname, key } = useLocation()
   const recipes = useRecipeCount()
-  const [startStays, setStartStays] = useState(false)
+  // a passed start date that could not be moved
+  const [startStays, setStartStays] = useState<string | null>(null)
   const page = useLoad(() =>
     loadAll({
-      plan: loadSetup(recipes.ask, () => setStartStays(true)),
+      plan: loadSetup(recipes.ask, setStartStays),
       attributes: attributesList.loadCall(),
       tags: tagsList.loadCall(),
     }),
@@ -92,6 +98,15 @@ export function PlanSteps() {
     shown.current = pathname
     titleRef.current?.focus({ preventScroll: true })
   }, [pathname])
+
+  // The step whose change was lost, told on the page open when it was (by
+  // history entry) and gone with the next.
+  const [lost, setLost] = useState<{ step: PlanStepKey; on: string } | null>(null)
+  const entry = useRef(key)
+  useEffect(() => {
+    entry.current = key
+  }, [key])
+  const onLost = useCallback((step: PlanStepKey) => setLost({ step, on: entry.current }), [])
 
   const index = planStepIndex(pathname)
   const step = planSteps[index]
@@ -119,14 +134,19 @@ export function PlanSteps() {
         {t(step.title)}
       </h1>
       <Composing />
-      {startStays && plan && comingStart(plan.start_date, localDate()) !== plan.start_date ? (
-        <p className="plan-start-error" role="alert">
+      {startStays && plan?.start_date === startStays ? (
+        <p className="plan-save-error" role="alert">
           {t('common.saveFailed')}
+        </p>
+      ) : null}
+      {lost?.on === key ? (
+        <p className="plan-save-error" role="alert">
+          {t('brief.steps.lost', { step: t(planSteps.find((other) => other.key === lost.step)!.name) })}
         </p>
       ) : null}
 
       {plan && page.data ? (
-        <Outlet context={{ plan, attributes: page.data.attributes, tags: page.data.tags, recipes } satisfies PlanStepContext} />
+        <Outlet context={{ plan, attributes: page.data.attributes, tags: page.data.tags, recipes, onLost } satisfies PlanStepContext} />
       ) : (
         <LoadState of={page} message={t('brief.loadFailed')} />
       )}

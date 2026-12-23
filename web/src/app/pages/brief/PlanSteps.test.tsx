@@ -368,6 +368,8 @@ test('Compose now waits for a time still being saved, so the solve uses it', asy
   await waitFor(() => expect(order).toEqual(['save 35', 'solve']))
 })
 
+type User = Awaited<ReturnType<typeof mountApp>>['user']
+
 // The start date: passed ones move to the next date with the same weekday.
 
 const wednesday = () => vi.setSystemTime(new Date(2026, 8, 23, 12))
@@ -434,11 +436,11 @@ test('a start date that could not be moved stays, says so, and does not block co
   expect(screen.getByRole('region', { name: 'The schedule' }).textContent).toContain('Monday 21 September')
   expect(composeButton()).toHaveProperty('disabled', false)
 
-  // set by hand, the note has nothing left to say
+  // set by hand, even to another past date, the note has nothing left to say
   broken = false
   await user.click(screen.getByRole('button', { name: 'Change the schedule' }))
   const sheet = screen.getByRole('dialog', { name: 'The schedule' })
-  fireEvent.change(within(sheet).getByLabelText(/^Start/), { target: { value: '2026-09-28' } })
+  fireEvent.change(within(sheet).getByLabelText(/^Start/), { target: { value: '2026-09-14' } })
   await user.click(within(sheet).getByRole('button', { name: 'Done' }))
   await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
 })
@@ -469,4 +471,52 @@ test('the start date does not move under a running solve', async () => {
   await waitFor(() => expect(calls.filter((call) => call === 'GET /api/plan')).toHaveLength(2))
   await waitFor(() => expect(standfirst()).toContain('Six recipes in play.'))
   expect(calls).not.toContain('PUT /api/plan')
+})
+
+// A save that ends after its step was left.
+
+test.each([
+  ['a skipped meal', '/plan/schedule', 'Schedule', 'Next: Goals', async (user: User) => {
+    await user.click(screen.getAllByRole('button', { name: /^Dinner/ })[0]!)
+  }],
+  ['a typed time', '/plan/time', 'Time', 'Next: Review', async (user: User) => {
+    await user.clear(screen.getByRole('textbox', { name: 'Seconds allowed' }))
+    await user.type(screen.getByRole('textbox', { name: 'Seconds allowed' }), '45')
+  }],
+])('%s whose save fails after Next is told on the next step, until the owner moves on', async (_, path, name, next, change) => {
+  const saving = held()
+  const { user } = await mountStep(path, { 'PUT /api/plan': saving.reply })
+  await change(user)
+  await user.click(screen.getByRole('link', { name: next }))
+  expect(screen.queryByRole('alert')).toBeNull()
+  saving.release(500)
+  expect((await screen.findByRole('alert')).textContent).toBe(`The change to ${name} could not be saved. Go back and make it again.`)
+  await user.click(screen.getByRole('link', { name }))
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+test('a time typed is saved when the browser leads away', async () => {
+  const sent: PlanFields[] = []
+  const { router } = await mountStep('/plan/time', {
+    'PUT /api/plan': (body) => {
+      sent.push(body as PlanFields)
+      return { body: { ...plan(), ...(body as object) } }
+    },
+  })
+  const field = screen.getByRole('textbox', { name: 'Seconds allowed' })
+  fireEvent.change(field, { target: { value: '45' } })
+  await act(() => router.navigate('/plan/review'))
+  await waitFor(() => expect(sent.map((fields) => fields.solve_time_limit)).toEqual([45]))
+  expect(await screen.findByText('Up to 45 seconds to think it over.')).toBeDefined()
+})
+
+test('the error of a time out of range takes the note’s place, so Next does not move under the press', async () => {
+  const { user } = await mountStep('/plan/time')
+  const note = 'If time runs out, you still get the best plan found so far.'
+  expect(screen.getByText(note)).toBeDefined()
+  const field = screen.getByRole('textbox', { name: 'Seconds allowed' })
+  await user.clear(field)
+  await user.type(field, '999{Enter}')
+  expect(screen.getByRole('alert')).toBeDefined()
+  expect(screen.queryByText(note)).toBeNull()
 })

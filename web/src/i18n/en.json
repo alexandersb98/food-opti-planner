@@ -578,6 +578,7 @@
       "next": "Next: {step}",
       "back": "Back",
       "composeNow": "Compose now",
+      "lost": "The change to {step} could not be saved. Go back and make it again.",
       "schedule": {
         "name": "Schedule",
         "title": "When are you eating?"

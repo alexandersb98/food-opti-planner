@@ -9,8 +9,8 @@ import { TimeSection } from './TimeSection'
 // the flow (PlanSteps) loaded.
 
 export function ScheduleStep() {
-  const { plan } = useOutletContext<PlanStepContext>()
-  return <ScheduleSection plan={plan} />
+  const { plan, onLost } = useOutletContext<PlanStepContext>()
+  return <ScheduleSection plan={plan} onLost={() => onLost('schedule')} />
 }
 
 export function GoalsStep() {
@@ -24,6 +24,6 @@ export function FiltersStep() {
 }
 
 export function TimeStep() {
-  const { plan } = useOutletContext<PlanStepContext>()
-  return <TimeSection seconds={plan.solve_time_limit} />
+  const { plan, onLost } = useOutletContext<PlanStepContext>()
+  return <TimeSection seconds={plan.solve_time_limit} onLost={() => onLost('time')} />
 }
