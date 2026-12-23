@@ -1,6 +1,6 @@
 # Today page and planning steps: design
 
-Status: draft, awaiting approval.
+Status: approved 2026-12-23, including the start date rule.
 
 ## Why
 
@@ -147,7 +147,7 @@ The setup's start date never moves by itself: it stays at whatever was last
 set. With "Plan a new week" and "Compose now" it becomes easy to compose a week
 that has passed.
 
-**Proposed, for the owner to confirm:** when the planning steps open and the
+When the planning steps open and the
 saved start date is before today, it moves to the next date with the same
 weekday, today included. A Monday plan opened on a Wednesday starts next Monday.
 
