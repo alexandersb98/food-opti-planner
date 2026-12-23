@@ -120,7 +120,7 @@ test('Try again saves a looser bound and Make Prefer, then composes', async () =
   await waitFor(() => expect(solves(calls)).toBe(2))
   expect(sent!.goals).toEqual([goalFields(other), { ...goalFields(daily), max: '500', must: false }, goalFields(total)])
   expect(calls.indexOf('PUT /api/plan')).toBeLessThan(calls.lastIndexOf('POST /api/plan/solve'))
-  expect(router.state.location.pathname).toBe('/')
+  expect(router.state.location.pathname).toBe('/plan')
 })
 
 test('a bound that is no number, or one the server refuses, is marked in the note and nothing is made', async () => {
@@ -181,7 +181,7 @@ test('a save that fails otherwise says so inside the note, keeping what was type
 test('Change the schedule opens the schedule on the brief', async () => {
   const { note, user, router } = await showNote()
   await user.click(within(note).getAllByRole('link', { name: 'Change the schedule' })[0]!)
-  expect(router.state.location.pathname).toBe('/')
+  expect(router.state.location.pathname).toBe('/plan')
   expect(router.state.location.search).toBe('?sheet=schedule')
 })
 

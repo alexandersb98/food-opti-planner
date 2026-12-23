@@ -90,8 +90,8 @@ test('the running head shows the recipe name', async () => {
   // read as text in the masthead (the page's header is a banner to jsdom too)
   const masthead = within(document.querySelector<HTMLElement>('.masthead')!)
   await waitFor(() => expect(masthead.getByText('Porridge')).toBeDefined())
-  // still page 3, the recipe index's, as a detail of it
-  expect(masthead.getByText('3')).toBeDefined()
+  // still page 4, the recipe index's, as a detail of it
+  expect(masthead.getByText('4')).toBeDefined()
 })
 
 test('the ingredients show amount, unit and name, and a single unnamed section has no heading', async () => {

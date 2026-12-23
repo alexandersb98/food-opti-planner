@@ -354,7 +354,7 @@ test('New recipe opens a blank spread in edit mode, under the running head New r
   expect((await screen.findByRole('heading', { level: 1 }, { timeout: 5000 })).textContent).toBe('New recipe')
   const masthead = within(document.querySelector<HTMLElement>('.masthead')!)
   await waitFor(() => expect(masthead.getByText('New recipe')).toBeDefined())
-  expect(masthead.getByText('3')).toBeDefined()
+  expect(masthead.getByText('4')).toBeDefined()
   expect(document.activeElement).toBe(box('Name'))
   expect([box('Name').value, box('Serves').value, box('From').value, box('To').value]).toEqual(['', '1', '0.5', '2'])
   expect(screen.queryByRole('button', { name: 'Delete this recipe' })).toBeNull()

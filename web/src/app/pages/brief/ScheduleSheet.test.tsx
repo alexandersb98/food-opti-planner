@@ -14,7 +14,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-async function mountBrief(server: FakeServer = {}, path = '/') {
+async function mountBrief(server: FakeServer = {}, path = '/plan') {
   const calls = fakeServer({
     'GET /api/session': 204,
     'GET /api/plan': { body: stored },
@@ -315,5 +315,5 @@ test('/plan/schedule opens the brief with the sheet, and the address loses the p
   const { router } = await mountBrief({}, '/plan/schedule')
   expect(await screen.findByRole('dialog', { name: 'The schedule' })).toBeDefined()
   await waitFor(() => expect(router.state.location.search).toBe(''))
-  expect(router.state.location.pathname).toBe('/')
+  expect(router.state.location.pathname).toBe('/plan')
 })

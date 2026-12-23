@@ -66,7 +66,7 @@ test('the heading is the source name, with the version, import time and attribut
   // the running head names the source, on Settings' folio
   const masthead = within(screen.getByRole('banner'))
   await waitFor(() => expect(masthead.getByText('TEST Source')).toBeDefined())
-  expect(masthead.getByText('8')).toBeDefined()
+  expect(masthead.getByText('9')).toBeDefined()
 })
 
 test('without an attribution there is no attribution line', async () => {

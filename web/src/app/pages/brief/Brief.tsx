@@ -1,7 +1,6 @@
 import { useSyncExternalStore, type MouseEvent } from 'react'
-import { api } from '../../../api/client'
 import type { TagFilter } from '../../../api/types'
-import { issueLine, localDate } from '../../../dates'
+import { issueLine } from '../../../dates'
 import { loadAll } from '../../../load'
 import { useLoad } from '../../hooks/useLoad'
 import { useRecipeCount } from '../../hooks/useRecipeCount'
@@ -15,11 +14,9 @@ import { Compose } from './Compose'
 import { Composing, useCompose } from './Composing'
 import { FiltersSection } from './FiltersSection'
 import { GoalsSection } from './GoalsSection'
-import { NewPlanLine } from './NewPlanLine'
 import { ScheduleSection } from './ScheduleSection'
 import { mealsToPlan, Standfirst } from './Standfirst'
 import { TimeSection } from './TimeSection'
-import { TodayMeals } from './TodayMeals'
 import { richText } from './words'
 import './brief.css'
 
@@ -46,9 +43,8 @@ function jumpTo(event: MouseEvent<HTMLAnchorElement>, sectionId: string) {
 }
 
 /**
- * This week's brief, the start page (D2's `#plan`): the cover with the
- * week, the standfirst and "In this brief"; the unsaved plan and today's
- * meals; the four numbered sections; and "Compose the week". The setup
+ * The brief, where the week is planned (D2's `#plan`): the cover with the
+ * week, the standfirst and "In this brief"; the four numbered sections; and "Compose the week". The setup
  * lives in the plan-setup store, so every section saves in place.
  */
 export function Brief() {
@@ -57,13 +53,11 @@ export function Brief() {
   // How many recipes the filters leave, as the server counts it: asked when
   // the setup loads, and by the filters sheet when Done saves new filters.
   const recipes = useRecipeCount()
-  const page = useLoad((signal) =>
+  const page = useLoad(() =>
     loadAll({
       plan: loadSetup(recipes.ask),
       attributes: attributesList.loadCall(),
       tags: tagsList.loadCall(),
-      results: api.GET('/api/plan-results', { signal }),
-      today: api.GET('/api/plan-results/today', { params: { query: { date: localDate() } }, signal }),
     }),
   )
   const setup = useSyncExternalStore(planSetup.subscribe, planSetup.getSnapshot)
@@ -75,7 +69,7 @@ export function Brief() {
     <article className="brief">
       <div className="cover brief-cover">
         <p className="kicker brief-kicker">{plan ? issueLine(t, plan, locale.code) : ' '}</p>
-        <h1 className="cover-title display brief-title">{richText(t, 'brief.title', { brief: <em>{t('brief.titleWord')}</em> })}</h1>
+        <h1 className="cover-title display brief-title">{richText(t, 'brief.title', { week: <em>{t('brief.titleWord')}</em> })}</h1>
         {plan ? (
           <>
             <Standfirst plan={plan} usable={recipes.count?.usable ?? null} />
@@ -99,8 +93,6 @@ export function Brief() {
 
       {plan && page.data ? (
         <>
-          {page.data.results.unsaved ? <NewPlanLine plan={page.data.results.unsaved} /> : null}
-          {page.data.today ? <TodayMeals today={page.data.today} /> : null}
           <ScheduleSection plan={plan} />
           <GoalsSection plan={plan} attributes={page.data.attributes} />
           <FiltersSection plan={plan} tags={page.data.tags} count={recipes} />

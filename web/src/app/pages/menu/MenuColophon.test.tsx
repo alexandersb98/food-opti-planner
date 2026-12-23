@@ -118,7 +118,7 @@ test('six attributes start collapsed, with Show all and Show fewer', async () =>
   expect(rows(colophon)).toHaveLength(5)
 })
 
-test('an unsaved plan is saved to the archive, which returns to the brief', async () => {
+test('an unsaved plan is saved to the archive, which leads to Today', async () => {
   const { user, router, calls, colophon } = await mount(unsaved(), { 'POST /api/plan-results/7/save': { body: planSummary({ id: 7 }) } })
   expect(within(colophon).queryByRole('button', { name: 'Use for today' })).toBeNull()
   expect(within(colophon).queryByRole('button', { name: 'Delete' })).toBeNull()
@@ -159,7 +159,7 @@ test('Discard deletes the unsaved plan and returns to the brief; a failure says 
   await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Discard' }))
   expect(calls.filter((call) => call === 'DELETE /api/plan-results/7')).toHaveLength(2)
   expect(await screen.findByText('Plan discarded.')).toBeDefined()
-  await expectReplacedBy(router, '/')
+  await expectReplacedBy(router, '/plan')
 })
 
 test('a saved plan is filed in the archive, and Delete asks first naming the plan', async () => {

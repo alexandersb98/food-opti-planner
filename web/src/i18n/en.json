@@ -3,7 +3,7 @@
     "wordmark": "The Weekly Table",
     "wordmarkArticle": "The",
     "wordmarkName": "Weekly Table",
-    "wordmarkLabel": "The Weekly Table, go to this week’s brief",
+    "wordmarkLabel": "The Weekly Table, go to Today",
     "documentTitle": "{page}, The Weekly Table",
     "contents": "Contents",
     "closeContents": "Close contents",
@@ -21,10 +21,15 @@
       "folio": "Page {n}"
     },
     "pages": {
-      "brief": {
-        "title": "This week’s brief",
+      "today": {
+        "title": "Today",
+        "description": "What to eat today",
+        "run": "Today"
+      },
+      "plan": {
+        "title": "Plan the week",
         "description": "Schedule, goals, recipe filters and time",
-        "run": "This week’s brief"
+        "run": "Plan the week"
       },
       "menu": {
         "title": "The Menu",
@@ -71,7 +76,7 @@
     "notFound": {
       "title": "No such page",
       "text": "Nothing is printed at this address.",
-      "home": "Go to this week’s brief"
+      "home": "Go to Today"
     }
   },
   "settings": {
@@ -540,6 +545,26 @@
       "stopped": "Stopped early"
     }
   },
+  "today": {
+    "title": "Today",
+    "meals": "Today’s meals",
+    "portions": "{n} portion | {n} portions",
+    "skipped": "Skipped",
+    "week": "See the whole week",
+    "plan": "Plan a new week",
+    "empty": "Nothing is planned for today.",
+    "next": "Your next plan starts {date}.",
+    "openNext": "Open it",
+    "loadFailed": "Could not load today’s meals.",
+    "newPlan": {
+      "kicker": "New plan, not saved:",
+      "open": "Open The Menu"
+    },
+    "solving": {
+      "text": "The week is being composed.",
+      "open": "See how it goes"
+    }
+  },
   "brief": {
     "issue": "Week {week}, {range}",
     "range": {
@@ -547,9 +572,9 @@
       "across": "{from} {fromMonth} – {to} {toMonth}",
       "oneDay": "{day} {month}"
     },
-    "title": "This week’s {brief}",
-    "titleWord": "brief",
-    "loadFailed": "Could not load the brief.",
+    "title": "Plan the {week}",
+    "titleWord": "week",
+    "loadFailed": "Could not load the plan.",
     "numbers": {
       "1": "one",
       "2": "two",
@@ -584,22 +609,6 @@
       "filters": "Recipe filters",
       "time": "Time allowed"
     },
-    "sectionStub": "This section is still being set.",
-    "newPlan": {
-      "kicker": "New plan, not saved:",
-      "text": "{dates}, {status}.",
-      "status": {
-        "optimal": "the best plan possible",
-        "time_ran_out": "time ran out, so it may not be the best",
-        "stopped": "stopped early, so it may not be the best"
-      },
-      "open": "Open The Menu"
-    },
-    "today": {
-      "title": "Today",
-      "portions": "{n} portion | {n} portions",
-      "skipped": "Skipped"
-    },
     "time": {
       "sentence": "Up to {seconds} second to think it over. | Up to {seconds} seconds to think it over.",
       "input": "Seconds allowed",
@@ -621,7 +630,7 @@
       "galley": "The days being set",
       "nothingToSet": "Nothing to set",
       "lines": {
-        "1": "Reading the brief…",
+        "1": "Reading the plan…",
         "2": "Weighing the goals against each other…",
         "3": "Trying the recipes against the filters…",
         "4": "Choosing portion sizes…",
@@ -862,8 +871,8 @@
     "keyOne": "Margins: {first} for each dish.",
     "keyTwo": "Margins: {first} and {second} for each dish.",
     "keyMissed": "a day goal missed.",
-    "blank": "Nothing is on the menu yet. Compose the week from the brief.",
-    "compose": "Compose the week",
+    "blank": "Nothing is on the menu yet. Plan the week to fill it.",
+    "compose": "Plan the week",
     "colophon": "Colophon",
     "colophonTitle": "How the week turned out",
     "turnedOut": {

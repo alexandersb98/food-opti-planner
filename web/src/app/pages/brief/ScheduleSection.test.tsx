@@ -23,7 +23,7 @@ async function mountBrief(server: FakeServer = {}) {
     'POST /api/plan/recipe-count': { body: { usable: 6, total: 8 } },
     ...server,
   })
-  const app = await mountApp('/')
+  const app = await mountApp('/plan')
   await screen.findByRole('group', { name: 'Meals to plan' }, { timeout: 5000 })
   return { ...app, calls }
 }

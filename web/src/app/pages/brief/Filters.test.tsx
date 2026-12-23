@@ -20,7 +20,7 @@ function countFor(body: unknown): FakeReply {
   return { body: { usable: 200 - 58 * filters.length, total: 200 } }
 }
 
-async function mountBrief(server: FakeServer = {}, path = '/') {
+async function mountBrief(server: FakeServer = {}, path = '/plan') {
   const asked: unknown[] = []
   const calls = fakeServer({
     'GET /api/session': 204,
@@ -288,5 +288,5 @@ test('/plan/recipes opens the brief with the sheet, and the address loses the pa
   const { router } = await mountBrief({}, '/plan/recipes')
   expect(screen.getByRole('dialog', { name: 'Recipe filters' })).toBeDefined()
   await waitFor(() => expect(router.state.location.search).toBe(''))
-  expect(router.state.location.pathname).toBe('/')
+  expect(router.state.location.pathname).toBe('/plan')
 })

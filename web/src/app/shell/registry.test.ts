@@ -3,19 +3,20 @@ import { detailRoutes, pageFor, registry, registryPage } from './registry'
 
 test('the Contents pages in order, numbered from 1', () => {
   expect(registry.map(({ id, folio }) => [folio, id])).toEqual([
-    [1, 'brief'],
-    [2, 'menu'],
-    [3, 'recipes'],
-    [4, 'archive'],
-    [5, 'ingredients'],
-    [6, 'attributes'],
-    [7, 'tags'],
-    [8, 'settings'],
+    [1, 'today'],
+    [2, 'plan'],
+    [3, 'menu'],
+    [4, 'recipes'],
+    [5, 'archive'],
+    [6, 'ingredients'],
+    [7, 'attributes'],
+    [8, 'tags'],
+    [9, 'settings'],
   ])
 })
 
 test('each page has its route and its message keys', () => {
-  expect(registry.map(({ path }) => path)).toEqual(['/', '/plans/new', '/recipes', '/plans', '/ingredients', '/attributes', '/tags', '/settings'])
+  expect(registry.map(({ path }) => path)).toEqual(['/', '/plan', '/plans/new', '/recipes', '/plans', '/ingredients', '/attributes', '/tags', '/settings'])
   expect(registryPage('menu')).toMatchObject({
     title: 'shell.pages.menu.title',
     description: 'shell.pages.menu.description',
@@ -41,8 +42,8 @@ test('a detail route belongs to the page that lists it', () => {
     '/ingredients/new': 'ingredients',
     '/ingredients/7': 'ingredients',
     '/settings/data-sources/livsmedelsverket': 'settings',
-    '/plan/schedule': 'brief',
-    '/plan/recipes': 'brief',
+    '/plan/schedule': 'plan',
+    '/plan/recipes': 'plan',
   })
   // the unsaved plan is The Menu itself, not a saved one
   expect(pageFor('/plans/new')?.id).toBe('menu')

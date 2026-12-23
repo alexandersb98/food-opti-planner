@@ -5,7 +5,7 @@ import { matchPath } from 'react-router'
 // come from it. Complete from the start; page tickets don't edit it (a page
 // that needs another running head uses `useRunningHead`).
 
-export type PageId = 'brief' | 'menu' | 'recipes' | 'archive' | 'ingredients' | 'attributes' | 'tags' | 'settings'
+export type PageId = 'today' | 'plan' | 'menu' | 'recipes' | 'archive' | 'ingredients' | 'attributes' | 'tags' | 'settings'
 
 export interface RegistryPage {
   id: PageId
@@ -21,7 +21,8 @@ export interface RegistryPage {
 }
 
 const order: ReadonlyArray<[PageId, string]> = [
-  ['brief', '/'],
+  ['today', '/'],
+  ['plan', '/plan'],
   ['menu', '/plans/new'],
   ['recipes', '/recipes'],
   ['archive', '/plans'],
@@ -52,8 +53,8 @@ export const detailRoutes: ReadonlyArray<{ path: string; page: PageId }> = [
   { path: '/ingredients/new', page: 'ingredients' },
   { path: '/ingredients/:id', page: 'ingredients' },
   { path: '/settings/data-sources/:key', page: 'settings' },
-  { path: '/plan/schedule', page: 'brief' },
-  { path: '/plan/recipes', page: 'brief' },
+  { path: '/plan/schedule', page: 'plan' },
+  { path: '/plan/recipes', page: 'plan' },
 ]
 
 const byId = new Map(registry.map((page) => [page.id, page]))

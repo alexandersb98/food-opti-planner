@@ -107,7 +107,7 @@ function BlankCard() {
             <i />
           </div>
           <p className="menu-blank-text">{t('menu.blank')}</p>
-          <Link className={buttonClass({ variant: 'primary' })} to="/">
+          <Link className={buttonClass({ variant: 'primary' })} to="/plan">
             {t('menu.compose')}
           </Link>
         </div>

@@ -84,7 +84,7 @@ export function EditorsNote() {
   // note over (its key), and the retry must still run.
   function retry() {
     // Back to the brief, where the composing view shows while it solves.
-    void navigate('/')
+    void navigate('/plan')
     void compose()
   }
 
@@ -197,7 +197,7 @@ function Note({
                 <p className="enote-detail">
                   {row.atLeast === null ? t('clash.allPlanned') : t('clash.atLeast', row.atLeast)}
                 </p>
-                <Link className={buttonClass({ variant: 'text' }, 'enote-action')} to="/?sheet=schedule">
+                <Link className={buttonClass({ variant: 'text' }, 'enote-action')} to="/plan?sheet=schedule">
                   {t('clash.note.changeSchedule')}
                 </Link>
               </li>

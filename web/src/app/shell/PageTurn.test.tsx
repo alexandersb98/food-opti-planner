@@ -37,16 +37,15 @@ function turnLinks() {
   return within(screen.getByRole('navigation', { name: 'Turn the page' })).queryAllByRole('link')
 }
 
-test('a left swipe on the brief turns to The Menu, and a right swipe turns back', async () => {
+test('a left swipe on Today turns to Plan the week, and a right swipe turns back', async () => {
   fakeServer(session)
   const { router } = await mountApp('/')
-  swipe(await heading('This week’s brief'), -120)
-  // The Menu is a lazy route: the turn lands once the router has its bundle
-  await waitFor(() => expect(where(router)).toBe('/plans/new'))
+  swipe(await heading('Today'), -120)
+  await waitFor(() => expect(where(router)).toBe('/plan'))
 
-  swipe(await heading('The Menu'), 120)
+  swipe(await heading('Plan the week'), 120)
   expect(where(router)).toBe('/')
-  expect(await heading('This week’s brief')).toBeDefined()
+  expect(await heading('Today')).toBeDefined()
 })
 
 test('a detail page turns from the page it belongs to', async () => {
@@ -68,7 +67,7 @@ test('a short, slow or mostly upright stroke is not a swipe', async () => {
 test('no turn past the first or the last page', async () => {
   fakeServer(session)
   const { router } = await mountApp('/')
-  swipe(await heading('This week’s brief'), 120)
+  swipe(await heading('Today'), 120)
   expect(where(router)).toBe('/')
 })
 
@@ -96,7 +95,7 @@ test('the foot of a page turns to the pages either side, named, and gives the fo
   await heading('The recipe index')
   expect(turnLinks().map((link) => link.textContent)).toEqual(['Previous pageThe Menu', 'Next pageThe archive'])
   expect(turnLinks().map((link) => link.getAttribute('href'))).toEqual(['/plans/new', '/plans'])
-  expect(within(screen.getByRole('main')).getByText('Page 3')).toBeDefined()
+  expect(within(screen.getByRole('main')).getByText('Page 4')).toBeDefined()
 
   await user.click(screen.getByRole('link', { name: /^Next page/ }))
   expect(where(router)).toBe('/plans')
@@ -106,8 +105,8 @@ test('the foot of a page turns to the pages either side, named, and gives the fo
 test('the first and last pages have one turn link each', async () => {
   fakeServer(session)
   await mountApp('/')
-  await heading('This week’s brief')
-  expect(turnLinks().map((link) => link.textContent)).toEqual(['Next pageThe Menu'])
+  await heading('Today')
+  expect(turnLinks().map((link) => link.textContent)).toEqual(['Next pagePlan the week'])
 })
 
 test('the last page has only a previous page', async () => {
@@ -115,7 +114,7 @@ test('the last page has only a previous page', async () => {
   await mountApp('/settings')
   await heading('Settings')
   expect(turnLinks().map((link) => link.textContent)).toEqual(['Previous pageTags'])
-  expect(within(screen.getByRole('main')).getByText('Page 8')).toBeDefined()
+  expect(within(screen.getByRole('main')).getByText('Page 9')).toBeDefined()
 })
 
 test('the skip link moves focus to the page’s main region', async () => {
@@ -133,10 +132,10 @@ test('the skip link moves focus to the page’s main region', async () => {
 test('Back returns to the page before', async () => {
   fakeServer(session)
   const { user, router } = await mountApp('/')
-  await heading('This week’s brief')
+  await heading('Today')
   await user.click(screen.getByRole('link', { name: /^Next page/ }))
-  await heading('The Menu')
+  await heading('Plan the week')
   await router.navigate(-1)
   expect(where(router)).toBe('/')
-  expect(await heading('This week’s brief')).toBeDefined()
+  expect(await heading('Today')).toBeDefined()
 })

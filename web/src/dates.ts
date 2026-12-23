@@ -71,3 +71,12 @@ export function issueLine(t: Translate, plan: Pick<Plan, 'start_date' | 'days'>,
           })
   return t('brief.issue', { week: isoWeek(new Date(year!, month! - 1, day!)), range })
 }
+
+/** "Saturday 21 November": a "YYYY-MM-DD" date in words (UTC, so the
+ * browser's time zone can't move the day). */
+export function longDate(date: string, locale: string): string {
+  const [year, month, day] = date.split('-').map(Number)
+  const at = new Date(Date.UTC(year!, month! - 1, day!))
+  const part = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }).format(at)
+  return `${part({ weekday: 'long' })} ${day} ${part({ month: 'long' })}`
+}

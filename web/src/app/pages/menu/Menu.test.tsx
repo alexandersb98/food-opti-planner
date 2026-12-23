@@ -265,9 +265,9 @@ test('no unsaved plan and no clash: a blank card that leads to the brief', async
   const calls = fakeServer({ 'GET /api/session': 204, 'GET /api/plan-results': { body: { unsaved: null, saved: [] } } })
   const { user, router } = await mountApp('/plans/new')
   const card = await screen.findByRole('article', { name: 'The Menu' })
-  expect(within(card).getByText('Nothing is on the menu yet. Compose the week from the brief.')).toBeDefined()
-  await user.click(within(card).getByRole('link', { name: 'Compose the week' }))
-  expect(router.state.location.pathname).toBe('/')
+  expect(within(card).getByText('Nothing is on the menu yet. Plan the week to fill it.')).toBeDefined()
+  await user.click(within(card).getByRole('link', { name: 'Plan the week' }))
+  expect(router.state.location.pathname).toBe('/plan')
   expect(calls).not.toContain('GET /api/plan-results/null')
 })
 

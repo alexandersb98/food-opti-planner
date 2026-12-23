@@ -1,8 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { PlanFields } from '../../../api/types'
-import { localDate } from '../../../dates'
-import { goal, plan, planSummary, resultMeal } from '../../../test-data'
+import { goal, plan } from '../../../test-data'
 import { fakeServer, mountApp, type FakeReply, type FakeServer } from '../../test-app'
 import { stepTime } from './TimeSection'
 
@@ -26,15 +25,9 @@ function brief(server: FakeServer = {}) {
 
 async function mountBrief(server: FakeServer = {}) {
   const calls = brief(server)
-  const app = await mountApp('/')
+  const app = await mountApp('/plan')
   await screen.findByRole('navigation', { name: 'In this brief' })
   return { ...app, calls }
-}
-
-/** Where the router is: path and query. */
-function where(router: Awaited<ReturnType<typeof mountApp>>['router']) {
-  const { pathname, search } = router.state.location
-  return pathname + search
 }
 
 function standfirst() {
@@ -64,7 +57,7 @@ test('the cover gives the week, the title and the setup in words', async () => {
       }),
     },
   })
-  expect(screen.getByRole('heading', { level: 1, name: 'This week’s brief' })).toBeDefined()
+  expect(screen.getByRole('heading', { level: 1, name: 'Plan the week' })).toBeDefined()
   expect(screen.getByText('Week 39, 21–25 September')).toBeDefined()
   await waitFor(() => expect(standfirst()).toContain('recipes'))
   expect(standfirst()).toBe('Five days, three meals a day: 14 to plan. Four goals, two of them Must. Six recipes in play.')
@@ -132,8 +125,8 @@ test('"In this brief" lists the four sections and moves focus to the one chosen'
 
 test('a brief that fails to load says so, and Try again loads it', async () => {
   const calls = brief({ 'GET /api/plan': 500 })
-  const { user } = await mountApp('/')
-  expect((await screen.findByRole('alert')).textContent).toContain('Could not load the brief.')
+  const { user } = await mountApp('/plan')
+  expect((await screen.findByRole('alert')).textContent).toContain('Could not load the plan.')
   expect(screen.queryByRole('navigation', { name: 'In this brief' })).toBeNull()
   expect(screen.getByRole('button', { name: 'Compose the week' })).toHaveProperty('disabled', true)
 
@@ -150,58 +143,6 @@ test('a brief that fails to load says so, and Try again loads it', async () => {
   expect(screen.queryByRole('alert')).toBeNull()
   expect(screen.getByRole('button', { name: 'Compose the week' })).toHaveProperty('disabled', false)
   expect(calls).toContain('GET /api/plan')
-})
-
-test('today’s meals come from the plan used for today, asked for by the browser’s date, and open it', async () => {
-  const today = {
-    id: 3,
-    day: 1,
-    date: '2026-09-22',
-    meals: [
-      resultMeal({ name: 'Breakfast', planned: true, recipe: 'Oat porridge', portion: '1' }),
-      resultMeal({ name: 'Lunch', planned: true, recipe: 'Chili', portion: '1.5' }),
-      resultMeal({ name: 'Dinner' }),
-    ],
-  }
-  const { user, router, calls } = await mountBrief({
-    'GET /api/plan-results/today': { body: today },
-    'GET /api/plan-results/3': { body: {} },
-  })
-  expect(calls).toContain(`GET /api/plan-results/today?date=${localDate()}`)
-  const section = screen.getByRole('region', { name: 'Today' })
-  expect(section.textContent).toContain('Tuesday 22 September')
-  const meals = within(section).getAllByRole('link')
-  expect(meals.map((meal) => meal.getAttribute('href'))).toEqual([
-    `/plans/3?day=1&meal=0`,
-    `/plans/3?day=1&meal=1`,
-    `/plans/3?day=1`,
-  ])
-  // jsdom joins the name's parts without the space a browser puts between grid items
-  expect(within(section).getByRole('link', { name: /^Lunch: ?Chili, 1\.5 portions$/ })).toBe(meals[1])
-  expect(meals[2]!.textContent).toBe('Dinner: Skipped')
-
-  await user.click(meals[1]!)
-  expect(where(router)).toBe('/plans/3?day=1&meal=1')
-})
-
-test('without a plan for today or an unsaved plan, neither shows', async () => {
-  await mountBrief()
-  expect(screen.queryByRole('region', { name: 'Today' })).toBeNull()
-  expect(screen.queryByRole('link', { name: 'Open The Menu' })).toBeNull()
-})
-
-test('an unsaved plan gets a line with its dates and how it ended, linking to The Menu', async () => {
-  const { user, router } = await mountBrief({
-    'GET /api/plan-results': {
-      body: { unsaved: planSummary({ id: 5, saved: false, saved_at: null, status: 'time_ran_out' }), saved: [] },
-    },
-    'GET /api/plan-results/5': { body: {} },
-  })
-  expect(document.querySelector('.brief-newplan')!.textContent).toContain(
-    'New plan, not saved: Mon 21 – Sun 27 Sep, time ran out, so it may not be the best.',
-  )
-  await user.click(screen.getByRole('link', { name: 'Open The Menu' }))
-  expect(where(router)).toBe('/plans/new')
 })
 
 test('the time allowed steps by 5 s up to a minute and by 30 s above, saving the whole setup each time', async () => {
@@ -283,7 +224,7 @@ test('a failed save puts the time back and says so; a refused time is explained'
 test('Compose the week tells how many meals it fills, and is disabled while the brief loads', async () => {
   const setup = held()
   brief({ 'GET /api/plan': setup.reply })
-  await mountApp('/')
+  await mountApp('/plan')
   const compose = await screen.findByRole('button', { name: 'Compose the week' })
   expect(compose).toHaveProperty('disabled', true)
 
