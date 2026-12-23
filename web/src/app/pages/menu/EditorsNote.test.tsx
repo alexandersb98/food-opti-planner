@@ -1,10 +1,19 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
-import { expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { PlanFields } from '../../../api/types'
 import { goalFields } from '../../../planFields'
 import { attribute, goal, plan } from '../../../test-data'
 import * as solve from '../../stores/solve'
 import { fakeServer, mountApp, type FakeServer } from '../../test-app'
+
+// The day the setup starts, so the steps leave its start date alone.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 8, 21, 12) })
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 // The Editor's note (A5): the parity checklist is the Vue ClashCard and the
 // PlanPage "No plan possible card" tests.

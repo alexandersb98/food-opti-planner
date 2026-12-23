@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { TagFilter } from '../../../api/types'
 import { plan, tag } from '../../../test-data'
 import { fakeServer, mountApp, type FakeReply, type FakeServer } from '../../test-app'
@@ -7,7 +7,13 @@ import { fakeServer, mountApp, type FakeReply, type FakeServer } from '../../tes
 // Section 3 of the brief, the recipe filters, and its sheet. Ports the Vue
 // RecipeFiltersPage and RecipesCard tests.
 
+// The day the setup starts, so the steps leave its start date alone.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 8, 21, 12) })
+})
+
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 

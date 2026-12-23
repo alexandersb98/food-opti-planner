@@ -35,3 +35,6 @@
 .plan-step-back { justify-self: start; }
 .plan-step-compose { grid-column: 2; }
 .plan-step-foot .brief-compose { margin-top: 0; }
+
+/* the passed start date could not be moved */
+.plan-start-error { margin-bottom: var(--s4); font-size: var(--fs-sm); line-height: var(--lh-sm); font-weight: 500; color: var(--accent); }

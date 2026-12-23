@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { PlanFields } from '../../../api/types'
 import { goal, plan } from '../../../test-data'
 import { fakeServer, mountApp, type FakeReply, type FakeServer } from '../../test-app'
@@ -8,7 +8,13 @@ import { fakeServer, mountApp, type FakeReply, type FakeServer } from '../../tes
 // Mon 21 to Wed 23 Sep, dinner skipped on Tue 22, at least 2 meals on Mon 21.
 const stored = plan({ days: 3, skips: [{ day: 1, meal: 2 }], minimums: [{ day: 0, at_least: 2 }] })
 
+// The day the setup starts, so the steps leave its start date alone.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 8, 21, 12) })
+})
+
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 

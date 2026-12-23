@@ -1,9 +1,18 @@
 import { screen, waitFor, within } from '@testing-library/react'
-import { expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Goal, Plan } from '../../../api/types'
 import { planFields } from '../../../planFields'
 import { attribute, goal, plan } from '../../../test-data'
 import { fakeServer, mountApp, type FakeReply, type FakeServer } from '../../test-app'
+
+// The day the setup starts, so the steps leave its start date alone.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 8, 21, 12) })
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 // The goal sheet (ticket 18); the parity checklist is the Vue GoalDialog
 // tests (src/components/GoalDialog.test.ts) and the goal draft rules.

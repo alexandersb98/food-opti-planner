@@ -80,3 +80,13 @@ export function longDate(date: string, locale: string): string {
   const part = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' }).format(at)
   return `${part({ weekday: 'long' })} ${day} ${part({ month: 'long' })}`
 }
+
+/** The start a plan that starts on `start` comes to, seen on `today`:
+ * itself unless it has passed, else the first date from today on with its
+ * weekday. Skipped meals and "at least" rules go by the plan's days, so the
+ * weekday kept is what keeps Friday's on Friday. */
+export function comingStart(start: string, today: string): string {
+  const passed = (day(today, 0).getTime() - day(start, 0).getTime()) / 86_400_000
+  if (passed <= 0) return start
+  return day(start, Math.ceil(passed / 7) * 7).toISOString().slice(0, 10)
+}

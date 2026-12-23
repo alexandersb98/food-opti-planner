@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { plan, planResult, planSummary } from '../../../test-data'
 import { fakeServer, mountApp, type FakeReply, type FakeServer } from '../../test-app'
 import { isComposed } from '../menu/composed'
@@ -7,6 +7,11 @@ import { isComposed } from '../menu/composed'
 // Composing the week (ticket 20): the view while the solve runs, Cancel,
 // and where each outcome leads. Parity with the Vue PlanPage solve tests
 // and SolveCard.
+
+// The day the setup starts, so the steps leave its start date alone.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 8, 21, 12) })
+})
 
 afterEach(() => {
   vi.useRealTimers()

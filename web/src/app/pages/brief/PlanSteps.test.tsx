@@ -1,11 +1,18 @@
-import { act, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, expect, test, vi } from 'vitest'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { PlanFields } from '../../../api/types'
+import { planFields } from '../../../planFields'
 import { goal, plan, planResult } from '../../../test-data'
 import { fakeServer, mountApp, type FakeReply, type FakeServer } from '../../test-app'
 import { stepTime } from './TimeSection'
 
+// The day the setup starts, so the steps leave its start date alone.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 8, 21, 12) })
+})
+
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
@@ -359,4 +366,107 @@ test('Compose now waits for a time still being saved, so the solve uses it', asy
   expect(order).toEqual(['save 35'])
   saving.release({ body: plan({ solve_time_limit: 35 }) })
   await waitFor(() => expect(order).toEqual(['save 35', 'solve']))
+})
+
+// The start date: passed ones move to the next date with the same weekday.
+
+const wednesday = () => vi.setSystemTime(new Date(2026, 8, 23, 12))
+const passed = plan({ skips: [{ day: 4, meal: 2 }], minimums: [{ day: 5, at_least: 2 }] })
+
+/** Answers saves as the server does, keeping what was sent. */
+function saves() {
+  const sent: PlanFields[] = []
+  return {
+    sent,
+    reply: (body: unknown) => {
+      sent.push(body as PlanFields)
+      return { body: { ...passed, ...(body as object) } }
+    },
+  }
+}
+
+test('a passed start date moves to the next same weekday when the steps open, once, keeping the rest', async () => {
+  wednesday()
+  const { sent, reply } = saves()
+  const { user } = await mountStep('/plan/goals', { 'GET /api/plan': { body: passed }, 'PUT /api/plan': reply })
+  await waitFor(() => expect(sent).toHaveLength(1))
+  expect(sent[0]).toEqual({ ...planFields(passed), start_date: '2026-09-28' })
+  await user.click(screen.getByRole('link', { name: 'Schedule' }))
+  expect(screen.getByRole('region', { name: 'The schedule' }).textContent).toContain('Monday 28 September')
+  await user.click(screen.getByRole('link', { name: 'Review' }))
+  expect(screen.getByText('Week 40, 28 Sep – 4 Oct')).toBeDefined()
+  expect(sent).toHaveLength(1)
+})
+
+test.each(['2026-09-23', '2026-09-24'])('a start date of today or later (%s) is left alone', async (start_date) => {
+  wednesday()
+  const { calls } = await mountStep('/plan/schedule', { 'GET /api/plan': { body: plan({ start_date }) } })
+  expect(calls).not.toContain('PUT /api/plan')
+})
+
+test('a past date set on purpose stays while moving between the steps', async () => {
+  wednesday()
+  const { sent, reply } = saves()
+  const { user } = await mountStep('/plan/schedule', {
+    'GET /api/plan': { body: plan({ start_date: '2026-09-28' }) },
+    'PUT /api/plan': reply,
+  })
+  await user.click(screen.getByRole('button', { name: 'Change the schedule' }))
+  const sheet = screen.getByRole('dialog', { name: 'The schedule' })
+  fireEvent.change(within(sheet).getByLabelText(/^Start/), { target: { value: '2026-09-14' } })
+  await user.click(within(sheet).getByRole('button', { name: 'Done' }))
+  await waitFor(() => expect(sent).toHaveLength(1))
+  await user.click(screen.getByRole('link', { name: 'Review' }))
+  await user.click(screen.getByRole('link', { name: 'Schedule' }))
+  expect(screen.getByRole('region', { name: 'The schedule' }).textContent).toContain('Monday 14 September')
+  expect(sent).toHaveLength(1)
+})
+
+test('a start date that could not be moved stays, says so, and does not block composing', async () => {
+  wednesday()
+  let broken = true
+  const { reply } = saves()
+  const { user } = await mountStep('/plan/schedule', {
+    'GET /api/plan': { body: passed },
+    'PUT /api/plan': (body) => (broken ? 500 : reply(body)),
+  })
+  expect((await screen.findByRole('alert')).textContent).toBe('Could not save. Try again.')
+  expect(screen.getByRole('region', { name: 'The schedule' }).textContent).toContain('Monday 21 September')
+  expect(composeButton()).toHaveProperty('disabled', false)
+
+  // set by hand, the note has nothing left to say
+  broken = false
+  await user.click(screen.getByRole('button', { name: 'Change the schedule' }))
+  const sheet = screen.getByRole('dialog', { name: 'The schedule' })
+  fireEvent.change(within(sheet).getByLabelText(/^Start/), { target: { value: '2026-09-28' } })
+  await user.click(within(sheet).getByRole('button', { name: 'Done' }))
+  await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+})
+
+test('Compose now waits for the moved start date to be saved', async () => {
+  wednesday()
+  const saving = held()
+  const { user, calls } = await mountStep('/plan/schedule', {
+    'GET /api/plan': { body: passed },
+    'PUT /api/plan': saving.reply,
+    'POST /api/plan/solve': { body: { plan: null, failure: 'no_recipes' } },
+  })
+  await user.click(composeButton())
+  expect(calls).toContain('PUT /api/plan')
+  expect(calls).not.toContain('POST /api/plan/solve')
+  saving.release({ body: { ...passed, start_date: '2026-09-28' } })
+  await waitFor(() => expect(calls).toContain('POST /api/plan/solve'))
+})
+
+test('the start date does not move under a running solve', async () => {
+  const solving = held()
+  const { user, router, calls } = await mountStep('/plan/review', { 'POST /api/plan/solve': solving.reply })
+  await user.click(composeButton())
+  await screen.findByRole('dialog', { name: 'Composing the week' })
+  await act(() => router.navigate('/recipes'))
+  wednesday()
+  await act(() => router.navigate('/plan/review'))
+  await waitFor(() => expect(calls.filter((call) => call === 'GET /api/plan')).toHaveLength(2))
+  await waitFor(() => expect(standfirst()).toContain('Six recipes in play.'))
+  expect(calls).not.toContain('PUT /api/plan')
 })

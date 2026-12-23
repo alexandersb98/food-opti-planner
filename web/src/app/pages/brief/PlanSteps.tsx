@@ -1,6 +1,7 @@
-import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Link, Outlet, useLocation } from 'react-router'
 import type { Attribute, Plan, Tag, TagFilter } from '../../../api/types'
+import { comingStart, localDate } from '../../../dates'
 import { loadAll } from '../../../load'
 import { useLoad } from '../../hooks/useLoad'
 import { useRecipeCount, type RecipeCountReader } from '../../hooks/useRecipeCount'
@@ -32,13 +33,29 @@ const TITLE_ID = 'plan-step-title'
 
 /** Loads the setup into the plan-setup store, answering as a load call:
  * no data when it failed. Once loaded, asks the usable count for its
- * filters (not waited for: the count shows when it comes). */
-async function loadSetup(askCount: (filters: TagFilter[]) => Promise<void>): Promise<{ data?: true }> {
+ * filters and moves a passed start date (neither waited for: the count
+ * shows when it comes, the date at once, and `onStartStays` tells when it
+ * could not be saved). */
+async function loadSetup(askCount: (filters: TagFilter[]) => Promise<void>, onStartStays: () => void): Promise<{ data?: true }> {
   await planSetup.load()
   const { plan, failed } = planSetup.getSnapshot()
   if (!plan || failed) return {}
   void askCount(plan.tag_filters)
+  void moveStart().then((moved) => {
+    if (!moved) onStartStays()
+  })
   return { data: true }
+}
+
+/** Moves a start date that has passed to the next one with the same weekday
+ * and saves it, like any change of the setup. Not under a running solve,
+ * which has read the setup already. Answers whether that went well. */
+async function moveStart(): Promise<boolean> {
+  const { plan } = planSetup.getSnapshot()
+  if (!plan || isSolving()) return true
+  const start_date = comingStart(plan.start_date, localDate())
+  if (start_date === plan.start_date) return true
+  return (await planSetup.change((latest) => ({ ...latest, start_date }))).plan !== null
 }
 
 const isSolving = () => solve.getSnapshot().running
@@ -54,8 +71,13 @@ export function PlanSteps() {
   const t = useT()
   const { pathname } = useLocation()
   const recipes = useRecipeCount()
+  const [startStays, setStartStays] = useState(false)
   const page = useLoad(() =>
-    loadAll({ plan: loadSetup(recipes.ask), attributes: attributesList.loadCall(), tags: tagsList.loadCall() }),
+    loadAll({
+      plan: loadSetup(recipes.ask, () => setStartStays(true)),
+      attributes: attributesList.loadCall(),
+      tags: tagsList.loadCall(),
+    }),
   )
   const setup = useSyncExternalStore(planSetup.subscribe, planSetup.getSnapshot)
   const solving = useSyncExternalStore(solve.subscribe, isSolving)
@@ -97,6 +119,11 @@ export function PlanSteps() {
         {t(step.title)}
       </h1>
       <Composing />
+      {startStays && plan && comingStart(plan.start_date, localDate()) !== plan.start_date ? (
+        <p className="plan-start-error" role="alert">
+          {t('common.saveFailed')}
+        </p>
+      ) : null}
 
       {plan && page.data ? (
         <Outlet context={{ plan, attributes: page.data.attributes, tags: page.data.tags, recipes } satisfies PlanStepContext} />
