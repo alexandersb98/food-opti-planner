@@ -75,7 +75,9 @@ export function Today() {
           <div className="today-actions">
             {today ? (
               <Link className={buttonClass({ variant: 'text' })} to={`/plans/${today.id}?day=${today.day}`}>
-                {t('today.week')} <span aria-hidden="true">→</span>
+                <span>
+                  {t('today.week')} <span aria-hidden="true">→</span>
+                </span>
               </Link>
             ) : null}
             <Link className={buttonClass({ variant: 'primary', block: true })} to={registryPage('plan').path}>

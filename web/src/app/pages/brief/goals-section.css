@@ -1,4 +1,4 @@
-/* Section 2 of the brief, the goals as statements, after D2's #plan
+/* The goals as statements, after D2's #plan
    (.goals, .goal, .goal-tag, .goal-text, .attr). */
 
 .goals-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }

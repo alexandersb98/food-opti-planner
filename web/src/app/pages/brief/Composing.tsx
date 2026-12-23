@@ -22,7 +22,7 @@ import { richText } from './words'
 import './composing.css'
 
 // While a brief is on screen, its way to another page. A solve that ends
-// while the owner is elsewhere leaves them there: the brief's new-plan line,
+// while the owner is elsewhere leaves them there: Today's line,
 // The Menu's Editor's note or the failure note shows the outcome later.
 let briefNavigate: NavigateFunction | null = null
 

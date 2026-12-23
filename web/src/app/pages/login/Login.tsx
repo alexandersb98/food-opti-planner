@@ -10,14 +10,14 @@ import './login.css'
 type Problem = 'enterPassword' | 'wrong' | 'failed'
 
 /** Where to go after logging in: the app path the login page was sent from,
- * or the brief. Only a path within the app counts (never `//host`). */
+ * or Today. Only a path within the app counts (never `//host`). */
 function landing(redirect: string | null): string {
   return redirect && redirect.startsWith('/') && !/^\/[/\\]/.test(redirect) ? redirect : '/'
 }
 
 /** The login page, outside the shell: the wordmark as on the masthead, a
  * password and Log in. A wrong password (401) says so; any other failure says
- * it could not log in. Success goes back to `redirect`, or to the brief. */
+ * it could not log in. Success goes back to `redirect`, or to Today. */
 export function Login() {
   const t = useT()
   const navigate = useNavigate()

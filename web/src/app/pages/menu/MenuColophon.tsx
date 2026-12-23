@@ -21,7 +21,7 @@ const amount = (value: string | undefined, unit: string) => `${value ?? ''} ${un
  * The Menu's colophon (R1): how the week turned out (the status, the
  * week's first attribute as a pull figure, the missed goals or "All goals
  * met") and the totals table, then the plan's actions. An unsaved plan is
- * saved or discarded, both returning to the brief; a saved plan is deleted
+ * saved or discarded, leading to Today or back to the review; a saved plan is deleted
  * (back to the archive) or used for today when it covers today and isn't
  * already, which stays here. Failures show here.
  */

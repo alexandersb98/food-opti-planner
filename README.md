@@ -12,11 +12,16 @@ weekly) are built and deployable to Cloud Run. The pages are listed in the
 **Contents** (masthead, top right) and turn with a swipe or the turn links at
 the foot of each page. What the app does now:
 
-- **Planning.** This week's brief holds the schedule (a grid of place
-  settings, changed in its sheet), the goals (added and edited in a sheet:
-  names, importance below and above, a day guard-rail under Advanced), the
-  recipe filters (tags set to Only or Never, with a count of the recipes left)
-  and the time allowed, and **Compose the week** (which can be stopped). The
+- **Planning.** The start page is **Today**: today's meals from the plan used
+  for today, a link to its whole week, and **Plan a new week**. Planning goes in
+  five steps with a page each: the schedule (a grid of place settings, changed
+  in its sheet), the goals (added and edited in a sheet: names, importance below
+  and above, a day guard-rail under Advanced), the recipe filters (tags set to
+  Only or Never, with a count of the recipes left), the time allowed, and a
+  review of it all. The steps can be taken in any order, and every one can
+  compose: **Compose now**, or on the review **Compose the week** (which can be stopped).
+  A start date that has passed moves to the next one with the same weekday when
+  the steps open. The
   composed week opens on The Menu, day by day, with a colophon of the goals met
   or missed, **Save to the archive** and the other actions; saved plans are in
   The archive. When Must goals clash, The Menu shows an Editor's note instead

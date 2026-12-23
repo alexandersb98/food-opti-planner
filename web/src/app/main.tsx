@@ -40,7 +40,7 @@ window.addEventListener('vite:preloadError', (event) => {
   window.location.reload()
 })
 
-// The Menu (a swipe from the brief) and the recipe spread are lazy routes
+// The Menu (two swipes from Today) and the recipe spread are lazy routes
 // visited most; fetch their bundles once the first page is up, so turning to
 // them does not wait on the network.
 const idle = window.requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 1500))

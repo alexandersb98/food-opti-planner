@@ -23,7 +23,7 @@
 /* focused when the step changes, for screen readers: no ring on a heading */
 .plan-step-title:focus { outline: none; box-shadow: none; }
 
-.plan-review-week { color: var(--accent); margin-bottom: var(--s3); }
+.plan-review .plan-review-week { color: var(--accent); margin-bottom: var(--s3); }
 .plan-review-time { margin-top: var(--s4); }
 
 /* Next leads; Back and Compose now sit under it. */
