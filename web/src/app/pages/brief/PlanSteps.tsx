@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { Link, Outlet, useLocation } from 'react-router'
 import type { Attribute, Plan, Tag, TagFilter } from '../../../api/types'
 import { loadAll } from '../../../load'
@@ -61,6 +61,16 @@ export function PlanSteps() {
   const solving = useSyncExternalStore(solve.subscribe, isSolving)
   const compose = useCompose()
 
+  // Another step: its title gets focus, so a screen reader reads where the
+  // owner is now. Not when the flow opens, which is a page turn like others.
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  const shown = useRef(pathname)
+  useEffect(() => {
+    if (shown.current === pathname) return
+    shown.current = pathname
+    titleRef.current?.focus({ preventScroll: true })
+  }, [pathname])
+
   const index = planStepIndex(pathname)
   const step = planSteps[index]
   // between `/plan` and its redirect there is no step to show
@@ -83,7 +93,7 @@ export function PlanSteps() {
           ))}
         </ol>
       </nav>
-      <h1 className="plan-step-title display" id={TITLE_ID} tabIndex={-1}>
+      <h1 ref={titleRef} className="plan-step-title display" id={TITLE_ID} tabIndex={-1}>
         {t(step.title)}
       </h1>
       <Composing />

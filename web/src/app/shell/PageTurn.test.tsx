@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeAll, expect, test } from 'vitest'
 import { fakeServer, mountApp, type FakeServer } from '../test-app'
 
@@ -29,23 +29,57 @@ function swipe(element: Element, dx: number, dy = 0, x = 200, y = 400) {
   fireEvent.touchEnd(element, { touches: [], changedTouches: [{ clientX: x + dx, clientY: y + dy }] })
 }
 
+/** The page's title once it shows, with the shell's effects run: the title
+ * can be found just before the swipe listeners are attached. */
 async function heading(name: string) {
-  return screen.findByRole('heading', { level: 1, name })
+  const found = await screen.findByRole('heading', { level: 1, name })
+  await act(async () => {})
+  return found
 }
 
 function turnLinks() {
   return within(screen.getByRole('navigation', { name: 'Turn the page' })).queryAllByRole('link')
 }
 
-test('a left swipe on Today turns to Plan the week, and a right swipe turns back', async () => {
+test('a left swipe on Today turns to Plan the week, and a right swipe on The Menu turns back to it', async () => {
   fakeServer(session)
   const { router } = await mountApp('/')
   swipe(await heading('Today'), -120)
   await waitFor(() => expect(where(router)).toBe('/plan/schedule'))
 
-  swipe(await heading('When are you eating?'), 120)
-  expect(where(router)).toBe('/')
-  expect(await heading('Today')).toBeDefined()
+  await act(() => router.navigate('/plans/new'))
+  swipe(await heading('The Menu'), 120)
+  await waitFor(() => expect(where(router)).toBe('/plan/schedule'))
+})
+
+test('a swipe on a planning step does nothing', async () => {
+  fakeServer(session)
+  const { router } = await mountApp('/plan/goals')
+  const title = await heading('What should the week achieve?')
+  swipe(title, -120)
+  swipe(title, 120)
+  expect(where(router)).toBe('/plan/goals')
+})
+
+test('a planning step has its folio, but no links to the pages either side', async () => {
+  fakeServer(session)
+  await mountApp('/plan/schedule')
+  await heading('When are you eating?')
+  expect(screen.queryByRole('navigation', { name: 'Turn the page' })).toBeNull()
+  expect(screen.queryByRole('link', { name: /^(Previous|Next) page/ })).toBeNull()
+  expect(within(screen.getByRole('main')).getByText('Page 2')).toBeDefined()
+})
+
+test('planning steps slide in from the side they lie on', async () => {
+  fakeServer(session)
+  const { router } = await mountApp('/plan/goals')
+  const main = await screen.findByRole('main')
+  await act(() => router.navigate('/plan/time'))
+  expect(main.getAttribute('data-enter')).toBe('next')
+  await act(() => router.navigate('/plan/filters'))
+  expect(main.getAttribute('data-enter')).toBe('previous')
+  await act(() => router.navigate('/plans/new'))
+  await waitFor(() => expect(main.getAttribute('data-enter')).toBe('next'))
 })
 
 test('a detail page turns from the page it belongs to', async () => {

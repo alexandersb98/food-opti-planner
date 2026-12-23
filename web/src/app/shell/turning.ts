@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import { useLocation, useNavigate, useNavigationType } from 'react-router'
+import { planStepIndex } from './planSteps'
 import { registry, type RegistryPage } from './registry'
 
 // Turning pages like a book: swipes to the next or previous page in Contents
@@ -64,9 +65,12 @@ function useSwipeToTurn(region: RefObject<HTMLElement | null>, page: RegistryPag
 }
 
 /** A page's place in the book for the slide's direction: its folio, a detail
- * route just after the page it belongs to. */
+ * route just after the page it belongs to, and the planning steps in their
+ * order. */
 function place(page: RegistryPage | undefined, pathname: string): number {
   if (!page) return 0
+  const step = planStepIndex(pathname)
+  if (step >= 0) return page.folio + step / 10
   return page.folio + (pathname === page.path ? 0 : 0.5)
 }
 
@@ -133,9 +137,9 @@ function usePageEnter(region: RefObject<HTMLElement | null>, page: RegistryPage 
   }, [region])
 }
 
-/** Page turning for the shell's page region: swipes, the scroll position and
- * the page-enter slide. */
-export function usePageTurns(region: RefObject<HTMLElement | null>, page: RegistryPage | undefined) {
-  useSwipeToTurn(region, page)
+/** Page turning for the shell's page region: swipes (unless `turns` is off),
+ * the scroll position and the page-enter slide. */
+export function usePageTurns(region: RefObject<HTMLElement | null>, page: RegistryPage | undefined, turns: boolean) {
+  useSwipeToTurn(region, turns ? page : undefined)
   usePageEnter(region, page)
 }

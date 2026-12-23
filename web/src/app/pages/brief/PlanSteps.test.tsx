@@ -80,6 +80,18 @@ test('Next leads through the steps in order, and Back and the browser lead back'
   expect(where(router)).toBe('/plan/review')
 })
 
+test('changing step moves focus to the title and starts at the top; opening the flow does not', async () => {
+  const { user } = await mountStep('/plan/schedule')
+  expect(document.activeElement).not.toBe(screen.getByRole('heading', { level: 1 }))
+  const scrollTo = vi.fn()
+  vi.stubGlobal('scrollTo', scrollTo)
+  vi.stubGlobal('scrollY', 400)
+  await user.click(screen.getByRole('link', { name: 'Next: Goals' }))
+  expect(title()).toBe('What should the week achieve?')
+  expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }))
+  expect(scrollTo).toHaveBeenLastCalledWith(0, 0)
+})
+
 test('the data loads once for the whole flow', async () => {
   const { user, calls } = await mountStep('/plan/schedule')
   for (const [, name] of steps.slice(1)) await user.click(screen.getByRole('link', { name: `Next: ${name}` }))
