@@ -17,6 +17,8 @@
 /* ---------- the page foot ---------- */
 /* at the bottom of the page, as in a book, however short the text above */
 .turn-foot { display: grid; margin-top: auto; }
+/* and right at its edge: only a phone's home indicator keeps it off */
+.shell-page:has(> .turn-foot) { padding-bottom: env(safe-area-inset-bottom); }
 /* one row: the turn links at the sides, the folio in the gap between them */
 .turn, .turn-folio { grid-area: 1 / 1; }
 .turn {
@@ -41,7 +43,7 @@
 }
 .turn-folio {
   display: flex; align-items: center; justify-content: center; gap: var(--s3);
-  justify-self: center; align-self: start; margin: var(--s5) 0 0;
+  justify-self: center; align-self: start; margin: var(--s5) 0 0; padding-bottom: var(--s3);
   font-family: var(--serif); font-style: italic; color: var(--muted); font-size: 15px; line-height: 24px;
   font-variant-numeric: oldstyle-nums;
 }

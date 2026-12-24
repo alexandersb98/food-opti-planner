@@ -92,8 +92,7 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   await expect(page.getByText('Nothing is planned for today.')).toBeVisible()
   // the page is short, but its foot (turn links and page number) is still at the bottom
   const spaceBelowFoot = await page.getByRole('main').evaluate((main) => {
-    const bottom = main.getBoundingClientRect().bottom - parseFloat(getComputedStyle(main).paddingBottom)
-    return bottom - main.querySelector('.turn-foot')!.getBoundingClientRect().bottom
+    return main.getBoundingClientRect().bottom - main.querySelector('.turn-foot')!.getBoundingClientRect().bottom
   })
   expect(Math.abs(spaceBelowFoot)).toBeLessThan(1)
   // and the page number is level with the name of the next page
@@ -102,7 +101,7 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
       const box = main.querySelector(selector)!.getBoundingClientRect()
       return box.top + box.height / 2
     }
-    return middle('.turn-folio') - middle('.turn-next .turn-title')
+    return middle('.turn-folio > [aria-hidden]') - middle('.turn-next .turn-title')
   })
   expect(Math.abs(offLevel)).toBeLessThan(2)
 
