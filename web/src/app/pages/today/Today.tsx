@@ -80,8 +80,8 @@ export function Today() {
                 </span>
               </Link>
             ) : null}
-            <Link className={buttonClass({ variant: 'primary', block: true })} to={registryPage('plan').path}>
-              {t('today.plan')}
+            <Link className="today-plan" to={registryPage('plan').path}>
+              <span className="today-plan-card">{t('today.plan')}</span>
             </Link>
           </div>
         </>

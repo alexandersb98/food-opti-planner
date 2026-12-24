@@ -90,6 +90,12 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   await page.getByRole('button', { name: 'Log in' }).click()
   await expect(title(page)).toHaveText('Today')
   await expect(page.getByText('Nothing is planned for today.')).toBeVisible()
+  // the page is short, but its foot (turn links and page number) is still at the bottom
+  const spaceBelowFoot = await page.getByRole('main').evaluate((main) => {
+    const bottom = main.getBoundingClientRect().bottom - parseFloat(getComputedStyle(main).paddingBottom)
+    return bottom - main.querySelector('.turn-foot')!.getBoundingClientRect().bottom
+  })
+  expect(Math.abs(spaceBelowFoot)).toBeLessThan(1)
 
   // Settings: the preferred units start at the defaults, and a change is
   // saved, not just shown. It ends as it started: the Oats ingredient below

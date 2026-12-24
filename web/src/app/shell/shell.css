@@ -25,6 +25,8 @@
 }
 
 .shell-page {
+  /* a column, so the page foot can sit at the bottom of a short page (turn.css) */
+  display: flex; flex-direction: column;
   padding: 0 var(--gutter) calc(var(--s7) + env(safe-area-inset-bottom));
   /* the whole page below the masthead takes a swipe (turn.css), however short its text */
   min-height: calc(100vh - var(--mast));
