@@ -50,7 +50,7 @@
 /* ---------- plan a new week: a menu card on a checked tablecloth ---------- */
 .today-plan {
   display: grid; justify-items: center; width: 100%; padding: 26px 22px;
-  color: var(--ink); text-align: center; text-decoration: none;
+  color: var(--card-ink); text-align: center; text-decoration: none;
   background-color: var(--cloth);
   /* a check in the middle of each tile, so the cloth is even on both sides */
   background-image:
@@ -61,7 +61,7 @@
 }
 .today-plan-card {
   width: 100%; max-width: 400px; padding: var(--s4) 10px;
-  background: var(--paper); outline: 1px solid var(--rule); outline-offset: -6px;
+  background: var(--card); outline: 1px solid var(--card-rule); outline-offset: -6px;
   box-shadow: 0 6px 16px -6px rgba(0, 0, 0, .5);
   font-family: var(--serif); font-style: italic; font-weight: 380; font-size: 29px; line-height: 36px;
   letter-spacing: -.02em; font-variation-settings: "opsz" 96;
@@ -69,6 +69,6 @@
 }
 /* the card lifts off the cloth under the pointer, and is pressed down onto it */
 @media (hover: hover) {
-  .today-plan:hover .today-plan-card { transform: translateY(-3px); box-shadow: 0 12px 20px -8px rgba(0, 0, 0, .55); outline-color: var(--accent); }
+  .today-plan:hover .today-plan-card { transform: translateY(-3px); box-shadow: 0 12px 20px -8px rgba(0, 0, 0, .55); outline-color: var(--card-accent); }
 }
 .today-plan:active .today-plan-card { transform: translateY(1px); box-shadow: 0 2px 5px -2px rgba(0, 0, 0, .5); }

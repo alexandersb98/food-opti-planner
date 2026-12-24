@@ -40,9 +40,13 @@
   --pl-iron-2: #3d3832;
   --pl-shadow: rgba(50, 34, 12, .16);
 
-  /* the checked tablecloth (Today's way to plan), the same in both editions */
+  /* the checked tablecloth and its menu card (Today's way to plan), the same in both editions */
   --cloth: #f8efe2;
   --cloth-check: rgba(164, 55, 26, .62);
+  --card: #f4efe4;
+  --card-ink: #1d1a16;
+  --card-rule: #d2c7b2;
+  --card-accent: #a4371a;
 
   /* type: Fraunces for display and reading, Instrument Sans for controls
      (served with the app, see fonts.css) */
