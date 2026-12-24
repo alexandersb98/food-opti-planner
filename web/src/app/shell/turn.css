@@ -16,14 +16,17 @@
 
 /* ---------- the page foot ---------- */
 /* at the bottom of the page, as in a book, however short the text above */
-.turn-foot { margin-top: auto; }
+.turn-foot { display: grid; margin-top: auto; }
+/* one row: the turn links at the sides, the folio in the gap between them */
+.turn, .turn-folio { grid-area: 1 / 1; }
 .turn {
-  display: flex; justify-content: space-between; gap: var(--s3);
+  --folio-room: 120px;
+  display: flex; justify-content: space-between; gap: var(--folio-room);
   margin-top: var(--s7); border-top: 1px solid var(--rule);
 }
 .turn-link {
   display: grid; align-content: start; gap: 0;
-  min-width: 0; max-width: 48%; min-height: var(--touch); padding: var(--s3) 0;
+  min-width: 0; max-width: calc(50% - var(--folio-room) / 2); min-height: var(--touch); padding: var(--s3) 0;
   color: inherit; text-decoration: none;
   touch-action: manipulation;
 }
@@ -38,11 +41,23 @@
 }
 .turn-folio {
   display: flex; align-items: center; justify-content: center; gap: var(--s3);
-  margin: var(--s5) 0 0;
-  font-family: var(--serif); font-style: italic; color: var(--muted); font-size: 15px;
+  justify-self: center; align-self: start; margin: var(--s5) 0 0;
+  font-family: var(--serif); font-style: italic; color: var(--muted); font-size: 15px; line-height: 24px;
   font-variant-numeric: oldstyle-nums;
 }
 .turn-folio::before, .turn-folio::after { content: ""; width: 24px; height: 1px; background: var(--rule); }
+/* level with the first line of the page names: past the rule, the link's padding and its kicker */
+.turn + .turn-folio { margin-top: calc(var(--s7) + 1px + var(--s3) + var(--lh-sm)); }
+@media (max-width: 479px) {
+  .turn { --folio-room: 84px; }
+  .turn-folio { gap: var(--s2); }
+  .turn-folio::before, .turn-folio::after { width: 16px; }
+}
+/* the narrowest phones: the number alone, so "Ingredients" fits on a line */
+@media (max-width: 359px) {
+  .turn { --folio-room: 48px; }
+  .turn-folio::before, .turn-folio::after { content: none; }
+}
 
 
 /* ---------- the page-enter slide, in the direction moved ---------- */
