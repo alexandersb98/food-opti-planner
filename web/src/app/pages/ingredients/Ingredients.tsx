@@ -1,13 +1,10 @@
 import { useDeferredValue, useId, useMemo, useRef } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import type { Attribute, Ingredient } from '../../../api/types'
-import { valueText } from '../../../format'
-import { byId, filterByName, sortByName } from '../../../lists'
-import { loadAll } from '../../../load'
-import type { Translate } from '../../../translator'
+import type { Ingredient } from '../../../api/types'
+import { filterByName, sortByName } from '../../../lists'
 import { useLoad } from '../../hooks/useLoad'
 import { useT } from '../../i18n/i18n'
-import { attributesList, ingredientsList } from '../../stores/sharedLists'
+import { ingredientsList } from '../../stores/sharedLists'
 import { Button, buttonClass } from '../../ui/button/Button'
 import { Chip } from '../../ui/chips/Chips'
 import { LoadState } from '../../ui/loadState/LoadState'
@@ -16,16 +13,12 @@ import './ingredients.css'
 
 const hasUpdates = (ingredient: Ingredient) => ingredient.updated_values.length > 0
 
-/** The Ingredients page: the larder A to Z, each ingredient with its basis
- * and values, searchable, with the ones whose data source has new values
- * marked and, when there are any, a filter for just those. */
+/** The Ingredients page: the larder A to Z by name, searchable, and, when
+ * the data source has new values for some, a filter for just those. */
 export function Ingredients() {
   const t = useT()
-  // the attributes give each value its name and unit
-  const page = useLoad(() =>
-    loadAll({ ingredients: ingredientsList.loadCall(), attributes: attributesList.loadCall() }),
-  )
-  const count = page.data?.ingredients.length
+  const page = useLoad(ingredientsList.loadCall)
+  const count = page.data?.length
 
   return (
     <article className="ingr">
@@ -38,7 +31,7 @@ export function Ingredients() {
         <AddMenu />
       </div>
       {page.data ? (
-        <Larder ingredients={page.data.ingredients} attributes={page.data.attributes} />
+        <Larder ingredients={page.data} />
       ) : (
         <LoadState of={page} message={t('ingredients.loadFailed')} />
       )}
@@ -49,7 +42,7 @@ export function Ingredients() {
 /** The search, the updated-values filter and the list. Both are kept in
  * the address (`?q=oat&updated=1`, replaced, not pushed), so coming back
  * from an ingredient finds the list as it was left. */
-function Larder({ ingredients, attributes }: { ingredients: Ingredient[]; attributes: Attribute[] }) {
+function Larder({ ingredients }: { ingredients: Ingredient[] }) {
   const t = useT()
   const [params, setParams] = useSearchParams()
   const search = params.get('q') ?? ''
@@ -70,7 +63,6 @@ function Larder({ ingredients, attributes }: { ingredients: Ingredient[]; attrib
   // Sorted once when the larder changes; each keystroke only filters, and
   // the list follows the box a moment behind so typing stays quick.
   const sorted = useMemo(() => sortByName(ingredients), [ingredients])
-  const named = useMemo(() => byId(attributes), [attributes])
   const deferredSearch = useDeferredValue(search)
   const found = useMemo(() => filterByName(sorted, deferredSearch), [sorted, deferredSearch])
 
@@ -131,7 +123,9 @@ function Larder({ ingredients, attributes }: { ingredients: Ingredient[]; attrib
         <ul className="ingr-list">
           {shown.map((ingredient) => (
             <li key={ingredient.id}>
-              <IngredientEntry ingredient={ingredient} values={valuesLine(t, ingredient, named)} />
+              <Link className="ingr-entry" to={`/ingredients/${ingredient.id}`}>
+                {ingredient.name}
+              </Link>
             </li>
           ))}
         </ul>
@@ -147,32 +141,6 @@ function Larder({ ingredients, attributes }: { ingredients: Ingredient[]; attrib
       )}
     </>
   )
-}
-
-/** One entry: the name, its basis and values, the updated-values mark, and
- * how many recipes use it. */
-function IngredientEntry({ ingredient, values }: { ingredient: Ingredient; values: string }) {
-  const t = useT()
-  return (
-    <Link className="ingr-entry" to={`/ingredients/${ingredient.id}`}>
-      <span className="ingr-entry-main">
-        <span className="ingr-name">{ingredient.name}</span>
-        <span className="ingr-values">{values}</span>
-        {hasUpdates(ingredient) ? <span className="ingr-updated">{t('ingredients.updatedMarker')}</span> : null}
-      </span>
-      <span className="ingr-used">{t('ingredients.usedIn', { recipes: t('count.recipes', { n: ingredient.recipe_count }) })}</span>
-    </Link>
-  )
-}
-
-/** "per 100 g · Energy 389 kcal · Protein 16.9 g": the basis and the values
- * typed in, in the ingredient's order. */
-function valuesLine(t: Translate, ingredient: Ingredient, attributes: Map<number, Attribute>) {
-  const typed = ingredient.values.flatMap(({ attribute_id, value }) => {
-    const attribute = attributes.get(attribute_id)
-    return attribute ? [valueText(attribute, value)] : []
-  })
-  return [t('ingredients.perBasis', { basis: ingredient.basis, unit: ingredient.unit }), ...typed].join(' · ')
 }
 
 /** D2's magnifier. */
