@@ -15,6 +15,8 @@
 .turn-skip:focus { transform: none; }
 
 /* ---------- the page foot ---------- */
+/* at the bottom of the page, as in a book, however short the text above */
+.turn-foot { margin-top: auto; }
 .turn {
   display: flex; justify-content: space-between; gap: var(--s3);
   margin-top: var(--s7); border-top: 1px solid var(--rule);
