@@ -358,7 +358,6 @@
     "noMatch": "No recipes match.",
     "loadFailed": "Could not load the recipes.",
     "new": "New recipe",
-    "totalsLine": "Per portion: {totals}",
     "loadOneFailed": "Could not load the recipe.",
     "servingsHint": "Amounts are for the whole recipe.",
     "servingsInvalid": "Enter a whole number from 1 to 1000.",
