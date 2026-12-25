@@ -98,15 +98,13 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
     return main.getBoundingClientRect().bottom - main.querySelector('.turn-foot')!.getBoundingClientRect().bottom
   })
   expect(Math.abs(spaceBelowFoot)).toBeLessThan(1)
-  // and the page number is level with the name of the next page
-  const offLevel = await page.getByRole('main').evaluate((main) => {
-    const middle = (selector: string) => {
-      const box = main.querySelector(selector)!.getBoundingClientRect()
-      return box.top + box.height / 2
-    }
-    return middle('.turn-folio > [aria-hidden]') - middle('.turn-next .turn-title')
+  // and the page number is halfway between the rule above it and the bottom of the screen
+  const offCentre = await page.getByRole('main').evaluate((main) => {
+    const number = main.querySelector('.turn-folio > [aria-hidden]')!.getBoundingClientRect()
+    const rule = main.querySelector('.turn')!.getBoundingClientRect().top
+    return number.top + number.height / 2 - (rule + window.innerHeight) / 2
   })
-  expect(Math.abs(offLevel)).toBeLessThan(2)
+  expect(Math.abs(offCentre)).toBeLessThan(1)
 
   // Settings: the preferred units start at the defaults, and a change is
   // saved, not just shown. It ends as it started: the Oats ingredient below
