@@ -1,14 +1,13 @@
-import { Fragment, useDeferredValue, useMemo, useRef, useState } from 'react'
+import { useDeferredValue, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../../../api/client'
-import type { Attribute, Recipe, Tag } from '../../../api/types'
-import { valueText } from '../../../format'
-import { byId, filterByName, sortByName } from '../../../lists'
+import type { Recipe, Tag } from '../../../api/types'
+import { filterByName, sortByName } from '../../../lists'
 import { loadAll } from '../../../load'
 import { useAiConfigured } from '../../hooks/useAiConfigured'
 import { useLoad } from '../../hooks/useLoad'
 import { useT } from '../../i18n/i18n'
-import { attributesList, tagsList } from '../../stores/sharedLists'
+import { tagsList } from '../../stores/sharedLists'
 import { Button } from '../../ui/button/Button'
 import { Chip, Chips } from '../../ui/chips/Chips'
 import { LoadState } from '../../ui/loadState/LoadState'
@@ -17,15 +16,13 @@ import { AddMenu } from './AddMenu'
 import { byLetter } from './letters'
 import './recipe-index.css'
 
-/** The recipe index: every recipe A to Z under letter headings, with a
- * search by name, quick tag chips and the add menu. */
+/** The recipe index: every recipe's plate and name, A to Z under letter
+ * headings, with a search by name, quick tag chips and the add menu. */
 export function RecipeIndex() {
   const t = useT()
-  // The attributes and tags give the totals and tags their names.
   const page = useLoad((signal) =>
     loadAll({
       recipes: api.GET('/api/recipes', { signal }),
-      attributes: attributesList.loadCall(),
       tags: tagsList.loadCall(),
     }),
   )
@@ -68,29 +65,26 @@ export function RecipeIndex() {
 
 /** What the index needs from the recipes and tags, worked out once when
  * they change, not on every keystroke in the search: the recipes A to Z,
- * each recipe's tags (from its ingredients or added by hand) as ids and as
- * a line of names in tag order, and the quick chips, every tag some recipe
- * has, in tag order. */
+ * each recipe's tags (from its ingredients or added by hand) as ids, and
+ * the quick chips, every tag some recipe has, in tag order. */
 function indexOf(recipes: readonly Recipe[], tags: readonly Tag[]) {
   const used = new Set<number>()
-  const tagsOf = new Map<number, { ids: ReadonlySet<number>; names: string }>()
+  const tagsOf = new Map<number, ReadonlySet<number>>()
   for (const recipe of recipes) {
     const ids = new Set([...recipe.derived_tag_ids, ...recipe.extra_tag_ids])
     for (const id of ids) used.add(id)
-    const names = tags.flatMap((tag) => (ids.has(tag.id) ? [tag.name] : [])).join(', ')
-    tagsOf.set(recipe.id, { ids, names })
+    tagsOf.set(recipe.id, ids)
   }
   const chipTags = tags.filter((tag) => used.has(tag.id))
   return { sorted: sortByName(recipes), tagsOf, chipTags }
 }
 
-function Index({ recipes, attributes, tags }: { recipes: Recipe[]; attributes: Attribute[]; tags: Tag[] }) {
+function Index({ recipes, tags }: { recipes: Recipe[]; tags: Tag[] }) {
   const t = useT()
   const [query, setQuery] = useState('')
   const [chosen, setChosen] = useState<ReadonlySet<number>>(() => new Set())
   const search = useRef<HTMLInputElement>(null)
   const { sorted, tagsOf, chipTags } = useMemo(() => indexOf(recipes, tags), [recipes, tags])
-  const attributeById = useMemo(() => byId(attributes), [attributes])
   // The list follows the box a moment behind, so typing stays quick in a
   // long index.
   const deferredQuery = useDeferredValue(query)
@@ -98,7 +92,7 @@ function Index({ recipes, attributes, tags }: { recipes: Recipe[]; attributes: A
   const shown = useMemo(() => {
     const wanted = [...chosen]
     return filterByName(sorted, deferredQuery).filter((recipe) => {
-      const has = tagsOf.get(recipe.id)!.ids
+      const has = tagsOf.get(recipe.id)!
       return wanted.every((id) => has.has(id))
     })
   }, [sorted, tagsOf, deferredQuery, chosen])
@@ -126,29 +120,6 @@ function Index({ recipes, attributes, tags }: { recipes: Recipe[]; attributes: A
     setQuery('')
     setChosen(new Set())
     search.current?.focus()
-  }
-
-  /** "Per portion: Energy 233 kcal · Protein 10.1 g", or nothing; each
-   * value kept on one line, so a long line breaks between values. */
-  function totals(recipe: Recipe) {
-    const values = recipe.totals.flatMap(({ attribute_id, value }) => {
-      const attribute = attributeById.get(attribute_id)
-      return attribute ? [valueText(attribute, value)] : []
-    })
-    if (!values.length) return null
-    const [before, after] = t('recipes.totalsLine', { totals: '\u0000' }).split('\u0000')
-    return (
-      <>
-        {before}
-        {values.map((text, i) => (
-          <Fragment key={i}>
-            {i > 0 ? ' · ' : null}
-            <span className="recipes-value">{text}</span>
-          </Fragment>
-        ))}
-        {after}
-      </>
-    )
   }
 
   return (
@@ -204,22 +175,14 @@ function Index({ recipes, attributes, tags }: { recipes: Recipe[]; attributes: A
               </span>
             </h2>
             <ul className="recipes-list">
-              {rows.map((recipe) => {
-                const names = tagsOf.get(recipe.id)!.names
-                const line = totals(recipe)
-                return (
-                  <li key={recipe.id}>
-                    <Link className="recipes-entry" to={`/recipes/${recipe.id}`}>
-                      <Plate id={recipe.id} variant="swatch" className="recipes-swatch" />
-                      <span className="recipes-entry-text">
-                        <span className="recipes-name">{recipe.name}</span>
-                        {names ? <span className="recipes-tags">{names}</span> : null}
-                        {line ? <span className="recipes-totals">{line}</span> : null}
-                      </span>
-                    </Link>
-                  </li>
-                )
-              })}
+              {rows.map((recipe) => (
+                <li key={recipe.id}>
+                  <Link className="recipes-entry" to={`/recipes/${recipe.id}`}>
+                    <Plate id={recipe.id} variant="swatch" className="recipes-swatch" />
+                    <span className="recipes-name">{recipe.name}</span>
+                  </Link>
+                </li>
+              ))}
             </ul>
           </section>
         ))

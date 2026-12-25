@@ -68,7 +68,7 @@ function chip(name: string) {
   return within(screen.getByRole('group', { name: 'Narrow by tag' })).getByRole('button', { name })
 }
 
-test('recipes are filed A to Z under letter headings, with their tags and totals per portion', async () => {
+test('recipes are filed A to Z under letter headings, by name only', async () => {
   await mountPage()
   expect(await screen.findByText('4 dishes, A to Z')).toBeDefined()
   expect(await letters()).toEqual(['O omelette', 'P Pancakes Porridge', 'S Salad'])
@@ -76,9 +76,8 @@ test('recipes are filed A to Z under letter headings, with their tags and totals
 
   const entry = screen.getByRole('link', { name: /^Porridge/ })
   expect(entry.getAttribute('href')).toBe('/recipes/1')
-  expect(entry.textContent).toBe('Porridgevegan, quickPer portion: Energy 233 kcal · Protein 10.1 g')
-  expect(screen.getByRole('link', { name: /^Salad/ }).textContent).toBe('Saladvegan')
-  expect(screen.getByRole('link', { name: /^Pancakes/ }).textContent).toBe('Pancakes')
+  expect(entry.textContent).toBe('Porridge')
+  expect(entry.querySelector('svg')).not.toBeNull()
 })
 
 test('an entry opens its recipe', async () => {

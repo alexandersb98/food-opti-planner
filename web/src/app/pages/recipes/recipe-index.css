@@ -43,12 +43,7 @@
 .recipes-entry:active { background: var(--press); }
 .recipes-entry:focus-visible { outline-offset: 2px; }
 .recipes-swatch { width: 44px; height: 44px; }
-.recipes-entry-text { min-width: 0; }
-.recipes-name { display: block; font-family: var(--serif); font-size: 19px; line-height: 24px; overflow-wrap: anywhere; }
-.recipes-tags,
-.recipes-totals { display: block; font-size: 13.5px; line-height: 20px; color: var(--muted); }
-.recipes-totals { font-family: var(--serif); font-style: italic; font-size: 15px; font-variant-numeric: oldstyle-nums proportional-nums; text-wrap: pretty; }
-.recipes-value { white-space: nowrap; }
+.recipes-name { min-width: 0; font-family: var(--serif); font-size: 19px; line-height: 24px; overflow-wrap: anywhere; }
 @media (hover: hover) {
   .recipes-entry:hover .recipes-name { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .18em; text-decoration-color: var(--accent); }
 }

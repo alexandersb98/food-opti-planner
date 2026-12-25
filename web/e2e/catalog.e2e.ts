@@ -218,7 +218,8 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   await expect(title(page)).toHaveText('Porridge')
   await expect(page.getByRole('table', { name: 'Per portion' }).getByRole('row')).toHaveText(['Energy233 kcal'])
   await openPage(page, 'The recipe index')
-  await expect(recipeEntries(page)).toHaveText([/Porridge.*vegan/])
+  await expect(recipeEntries(page)).toHaveText(['Porridge'])
+  await expect(page.getByRole('group', { name: 'Narrow by tag' }).getByRole('button')).toHaveText(['vegan'])
 
   // The ingredient is now in use: it shows the recipe and can't be deleted.
   await openPage(page, 'Ingredients')
