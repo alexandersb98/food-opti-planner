@@ -48,8 +48,8 @@
   font-variant-numeric: oldstyle-nums;
 }
 .turn-folio::before, .turn-folio::after { content: ""; width: 24px; height: 1px; background: var(--rule); }
-/* level with the first line of the page names: past the rule, the link's padding and its kicker */
-.turn + .turn-folio { margin-top: calc(var(--s7) + 1px + var(--s3) + var(--lh-sm)); }
+/* halfway between the rule and the bottom of the foot; the margin takes it past the rule */
+.turn + .turn-folio { align-self: center; margin-top: calc(var(--s7) + 1px); padding-bottom: 0; }
 @media (max-width: 479px) {
   .turn { --folio-room: 84px; }
   .turn-folio { gap: var(--s2); }
