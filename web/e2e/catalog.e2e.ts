@@ -10,8 +10,8 @@ import { expect, test, type Page } from '@playwright/test'
 // from a column), and see what that blocks and clears, then add an ingredient
 // from a source food (search, preview, the source line on its page, mass
 // units only, the duplicate warning) and unlink it, then updated source values
-// (two ingredients added from a food, a column mapped afterwards, the marker
-// and filter on the list, Accept and Keep mine), then make vegan equivalent to
+// (two ingredients added from a food, a column mapped afterwards, the filter
+// on the list, Accept and Keep mine), then make vegan equivalent to
 // a source tag (the rule question, the recipe filters' count) and take it out
 // again. The recipe also gets servings, a method and a source link, and
 // sections, which are taken out again. Then line units and conversions, and
@@ -57,6 +57,9 @@ async function chooseUnit(page: Page, label: string, text: string, option: strin
   await page.getByRole('option', { name: option }).click()
   await expect(page.getByRole('listbox', { name: label })).toBeHidden()
 }
+
+/** The ingredients listed on the Ingredients page. */
+const ingredientEntries = (page: Page) => page.getByRole('main').locator('a[href^="/ingredients/"]:not([href$="/new"])')
 
 /** The recipe index's entries. */
 const recipeEntries = (page: Page) => page.getByRole('main').getByRole('link', { name: /Porridge|porridge/ })
@@ -189,7 +192,7 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   await expect(page.getByRole('group', { name: 'Tags' }).getByRole('button', { name: 'vegan' })).toHaveAttribute('aria-pressed', 'true')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(title(page)).toHaveText('Ingredients')
-  await expect(page.getByRole('link', { name: /^Oats/ })).toHaveText(/Oats.*per 100 g.*Energy 389 kcal/)
+  await expect(page.getByRole('link', { name: /^Oats/ })).toHaveText('Oats')
 
   // Saved, not just shown: it reads back after a reload.
   await page.reload()
@@ -241,7 +244,9 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   await page.getByRole('button', { name: 'Save' }).click()
   await page.getByRole('alertdialog').getByRole('button', { name: 'Convert' }).click()
   await expect(title(page)).toHaveText('Ingredients')
-  await expect(page.getByRole('link', { name: /^Oats/ })).toHaveText(/per 0\.1 kg.*Energy 389 kcal/)
+  await page.getByRole('link', { name: /^Oats/ }).click()
+  await expect(page.getByRole('textbox', { name: 'Value basis' })).toHaveValue('0.1')
+  await expect(page.getByRole('textbox', { name: 'Energy' })).toHaveValue('389')
   await openRecipe(page, 'Porridge')
   await expect(page.getByRole('table', { name: 'Per portion' }).getByRole('row')).toHaveText(['Energy233 kcal'])
   await editRecipe(page, 'Porridge')
@@ -358,8 +363,9 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
     'Oats: the basis, 1 recipe amount and 1 conversion will be converted from kg to g (× 1000).',
   )
   await page.getByRole('alertdialog').getByRole('button', { name: 'Convert' }).click()
-  await expect(page.getByRole('link', { name: /^Oats/ })).toHaveText(/per 100 g.*Energy 389 kcal/)
   await page.getByRole('link', { name: /^Oats/ }).click()
+  await expect(page.getByRole('textbox', { name: 'Value basis' })).toHaveValue('100')
+  await expect(page.getByRole('textbox', { name: 'Energy' })).toHaveValue('389')
   await expect(conversionsRegion).toContainText('1 dl = 40 g')
 
   // Porridge reads as before in total: 60 g, then 1 dl as written. Taking the
@@ -515,7 +521,7 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   await page.getByRole('button', { name: 'Delete', exact: true }).click()
   await page.getByRole('alertdialog', { name: 'Delete Milk?' }).getByRole('button', { name: 'Delete' }).click()
   await expect(title(page)).toHaveText('Ingredients')
-  await expect(page.getByRole('main').getByRole('link', { name: /per 100 g/ })).toHaveText([/^Oats/])
+  await expect(ingredientEntries(page)).toHaveText(['Oats'])
 
   // Leaving an unsaved import asks first: Keep editing stays, Discard leaves
   // with nothing saved.
@@ -778,7 +784,7 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
 
   // Updated values: two ingredients from TEST Oats have no note. Mapping TEST
   // Protein afterwards (a new attribute, made from the column) gives them a
-  // value they never had: the list marks them and filters them. Accept
+  // value they never had: the list counts them and filters them. Accept
   // copies the number, Keep mine keeps the ingredient without it, as an
   // explicit 0; neither note returns.
   const updatedNote = page.getByRole('status', { name: 'Updated values available' })
@@ -799,12 +805,9 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
 
   await openPage(page, 'Ingredients')
   const entry = (name: string) => page.getByRole('main').getByRole('link', { name: new RegExp(`^${name}`) })
-  await expect(entry('Linked A')).toContainText('Updated values available')
-  await expect(entry('Linked B')).toContainText('Updated values available')
-  await expect(page.getByRole('main').getByText('Updated values available')).toHaveCount(2)
   const onlyUpdated = page.getByRole('button', { name: 'Only with updated values (2)' })
   await onlyUpdated.click()
-  await expect(page.getByRole('main').getByRole('link', { name: /per 100 g/ })).toHaveText([/^Linked A/, /^Linked B/])
+  await expect(ingredientEntries(page)).toHaveText(['Linked A', 'Linked B'])
   await onlyUpdated.click()
 
   await entry('Linked A').click()
@@ -814,8 +817,7 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   await expect(page.getByRole('textbox', { name: 'Protein' })).toHaveValue('13.5')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(title(page)).toHaveText('Ingredients')
-  await expect(entry('Linked A')).toContainText('Protein 13.5 g')
-  await expect(entry('Linked A')).not.toContainText('Updated values available')
+  await expect(page.getByRole('button', { name: 'Only with updated values (1)' })).toBeVisible()
 
   await entry('Linked B').click()
   await updatedNote.getByRole('button', { name: 'Keep mine' }).click()
@@ -829,7 +831,6 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   await expect(updatedNote).toHaveCount(0)
   await page.getByRole('link', { name: 'Back to Ingredients' }).click()
   await expect(page.getByRole('button', { name: /Only with updated values/ })).toHaveCount(0)
-  await expect(page.getByRole('main').getByText('Updated values available')).toHaveCount(0)
 
   // Equivalent tags: vegan (all) and the source tag TEST Grains (any).
   // Adding it asks to switch its rule; the filters then treat them as one,

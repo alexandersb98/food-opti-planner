@@ -1,15 +1,16 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
-import { attribute, ingredient } from '../../test-data'
+import { attribute, recipe, tag } from '../../test-data'
 import { fakeServer, mountApp, unitRoutes, type FakeReply } from '../test-app'
 
 // The shared lists through the app: a page opened after another reuses the
-// attributes and ingredients the first one loaded, and after a change the
+// attributes and tags the first one loaded, and after a change the
 // next page waits for the server's copy instead.
 
 const energy = attribute({ id: 1, name: 'Energy', unit: 'kcal' })
 const fibre = attribute({ id: 3, name: 'Fibre', unit: 'g', decimals: 3 })
-const oats = ingredient({ id: 1, name: 'Oats', values: [{ attribute_id: 3, value: '10' }] })
+const vegan = tag({ id: 1, name: 'vegan' })
+const porridge = recipe({ id: 1, name: 'Porridge', totals: [{ attribute_id: 3, value: '10' }] })
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -29,14 +30,16 @@ test('the lists are reused from page to page, and fetched afresh after a change'
   const calls = fakeServer({
     'GET /api/session': 204,
     ...unitRoutes(),
-    'GET /api/ingredients': later([oats], [oats]),
+    'GET /api/recipes': { body: [porridge] },
+    'GET /api/health': { body: { database: true, ai_configured: true } },
+    'GET /api/tags': later([vegan], [vegan]),
     'GET /api/attributes': later([energy], [energy, fibre]),
     'POST /api/attributes': { status: 201, body: fibre },
   })
-  const { user, router } = await mountApp('/ingredients')
-  expect(await screen.findByRole('link', { name: /^Oats/ })).toBeDefined()
+  const { user, router } = await mountApp('/recipes')
+  expect(await screen.findByRole('link', { name: /^Porridge/ })).toBeDefined()
   // Fibre is not known yet: the value shows unnamed.
-  expect(screen.getByRole('link', { name: /^Oats/ }).textContent).not.toContain('Fibre')
+  expect(screen.getByRole('link', { name: /^Porridge/ }).textContent).not.toContain('Fibre')
 
   // The attributes page shows the held list at once; its refresh still waits.
   await act(() => router.navigate('/attributes'))
@@ -51,11 +54,11 @@ test('the lists are reused from page to page, and fetched afresh after a change'
   await user.click(within(form).getByRole('button', { name: 'Done' }))
   await waitFor(() => expect(screen.queryByRole('form')).toBeNull())
 
-  // Back on the ingredients, the page waits for the attributes, though the
-  // ingredients are still held.
-  await act(() => router.navigate('/ingredients'))
+  // Back on the recipe index, the page waits for the attributes, though the
+  // tags are still held.
+  await act(() => router.navigate('/recipes'))
   expect(await screen.findByText('Loading…')).toBeDefined()
-  expect(screen.queryByRole('link', { name: /^Oats/ })).toBeNull()
+  expect(screen.queryByRole('link', { name: /^Porridge/ })).toBeNull()
   act(() => waiting.splice(0).forEach((answer) => answer()))
-  expect(await screen.findByRole('link', { name: /Fibre 10 g/ })).toBeDefined()
+  expect(await screen.findByRole('link', { name: /Porridge.*Fibre 10 g/ })).toBeDefined()
 })

@@ -42,14 +42,10 @@ function where(router: Awaited<ReturnType<typeof mountApp>>['router']) {
   return router.state.location.pathname
 }
 
-test('ingredients are listed A to Z with their basis, values and recipes', async () => {
+test('ingredients are listed A to Z by name only', async () => {
   await mountPage()
   expect(await screen.findByRole('heading', { level: 1, name: 'Ingredients' })).toBeDefined()
-  expect(await shownEntries()).toEqual([
-    'eggper 1 pcs · Energy 78 kcalUsed in 1 recipe',
-    'Milkper 100 mlUsed in no recipes',
-    'Oatsper 100 g · Energy 389 kcal · Protein 16.9 gUsed in 3 recipes',
-  ])
+  expect(await shownEntries()).toEqual(['egg', 'Milk', 'Oats'])
   expect(screen.getByText('3 in the larder')).toBeDefined()
 })
 
@@ -127,26 +123,21 @@ test('a failed load offers to try again', async () => {
   expect(await shownEntries()).toEqual([expect.stringMatching(/^Milk/)])
 })
 
-// Updated values from the data source: the mark and the filter.
+// Updated values from the data source: the filter.
 
 const protein13 = { attribute_id: 2, value: '13.5', new_value: '13.8' }
 const updatedOats = ingredient({ ...oats, updated_values: [protein13] })
 const updatedMilk = ingredient({ ...milk, updated_values: [protein13] })
 
-test('no mark and no filter while no ingredient has updated values', async () => {
+test('no filter while no ingredient has updated values', async () => {
   await mountPage()
   await screen.findByRole('searchbox')
-  expect(screen.queryByText('Updated values available')).toBeNull()
   expect(screen.queryByRole('button', { name: /Only with updated values/ })).toBeNull()
 })
 
-test('entries with updated values are marked and the filter counts them', async () => {
+test('the filter counts the entries with updated values, which still show only their names', async () => {
   await mountPage({ 'GET /api/ingredients': { body: [updatedOats, egg, updatedMilk] } })
-  expect(await shownEntries()).toEqual([
-    expect.not.stringContaining('Updated values available'),
-    expect.stringMatching(/^Milk.*Updated values available/),
-    expect.stringMatching(/^Oats.*Updated values available/),
-  ])
+  expect(await shownEntries()).toEqual(['egg', 'Milk', 'Oats'])
   const filter = screen.getByRole('button', { name: 'Only with updated values (2)' })
   expect(filter.getAttribute('aria-pressed')).toBe('false')
 })

@@ -108,7 +108,7 @@ only, and changing an attribute's unit also converts the source values copied
 into ingredients. A linked ingredient shows **Updated values available** when
 the source's values move on (after a new data file, or a column mapped later):
 **Accept** copies the new values, **Keep mine** keeps the ingredient's own, and
-the Ingredients list marks such ingredients and can show only them. Tags can be
+the Ingredients list (names only) can be filtered to just such ingredients. Tags can be
 made equivalent (tag groups) in a tag's **Equivalent tags** on the Tags page:
 filtering on one of them includes recipes whose ingredients have any of them,
 the members of a group share one rule, and three questions guard the changes
