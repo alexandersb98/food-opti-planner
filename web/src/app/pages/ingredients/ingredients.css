@@ -45,7 +45,7 @@
 .ingr-only-updated { justify-self: start; }
 
 /* ---------- the larder ---------- */
-.ingr-list { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--rule-strong); }
+.ingr-list { list-style: none; padding: 0; margin: 0; }
 /* a long larder: entries off screen skip layout and paint */
 .ingr-list > li { content-visibility: auto; contain-intrinsic-size: auto 46px; }
 .ingr-entry {
