@@ -20,7 +20,8 @@ after design review — see decisions #1 and #22 in
   dataset (USDA FoodData Central, Open Food Facts, etc.) is a clean
   later addition. Ingredients from Livsmedelsverket are now designed in
   [`2026-11-03-ingredient-data-sources-design.md`](2026-11-03-ingredient-data-sources-design.md);
-  recipes and prices from outside sources follow as their own specs.
+  recipes and prices from outside sources follow as their own specs (prices:
+  [`2026-12-27-store-products-design.md`](2026-12-27-store-products-design.md)).
 - **Show and type every amount in the preferred unit (user request).**
   [`2026-11-03-units-design.md`](2026-11-03-units-design.md) uses the
   preferred unit per category only as the default for new things. A

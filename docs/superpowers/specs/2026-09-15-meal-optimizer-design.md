@@ -772,7 +772,9 @@ until the logic is solid.
 
 32. **Domain model: `Ingredient` and `Product` are distinct concepts;
     each ingredient has its own unit.** Refines decisions #7-#9, #15,
-    #22, #27 and #29; sets up open questions #17 and #20-#21.
+    #22, #27 and #29; sets up open questions #17 and #20-#21. A change to
+    where nutrients and prices come from is proposed in
+    [`2026-12-27-store-products-design.md`](2026-12-27-store-products-design.md).
 
     - **Terminology.** *Ingredient* is the canonical name for the thing
       recipes (#22), pantry lots (#27) and constraints refer to. It
