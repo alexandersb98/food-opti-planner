@@ -27,10 +27,9 @@ type Write = `${'POST' | 'PUT' | 'PATCH' | 'DELETE'} ${keyof paths}`
 // filters that have it, an ingredient the recipes that use it, its
 // conversions, its link, its source's new values and its values in use
 // (from its product, by the stores' mapped columns, the attributes' units and
-// its conversions). So a write invalidates
-// every list whose answer it can change, not just its own. A call that
-// writes and is not listed here invalidates all three: a new endpoint is
-// safe until someone narrows it.
+// its conversions). So a write invalidates every list whose answer it can
+// change, not just its own. A call that writes and is not listed here
+// invalidates all three: a new endpoint is safe until someone narrows it.
 const CHANGES: Partial<Record<Write, readonly Invalidates[]>> = {
   // Its own list only: a new attribute is used by nothing yet.
   'POST /api/attributes': [attributesList],

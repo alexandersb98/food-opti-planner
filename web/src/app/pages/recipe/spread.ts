@@ -70,9 +70,9 @@ export function spreadSections(
 
 /**
  * One portion's totals by attribute id, with their marks, as text with the
- * attribute's decimals: worked out from the lines with the pure totals module when the
- * unit catalogue is known (lines that don't convert, or whose ingredient is
- * gone, count 0); the server's own totals otherwise.
+ * attribute's decimals: worked out from the lines with the pure totals module
+ * when the unit catalogue is known (lines that don't convert, or whose
+ * ingredient is gone, count 0); the server's own totals otherwise.
  */
 export function spreadTotals(
   recipe: Recipe,
