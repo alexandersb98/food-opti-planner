@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from server import models
 
-from .conftest import recipe_body, schedule
+from .conftest import product_match, recipe_body, schedule
 from .test_plan import goal
 from .test_solve import solve
 
@@ -109,7 +109,7 @@ def test_the_ingredient_unit_converts_basis_and_recipe_amounts(client, catalog):
     catalog.recipe("Muesli", {oats: "150"})
     totals = [r["totals"] for r in client.get("/api/recipes").json()]
     assert preview_ingredient(client, oats, "kg") == {
-        "kind": "convert", "factor": "0.001", "counts": {"basis": 1, "recipe_amounts": 2, "conversions": 0},
+        "kind": "convert", "factor": "0.001", "counts": {"basis": 1, "recipe_amounts": 2, "conversions": 0, "match_conversions": 0},
         "rounded": 0, "refusal": None,
     }
     body = ingredient_body(unit="kg", values=[{"attribute_id": iron, "value": "12"}])
@@ -123,7 +123,7 @@ def test_the_ingredient_unit_converts_basis_and_recipe_amounts(client, catalog):
 
 def test_a_basis_edited_in_the_same_save_converts_too(client, catalog):
     oats = catalog.ingredient("Oats", "g", "100")
-    assert preview_ingredient(client, oats, "kg", basis="50")["counts"] == {"basis": 1, "recipe_amounts": 0, "conversions": 0}
+    assert preview_ingredient(client, oats, "kg", basis="50")["counts"] == {"basis": 1, "recipe_amounts": 0, "conversions": 0, "match_conversions": 0}
     assert client.put(f"/api/ingredients/{oats}", json=ingredient_body(unit="kg", basis="50")).status_code == 200
     assert client.get(f"/api/ingredients/{oats}").json()["basis"] == "0.05"
 
@@ -187,7 +187,7 @@ def test_a_goal_bound_needing_more_decimals_is_refused_until_they_are_raised(cli
     assert preview["refusal"] == {
         "type": "conversion_needs_decimals", "msg": preview["refusal"]["msg"], "kind": "goal",
         "name": "Iron per day", "field": "min", "number": "0.5", "converted": "0.0005", "decimals_needed": 4,
-        "source": None, "unit": None, "conversions": None, "lines": None,
+        "source": None, "unit": None, "conversions": None, "lines": None, "match_conversions": None, "product": None,
     }
     response = put_attribute(client, iron, unit="g", decimals=3)
     assert response.status_code == 422
@@ -324,7 +324,7 @@ def test_a_unit_change_that_breaks_a_mapping_is_refused(mapped, unit):
     assert refusal == {
         "type": "unit_mismatch", "msg": refusal["msg"], "kind": "source_column", "name": "TEST Protein",
         "source": "TEST Source", "unit": "g", "field": None, "number": None, "converted": None,
-        "decimals_needed": None, "conversions": None, "lines": None,
+        "decimals_needed": None, "conversions": None, "lines": None, "match_conversions": None, "product": None,
     }
     assert "Unmap the column" in refusal["msg"]
 
@@ -468,7 +468,7 @@ def test_g_to_kg_converts_in_one_save_and_the_totals_stay(client, catalog):
     energy, oats = unit_world(client, catalog)
     before = stored_state(client, oats)
     preview = preview_ingredient(client, oats, "kg")
-    assert preview["counts"] == {"basis": 1, "recipe_amounts": 1, "conversions": 2}
+    assert preview["counts"] == {"basis": 1, "recipe_amounts": 1, "conversions": 2, "match_conversions": 0}
     assert preview["refusal"] is None
     assert client.put(f"/api/ingredients/{oats}", json=oats_body(energy, unit="kg")).status_code == 200
     after = stored_state(client, oats)
@@ -539,3 +539,30 @@ def test_own_unit_lines_alone_let_a_change_of_category_through(client, catalog):
     catalog.recipe("Porridge", {oats: "60"})
     assert client.put(f"/api/ingredients/{oats}", json=ingredient_body(unit="ml")).status_code == 200
     assert client.get("/api/recipes").json()[0]["sections"][0]["items"][0]["amount"] == "60"
+
+
+def test_a_products_conversion_follows_the_unit_through_the_api(client, catalog):
+    eggs = catalog.ingredient("Eggs", "g", "100")
+    with Session(client.app.state.engine) as db:
+        match_id = product_match(db, eggs, conversion=("st", "58")).id
+    body = ingredient_body(name="Eggs")
+
+    refused = preview_ingredient(client, eggs, "l")["refusal"]
+    assert (refused["type"], refused["match_conversions"]) == ("unit_has_dependents", 1)
+    response = client.put(f"/api/ingredients/{eggs}", json={**body, "unit": "l"})
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["msg"] == refused["msg"]
+
+    assert preview_ingredient(client, eggs, "kg")["counts"]["match_conversions"] == 1
+    assert client.put(f"/api/ingredients/{eggs}", json={**body, "unit": "kg"}).status_code == 200
+    with Session(client.app.state.engine) as db:
+        assert db.get(models.ProductMatch, match_id).conversion_factor == D("0.058")
+
+
+def test_mathems_price_column_guards_the_cost_attributes_unit(store_client):
+    [cost] = store_client.get("/api/attributes").json()
+    refusal = preview_attribute(store_client, cost["id"], "g")["refusal"]
+    assert (refusal["type"], refusal["name"], refusal["source"]) == ("unit_mismatch", "Price", "Mathem")
+    body = {"name": "Cost", "unit": "g", "decimals": 2}
+    assert store_client.put(f"/api/attributes/{cost['id']}", json=body).status_code == 422
+    assert store_client.put(f"/api/attributes/{cost['id']}", json={**body, "unit": "KR"}).status_code == 200
