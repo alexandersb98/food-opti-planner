@@ -13,6 +13,7 @@ from server import models
 from server.db import migrate
 from server.source_loader import DataFileError, load_all, load_file, read_file
 from server.store_source import ensure_mathem
+from server.stores.base import MATHEM_COLUMNS
 
 from .data_source_files import test_source, write
 
@@ -255,7 +256,7 @@ def test_a_store_source_is_never_touched_by_a_load(db, engine, tmp_path):
         )
 
     before = store()
-    assert len(before[1]) == 9 and before[1][0][5] is not None
+    assert len(before[1]) == len(MATHEM_COLUMNS) and before[1][0][5] is not None
     changed = test_source(version="2026-02-01", columns=[{"key": "price", "name": "TEST Price", "unit": "g"}], foods=[])
     write(tmp_path, changed)
     write(tmp_path, test_source(key="mathem", name="TEST Not a store"), "mathem.json.gz")
