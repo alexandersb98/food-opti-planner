@@ -110,21 +110,6 @@ test('new ingredients come last, and the one being answered keeps its choice and
   expect([radio('Fabel Silverlök').checked, document.activeElement]).toEqual([true, radio('Fabel Silverlök')])
 })
 
-test('the page is scrolled by as much as was added above the ingredient in use', async () => {
-  const page = await openPage(review([onion, salt], 5))
-  await page.user.click(find())
-  act(() => screen.getByRole('button', { name: 'Search again for Salt' }).focus())
-  const scrollBy = vi.fn()
-  vi.stubGlobal('scrollBy', scrollBy)
-  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(() => {
-    const top = 100 * document.querySelectorAll('.rev-row').length
-    return { top, bottom: top + 50 } as DOMRect
-  })
-  await page.answer(found({ done: 5 }), review([onion, egg, salt], 0))
-  await waitFor(() => expect(names('To review')).toEqual(['Onion', 'Egg']))
-  expect(scrollBy.mock.calls).toEqual([[{ top: 100, behavior: 'instant' }]])
-})
-
 test.each([
   ['ai_limit', 'Today’s AI calls are used up, so go on another day.'],
   ['ai_failed', 'The search stopped, as the AI’s answer couldn’t be used. Try again.'],

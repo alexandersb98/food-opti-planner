@@ -34,13 +34,16 @@ export function moveFocus(target: HTMLElement, byKeyboard: boolean) {
 /** The row's element id. */
 export const rowId = (id: number) => `review-${id}`
 
+/** The masthead stays at the top of the screen and covers what is behind it. */
+export const mastheadHeight = () => document.querySelector('.masthead')?.getBoundingClientRect().height ?? 0
+
 /** Whether what a row says of its trouble is out of sight, above the screen
  * (or behind the masthead) or below it. */
 export function isOutOfSight(id: number): boolean {
   const said = document.getElementById(rowId(id))?.querySelector('[role="alert"]')
   if (!said) return true
   const { top, bottom } = said.getBoundingClientRect()
-  return top < (document.querySelector('.masthead')?.getBoundingClientRect().height ?? 0) || bottom > window.innerHeight
+  return top < mastheadHeight() || bottom > window.innerHeight
 }
 
 /** Goes to a row that was out of sight. */
