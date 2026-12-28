@@ -1,10 +1,10 @@
-"""/api/data-sources: the data sources the server loaded (S1), one source's
+"""/api/data-sources: the data sources, loaded from files or a store's (S1), one source's
 page (S2): its columns, and its colour, the one thing to edit; and its foods
 for Add from data source (C7): a search and a preview of the ingredient a food
 would become."""
 
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import AfterValidator, BaseModel, ConfigDict, StringConstraints
@@ -29,6 +29,10 @@ Colour = Annotated[
 
 class DataSourceSummary(BaseModel):
     key: str
+    # "file": a copy of a data file. "store": a food store, which has columns
+    # but no foods or file, so its version is empty and `imported_at` only says
+    # when it was added.
+    kind: Literal["file", "store"]
     name: str
     colour: str
     version: str
@@ -96,6 +100,7 @@ def _summary(
 ) -> DataSourceSummary:
     return DataSourceSummary(
         key=source.key,
+        kind=source.kind,  # type: ignore[arg-type]
         name=source.name,
         colour=source.colour,
         version=source.version,

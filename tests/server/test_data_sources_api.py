@@ -33,8 +33,9 @@ def test_the_list_has_a_row_per_source(data_client):
     assert len(row["colour"]) == 7 and row["colour"].startswith("#")
     assert row["imported_at"].endswith(("Z", "+00:00"))  # UTC, so the app can show local time
     assert row["mapped_count"] == 0
+    assert row["kind"] == "file"
     assert set(row) == {
-        "key", "name", "colour", "version", "imported_at", "food_count", "column_count", "mapped_count",
+        "key", "kind", "name", "colour", "version", "imported_at", "food_count", "column_count", "mapped_count",
     }
 
 

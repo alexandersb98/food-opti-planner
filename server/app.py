@@ -9,7 +9,7 @@ import httpx
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 
-from . import api, source_loader
+from . import api, source_loader, store_source
 from .ai.chat import Transport
 from .ai_runtime import AIRuntime
 from .auth import Auth
@@ -37,6 +37,8 @@ def create_app(
         if settings.migrate_on_startup:
             migrate(settings.database_url)
             source_loader.load_all(app.state.engine, settings.data_sources_dir)
+            if settings.store_on:
+                store_source.ensure_mathem(app.state.engine)
         yield
         ai.close()
         page_fetcher.close()

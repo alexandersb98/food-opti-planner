@@ -20,6 +20,7 @@ from sqlalchemy import Engine, delete, func, insert, select
 from sqlalchemy.orm import Session
 
 from . import models, units
+from .stores.base import MATHEM_KEY
 
 # Uvicorn's logger, as it is the only one the server's runner configures: a
 # module logger's info lines would never show in the container's log.
@@ -104,6 +105,8 @@ def _validate(data: Any) -> DataFile:
     key = _text(data, "key", top, low=1, high=models.SOURCE_KEY_LENGTH)
     if not KEY_PATTERN.fullmatch(key):
         raise DataFileError(f"{top}: `key` {key!r} must be lower case letters, digits, - and _")
+    if key == MATHEM_KEY:
+        raise DataFileError(f"{top}: `key` {key!r} is reserved for the store")
     name = _text(data, "name", top, low=1, high=models.NAME_LENGTH)
     version = _text(data, "version", top, low=1, high=models.SOURCE_VERSION_LENGTH)
     attribution = None
@@ -212,13 +215,20 @@ def load_file(db: Session, file: DataFile) -> bool:
     return loaded
 
 
+def next_colour(db: Session) -> str:
+    """The colour a new source starts with."""
+    taken = db.scalar(select(func.count()).select_from(models.DataSource)) or 0
+    return PALETTE[taken % len(PALETTE)]
+
+
 def _load(db: Session, file: DataFile) -> bool:
     source = db.scalar(select(models.DataSource).where(models.DataSource.key == file.key))
+    if source is not None and source.kind != "file":
+        raise DataFileError(f"the key {file.key!r} is a store's, so a file can't replace it")
     if source is not None and source.version == file.version:
         return False
     if source is None:
-        taken = db.scalar(select(func.count()).select_from(models.DataSource))
-        source = models.DataSource(key=file.key, colour=PALETTE[taken % len(PALETTE)])
+        source = models.DataSource(key=file.key, kind="file", colour=next_colour(db))
         db.add(source)
     # The colour is the user's once the source exists: a load never sets it.
     source.name, source.version = file.name, file.version
