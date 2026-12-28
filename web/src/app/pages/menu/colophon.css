@@ -55,6 +55,9 @@
   text-align: left; font-weight: 400; vertical-align: baseline;
 }
 .colophon-totals td { text-align: right; padding-left: var(--s3); white-space: nowrap; }
+/* marks: room for the attribute's name beside them on a phone */
+.colophon-totals:has(.total-mark) tbody th { min-width: 7em; }
+.colophon-totals .total-mark-button { font-size: 14px; }
 /* a count alone, without an amount above it, brings its own height */
 .colophon-totals td:has(.total-mark:not(.total-mark-stacked)) { padding-block: 0; }
 .colophon-totals tbody th { font-family: var(--serif); font-size: 17px; overflow-wrap: anywhere; }
