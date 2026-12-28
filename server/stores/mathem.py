@@ -27,8 +27,10 @@ _ROW = re.compile(rb"([0-9a-f]*):(?:T([0-9a-f]{1,8}),)?")
 _TEXT_REFERENCE = re.compile(r"\$[0-9a-f]+")
 _TAG = re.compile(r"</?[a-zA-Z][^<>]*>")
 _UNUSABLE = re.compile("[\x00\ud800-\udfff]")  # the database refuses them
-# An id is written in one way only, and stays below MAX_ID.
-_PATH = re.compile(r"/se/products/([1-9][0-9]{0,11})(?:-[A-Za-z0-9_%-]*)?/")
+# An id is written in one way only, and stays below MAX_ID. The name after it
+# may have encoded letters (å), but no encoded "/", "\" or ".", which could
+# lead to another page.
+_PATH = re.compile(r"/se/products/([1-9][0-9]{0,11})(?:-(?:[A-Za-z0-9_-]|%(?!2[fFeE]|5[cC]))*)?/")
 _PATH_ID = re.compile(r"/products/([0-9]+)")
 
 MAX_ITEMS = 200  # of any list; a search page has about 40 hits

@@ -528,6 +528,12 @@ def test_what_the_fetcher_raises_passes_through():
     ("https://www.mathem.se/se/products/11-x/?a=1", None),
     ("https://www.mathem.se/se/products/11-x/\n", None),
     ("https://www.mathem.se/se/search/products/?q=11", None),
+    ("https://www.mathem.se/se/products/11-r%C3%B6d-l%c3%b6k-%C3%85-%C3%A4/", "11"),
+    ("https://www.mathem.se/se/products/11-x%2f..%2Fy/", None),
+    ("https://www.mathem.se/se/products/11-x%2Fy/", None),
+    ("https://www.mathem.se/se/products/11-x%5cy/", None),
+    ("https://www.mathem.se/se/products/11-x%5Cy/", None),
+    ("https://www.mathem.se/se/products/11-%2e%2E/", None),
 ])  # fmt: skip
 def test_the_id_in_a_products_address(url, store_id):
     assert MathemStore(lambda url: pytest.fail("fetched")).product_id(url) == store_id
