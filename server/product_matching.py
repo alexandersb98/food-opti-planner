@@ -296,7 +296,8 @@ def _unit_to_convert(hit: ProductHit, own_unit: str, conversions: Conversions) -
     """The unit that needs a conversion before the product's price can be used:
     the pack's, else the unit price's. None when either becomes the
     ingredient's own unit already, or there is none."""
-    # The value rule (`server/values_in_use.py`) will know this too, as a problem.
+    # As the value rule decides it for a default product (`values_in_use._price`),
+    # here for a hit that is no product yet.
     sold_in = [unit for unit in (hit.pack_unit, hit.unit_price_unit) if unit is not None]
     if not sold_in or any(line_units.route(unit, own_unit, conversions) is not None for unit in sold_in):
         return None

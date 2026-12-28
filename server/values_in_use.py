@@ -176,10 +176,15 @@ def _price(ingredient: models.Ingredient, match: models.ProductMatch) -> Fractio
 def _measured(
     ingredient: models.Ingredient, match: models.ProductMatch, prices: list[tuple[Fraction, str]]
 ) -> Fraction | None:
-    """The first of the prices that is by weight or volume and converts."""
+    """The first of the prices that is by weight or volume and converts. A unit
+    price per litre may be of the food as prepared (stock from cubes), so it
+    counts only for a product that is itself measured in ml."""
+    product = match.product
     for price, unit in prices:
         parsed = units.parse(unit)
         if parsed is not None and parsed.category in ("mass", "volume"):
+            if parsed.category == "volume" and unit != product.pack_unit and product.nutrition_basis != "ml":
+                continue
             route = _route(ingredient, match, unit)
             if route is not None:
                 return price / route.factor

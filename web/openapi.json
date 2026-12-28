@@ -2776,6 +2776,69 @@
         "title": "ProductHitFields",
         "type": "object"
       },
+      "ProductsRefreshed": {
+        "description": "What one call did. The run is over when nothing remains, or when\n`stopped` says why it must end; what was done is kept.",
+        "properties": {
+          "cutoff": {
+            "format": "date-time",
+            "title": "Cutoff",
+            "type": "string"
+          },
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "failed": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Failed",
+            "type": "array"
+          },
+          "remaining": {
+            "title": "Remaining",
+            "type": "integer"
+          },
+          "rematch": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Rematch",
+            "type": "array"
+          },
+          "removed": {
+            "title": "Removed",
+            "type": "integer"
+          },
+          "stopped": {
+            "anyOf": [
+              {
+                "enum": [
+                  "unreachable",
+                  "blocked",
+                  "unreadable"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stopped"
+          }
+        },
+        "required": [
+          "done",
+          "removed",
+          "failed",
+          "remaining",
+          "stopped",
+          "cutoff",
+          "rematch"
+        ],
+        "title": "ProductsRefreshed",
+        "type": "object"
+      },
       "Recipe": {
         "properties": {
           "derived_tag_ids": {
@@ -3171,6 +3234,37 @@
           "name"
         ],
         "title": "RecipeUse",
+        "type": "object"
+      },
+      "RefreshProducts": {
+        "properties": {
+          "cutoff": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cutoff"
+          },
+          "force": {
+            "default": false,
+            "title": "Force",
+            "type": "boolean"
+          },
+          "skip": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Skip",
+            "type": "array"
+          }
+        },
+        "title": "RefreshProducts",
         "type": "object"
       },
       "ResultAttribute": {
@@ -6454,6 +6548,68 @@
           }
         },
         "summary": "Find Products",
+        "tags": [
+          "products"
+        ]
+      }
+    },
+    "/api/products/refresh": {
+      "post": {
+        "description": "Read the pages of up to 10 accepted products that are due, for today's\nprice, availability and nutrition. Saved plans keep their numbers.",
+        "operationId": "refresh_products_api_products_refresh_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshProducts"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductsRefreshed"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldErrors"
+                }
+              }
+            },
+            "description": "Another run is searching for products or refreshing them"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldErrors"
+                }
+              }
+            },
+            "description": "Mathem is off: the server has no contact to give it"
+          }
+        },
+        "summary": "Refresh Products",
         "tags": [
           "products"
         ]

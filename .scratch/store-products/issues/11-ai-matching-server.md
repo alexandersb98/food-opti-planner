@@ -42,7 +42,7 @@ Status: done
 **Conversions**
 - The server names the unit in the prompt (`convert_from`: the pack's, else the unit price's), and the AI only answers a factor. So no unit comes from the AI.
 - "Units meet" is about the price only, as a hit doesn't say what the nutrition is per. An ingredient counted in st with a product sold by st gets no suggestion, though its nutrition per 100 g needs one.
-- `product_matching._unit_to_convert` decides it with `line_units.route`. Once ticket 06 (the value rule) is merged, its rule for the price can take that function's place, if it can be asked about a hit that isn't stored. Which price comes first makes no difference here: one that converts is enough.
+- `product_matching._unit_to_convert` decides it with `line_units.route`, by the same condition and the same unit as the `Problem` of ticket 06's `values_in_use._price`. That one takes a stored default match, so it can't be asked about a hit. If it is split to take the prices and units alone, it could replace this function.
 - A factor is dropped if the ingredient's unit changed while the AI was asked.
 
 **The lock** (`only_run` in `server/store_run.py`, the same file as ticket 12's) is the in-memory `app.state.store_run` of ticket 05. It needs no database, so a lost connection or a crash can't leave it held. It covers one process, which is what Cloud Run runs (`--max-instances=1`). While a deploy replaces the instance two runs could overlap: that can cost extra AI calls, but the ingredient's row lock and a second look at whether it is due keep the data right.
