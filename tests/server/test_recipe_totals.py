@@ -2,6 +2,7 @@
 The cases in `web/src/test-totals.json` are the editor's too."""
 
 import json
+import re
 from decimal import Decimal
 from pathlib import Path
 
@@ -168,7 +169,7 @@ def test_the_lists_take_as_many_queries_however_many_products(store_client, cata
     )
     column = map_column(store_client, "protein", catalog.attribute("Protein", "g", 1))
 
-    def queries_with(n: int) -> int:
+    def queries_with(n: int) -> list[str]:
         food = catalog.ingredient(f"Food {n}")
         add_product(db, food, str(n), nutrition={column: "1"})
         for extra in range(1, n):  # beside the default
@@ -176,10 +177,12 @@ def test_the_lists_take_as_many_queries_however_many_products(store_client, cata
         catalog.recipe(f"Recipe {n}", {food: "1"})
         statements.clear()
         assert store_client.get(path).status_code == 200
-        return len(statements)
+        # Without the ids, of which there are more: a failure shows the extra query.
+        return sorted(re.sub(r"IN \([^()]*\)", "IN ()", statement) for statement in statements)
 
     first = queries_with(1)
-    assert [queries_with(n) for n in (2, 3, 4)] == [first] * 3
+    for n in (2, 3, 4):
+        assert queries_with(n) == first
 
 
 def test_a_solve_picks_the_recipe_whose_product_is_cheaper(store_client, catalog, cost, db):

@@ -659,6 +659,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/products/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refresh Products
+         * @description Read the pages of up to 10 accepted products that are due, for today's
+         *     price, availability and nutrition. Saved plans keep their numbers.
+         */
+        post: operations["refresh_products_api_products_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/products/search": {
         parameters: {
             query?: never;
@@ -1781,6 +1802,30 @@ export interface components {
             /** Url */
             url: string;
         };
+        /**
+         * ProductsRefreshed
+         * @description What one call did. The run is over when nothing remains, or when
+         *     `stopped` says why it must end; what was done is kept.
+         */
+        ProductsRefreshed: {
+            /**
+             * Cutoff
+             * Format: date-time
+             */
+            cutoff: string;
+            /** Done */
+            done: number;
+            /** Failed */
+            failed: number[];
+            /** Remaining */
+            remaining: number;
+            /** Rematch */
+            rematch: number[];
+            /** Removed */
+            removed: number;
+            /** Stopped */
+            stopped: ("unreachable" | "blocked" | "unreadable") | null;
+        };
         /** Recipe */
         Recipe: {
             /** Derived Tag Ids */
@@ -1916,6 +1961,21 @@ export interface components {
             id: number;
             /** Name */
             name: string;
+        };
+        /** RefreshProducts */
+        RefreshProducts: {
+            /** Cutoff */
+            cutoff?: string | null;
+            /**
+             * Force
+             * @default false
+             */
+            force: boolean;
+            /**
+             * Skip
+             * @default []
+             */
+            skip: number[];
         };
         /** ResultAttribute */
         ResultAttribute: {
@@ -3937,6 +3997,57 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    refresh_products_api_products_refresh_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefreshProducts"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductsRefreshed"];
+                };
+            };
+            /** @description Another run is searching for products or refreshing them */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Mathem is off: the server has no contact to give it */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"];
+                };
             };
         };
     };
