@@ -11,7 +11,10 @@ and the connection, so DNS rebinding has nothing to rebind.
 It talks to an `httpx.BaseTransport` directly (no client: no cookie jar, no
 redirect following, no environment proxies), which is also what tests stub.
 Every refusal is `PageUnreadable` with a short reason code; nothing a refusal
-knows is meant for an API answer."""
+knows is meant for an API answer.
+
+With an `allowed_host`, every hop must also be https, on port 443, to exactly
+that host. This comes on top of the checks above and replaces none of them."""
 
 import codecs
 import logging
@@ -121,13 +124,18 @@ def _default_transport() -> httpx.HTTPTransport:
 
 class PageUnreadable(Exception):
     """The page was refused or could not be read. `str` is the reason code
-    only: scheme, userinfo, port, host_name, unresolved, refused_address,
-    redirects, redirect_target, status, not_html, encoding, too_large, timeout
-    or network."""
+    only: scheme, userinfo, port, not_allowed_host, host_name, unresolved,
+    refused_address, redirects, redirect_target, status, not_html, encoding,
+    too_large, timeout, network or robots (only from `stores.polite`).
 
-    def __init__(self, reason: str):
+    With the reason "status", `status` is the HTTP status and `retry_after` the
+    `Retry-After` header as the server sent it (untrusted text), if it did."""
+
+    def __init__(self, reason: str, *, status: int | None = None, retry_after: str | None = None):
         super().__init__(reason)
         self.reason = reason
+        self.status = status
+        self.retry_after = retry_after
 
 
 @dataclass(frozen=True)
@@ -164,11 +172,15 @@ class PageFetcher:
         *,
         timeout: float = TIMEOUT_SECONDS,
         clock: Callable[[], float] = time.monotonic,
+        user_agent: str = USER_AGENT,
+        allowed_host: str | None = None,
     ):
         self.transport = transport if transport is not None else _default_transport()
         self.resolver: Resolver = resolver or system_resolver
         self.timeout = timeout
         self.clock = clock
+        self.user_agent = user_agent
+        self.allowed_host = allowed_host
         self._closed = False
 
     def close(self) -> None:
@@ -230,6 +242,8 @@ class PageFetcher:
         port = url.port if url.port is not None else (443 if url.scheme == "https" else 80)
         if port not in ALLOWED_PORTS:
             raise PageUnreadable(refused or "port")
+        if self.allowed_host is not None and (url.scheme, host, port) != ("https", self.allowed_host, 443):
+            raise PageUnreadable(refused or "not_allowed_host")
         literal = parse_address(host)
         if literal is not None:
             addresses = [str(literal)]
@@ -260,7 +274,7 @@ class PageFetcher:
         name = f"[{target.host}]" if ":" in target.host else target.host
         headers = {
             "Host": name if target.port == default_port else f"{name}:{target.port}",
-            "User-Agent": USER_AGENT,
+            "User-Agent": self.user_agent,
             "Accept": "text/html,application/xhtml+xml;q=0.9",
             "Accept-Encoding": "identity",
             "Connection": "close",
@@ -296,7 +310,9 @@ class PageFetcher:
 
     def _read(self, response: httpx.Response, deadline: float) -> str:
         if not 200 <= response.status_code < 300:
-            raise PageUnreadable("status")
+            raise PageUnreadable(
+                "status", status=response.status_code, retry_after=response.headers.get("retry-after")
+            )
         content_type = response.headers.get("content-type", "")
         media = content_type.split(";", 1)[0].strip().lower()
         if media not in _HTML_TYPES:
