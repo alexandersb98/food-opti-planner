@@ -23,6 +23,13 @@
   .total-mark-button:hover .total-mark-words { text-decoration-color: currentColor; }
 }
 
+/* On its own line: no taller than its text, with a touch area of 44 px that
+   reaches up over the amount, not into the row below. */
+.total-mark-stacked { flex-flow: column; align-items: flex-end; }
+.total-mark-stacked .total-mark-button { position: relative; min-height: 0; padding: 2px 0; }
+.total-mark-stacked .total-mark-button::after { content: ""; position: absolute; inset: -14px 0 -6px; }
+.total-mark-stacked .total-mark-dot { display: none; }
+
 /* the list, in its sheet */
 .total-mark-group + .total-mark-group { margin-top: var(--s5); }
 .total-mark-head { font-size: 20px; line-height: 28px; font-variant-numeric: lining-nums; }

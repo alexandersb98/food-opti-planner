@@ -24,52 +24,59 @@ export interface TotalMarkProps {
    * one, all of the total is generic. Said by the caller, as the numbers can't
    * tell: a plan's total is rounded otherwise than the sum of its marks. */
   fromProduct: boolean
+  /** The mark on a line of its own below the amount, so that the amounts of a
+   * table make one column. */
+  stacked?: boolean
 }
 
 /**
  * A total with a mark for what in it is not from a real product: "92 g · 15 g
- * generic", "38 kr + 2 unpriced", or the count alone when nothing has a value.
+ * generic", "38 kr + 2 unpriced", or the count of the missing alone when
+ * nothing adds to the total: "0 kr" would look free.
  * The mark opens the list of ingredients behind it, in a sheet, so that
  * nothing on the page moves. A total without marks is just its text.
  */
 export function TotalMark(props: TotalMarkProps) {
   const t = useT()
   const [open, setOpen] = useState(false)
-  const { attribute, value, genericIngredients, missingIngredients, fromProduct } = props
+  const { attribute, value, genericIngredients, missingIngredients, fromProduct, stacked = false } = props
   const total = withUnit(value, attribute.unit)
   const missing = missingIngredients.length > 0
   const generic = genericIngredients.length > 0
   if (!missing && !generic) return total
 
-  const nothingKnown = !generic && !fromProduct
+  const allGeneric = generic && !fromProduct
+  const countAlone = missing && !fromProduct && size(value).num === 0n
   const missingText = t(attribute.is_price ? 'totalMark.unpriced' : 'totalMark.missing', missingIngredients.length)
   const genericText = genericWords()
 
-  /** The generic part's amount only when it says something beside the total:
-   * not when it rounds to 0, nor when rounding puts it above the total. */
+  /** The generic part's amount or, when that would say nothing beside the
+   * total (it rounds to 0, or rounding puts it above), the ingredients' count. */
   function genericWords() {
-    if (!fromProduct) return t('totalMark.allGeneric')
     const part = size(props.generic)
-    if (part.num === 0n || isAbove(part, size(value))) return t('totalMark.partlyGeneric')
+    if (countAlone || (!allGeneric && (part.num === 0n || isAbove(part, size(value))))) {
+      return t('totalMark.genericCount', genericIngredients.length)
+    }
+    if (allGeneric) return t('totalMark.allGeneric')
     return t('totalMark.generic', { amount: withUnit(props.generic, attribute.unit) })
   }
 
   return (
-    <span className="total-mark">
-      {nothingKnown ? null : <span className="total-mark-value">{total}</span>}
-      {nothingKnown ? null : ' '}
+    <span className={className(stacked, countAlone)}>
+      {countAlone ? null : <span className="total-mark-value">{total}</span>}
+      {countAlone ? null : ' '}
       <button type="button" className="total-mark-button" aria-haspopup="dialog" onClick={() => setOpen(true)}>
-        {missing ? (
+        {generic && !countAlone ? (
           <span className="total-mark-part">
-            {nothingKnown ? null : '+ '}
-            <span className="total-mark-words total-mark-missing">{missingText}</span>
+            <span className="total-mark-dot">·</span>{' '}
+            <span className="total-mark-words">{genericText}</span>
           </span>
         ) : null}
-        {missing && generic ? ' ' : null}
-        {generic ? (
+        {generic && !countAlone && missing ? ' ' : null}
+        {missing ? (
           <span className="total-mark-part">
-            {'· '}
-            <span className="total-mark-words">{genericText}</span>
+            {countAlone ? null : '+ '}
+            <span className="total-mark-words total-mark-missing">{missingText}</span>
           </span>
         ) : null}
         <span className="visually-hidden">{t('totalMark.show', { name: attribute.name })}</span>
@@ -79,7 +86,7 @@ export function TotalMark(props: TotalMarkProps) {
         <Sheet
           open={open}
           onClose={() => setOpen(false)}
-          title={nothingKnown ? attribute.name : t('totalMark.title', { name: attribute.name, total })}
+          title={countAlone ? attribute.name : t('totalMark.title', { name: attribute.name, total })}
         >
           {missing ? (
             <Group
@@ -100,6 +107,11 @@ export function TotalMark(props: TotalMarkProps) {
       )}
     </span>
   )
+}
+
+function className(stacked: boolean, countAlone: boolean) {
+  if (countAlone) return 'total-mark'
+  return stacked ? 'total-mark total-mark-stacked' : 'total-mark'
 }
 
 function Group({ title, note, ingredients }: { title: string; note: string; ingredients: readonly MarkedIngredient[] }) {

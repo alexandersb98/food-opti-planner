@@ -186,7 +186,7 @@
   "totalMark": {
     "generic": "{amount} generic",
     "allGeneric": "all generic",
-    "partlyGeneric": "partly generic",
+    "genericCount": "{n} generic",
     "missing": "{n} missing",
     "unpriced": "{n} unpriced",
     "show": ", show the ingredients behind {name}",

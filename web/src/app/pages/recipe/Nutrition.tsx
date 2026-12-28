@@ -1,6 +1,7 @@
 import type { Attribute, Ingredient, Total } from '../../../api/types'
 import { useT } from '../../i18n/i18n'
 import { TotalMark, type MarkedIngredient } from '../../ui/totalMark/TotalMark'
+import { hasProduct, type Counted } from './spread'
 
 /** One portion's totals in the notes, each with its mark for what is generic
  * or missing. The same table for reading and for editing. */
@@ -13,8 +14,7 @@ export function Nutrition({
 }: {
   attributes: readonly Attribute[]
   totals: ReadonlyMap<number, Total>
-  /** The ingredients that count in the totals; null when that isn't known. */
-  counted: ReadonlySet<number> | null
+  counted: Counted
   ingredients: ReadonlyMap<number, Ingredient>
   /** Whether a mark's list links to the ingredients. Not while editing: the
    * link would leave the page and throw the edits away. */
@@ -47,6 +47,7 @@ export function Nutrition({
                   genericIngredients={named(total?.generic_ingredient_ids ?? [])}
                   missingIngredients={named(total?.missing_ingredient_ids ?? [])}
                   fromProduct={!total || hasProduct(total, counted)}
+                  stacked
                 />
               </td>
             </tr>
@@ -55,12 +56,4 @@ export function Nutrition({
       </tbody>
     </table>
   )
-}
-
-/** Whether a product's value counts in the total: that of an ingredient with
- * no mark or, when it isn't known which ones count, whatever isn't generic. */
-function hasProduct(total: Total, counted: ReadonlySet<number> | null): boolean {
-  if (!counted) return total.value !== total.generic
-  const marked = new Set([...total.generic_ingredient_ids, ...total.missing_ingredient_ids])
-  return [...counted].some((id) => !marked.has(id))
 }

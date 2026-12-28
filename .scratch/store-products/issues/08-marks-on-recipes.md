@@ -21,14 +21,21 @@ Status: done
 ## Comments
 
 **`TotalMark`** (`web/src/app/ui/totalMark/`)
-- Takes `attribute`, `value` and `generic` (rounded plain decimals), `genericIngredients`, `missingIngredients` (`{name, to?}`) and `fromProduct`. Without marks it is just the text. With them the amount is followed by one button that opens a sheet, so nothing on the page moves.
-- `fromProduct`: whether a product's value counts in the total too, a 0 included. The caller says it, as the numbers can't tell. **For ticket 13:** true when some item in the meal, day or week has no mark for the attribute. A plan from before ticket 09 has no marks, so it shows none.
-- The forms: "92 g · 15 g generic"; "92 g · all generic" when no product counts in it; "92 g · partly generic" when the generic part rounds to 0 (tap water typed as 0 kr) or is above the total by rounding; "38 kr + 2 unpriced"; both, the missing first; and "2 unpriced" alone when nothing has a value.
-- "All generic" is not in the spec. Without products every total is generic, and "389 kcal · 389 kcal generic" on each line says less in more room.
+- Takes `attribute`, `value` and `generic` (rounded plain decimals), `genericIngredients`, `missingIngredients` (`{name, to?}`) and `fromProduct`. Without marks it is just the text. With them the amount is followed by one button that opens a sheet, so nothing on the page moves. The sheet lists the missing first.
+- `fromProduct`: whether a product's value counts in the total too, a 0 included. The caller says it, as the numbers can't tell.
+- The forms, the generic part beside the amount it describes and the missing count last:
+  - "92 g · 15 g generic"
+  - "92 g · all generic": no product counts in it
+  - "4 kr · 1 generic", a count of ingredients: the generic part rounds to 0 (tap water typed as 0 kr), or is above the total by rounding
+  - "38 kr + 2 unpriced", and "23.85 kr · 1.13 kr generic + 6 unpriced"
+  - "2 unpriced" alone: something is missing, no product counts and the total is 0. So also beside a typed 0, which the sheet still lists. "0 kr" would look free.
+- `stacked` puts the mark on a line of its own below the amount, so that the amounts of a table make one column. The touch area is 44 px high all the same: it reaches up over the amount.
+- **For ticket 13:** `fromProduct` is true when some item in the meal, day or week has no mark for the attribute. In a table (the colophon) use `stacked` for every row; a count alone needs a row of 44 px, as `.spread-nutri td:has(…)` in `spread.css` gives it. Beside running text leave `stacked` out: the button is then 44 px high itself. A plan from before ticket 09 has no marks, so it shows none.
+- **With the owner:** whether "all generic" is shown for recipes without any product. When it is said is one condition, `allGeneric` in `TotalMark.tsx`. To hide generic marks when no ingredient of the recipe has a product in use, `Nutrition.tsx` is the place: it has every total's `hasProduct`, and can pass no `genericIngredients`.
 
 **Recipes**
 - `Nutrition.tsx` is the one table for the view and the editor. While editing, the list has no links, as a link would leave the page and throw the edits away.
-- Without the unit catalogue the server's marks are used. If the server also says that some line doesn't convert, the page can't know which, so whether a product counts is judged by the total and its generic part being different.
+- Without the unit catalogue the server's marks are used. If the server also says that some line doesn't convert, it doesn't say which. An ingredient then counts if a line is in its own unit, or if any total marks it (`spreadCounted`). **What is left:** an ingredient in another unit that no total marks either doesn't convert or has a product's value for every attribute. If such a product adds 0 to a total that is otherwise generic, the total says "all generic". Telling them apart needs the ids of the lines that don't convert from the server.
 - In tests, `printedTotal` gives a total with its mark and `totalAmount` the amount alone (`test-app.tsx`).
 
 **The ingredient page**
@@ -39,4 +46,4 @@ Status: done
 
 **Checks**
 - web-design-guidelines: nothing to change beyond the app's own conventions (its number format, a sheet that is not in the address).
-- Screenshots of a recipe with 12 ingredients and 10 attributes (view, editor, open list), the ingredient page and the specimen, both sizes and editions. In Chromium: the list opens by Enter and by a tap, the mark doesn't move, and the focus comes back.
+- Screenshots of a recipe with 12 ingredients and 10 attributes (view, editor, open list), the ingredient page, the specimen, and a more ordinary one (6 ingredients, 4 attributes), both sizes and editions. In Chromium: the amounts share their right edge, a row with a mark is 57 px high and its touch area 44 px, the list opens by Enter and by a tap, the mark doesn't move, and the focus comes back.

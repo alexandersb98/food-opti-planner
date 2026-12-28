@@ -97,18 +97,38 @@ export function spreadTotals(
   )
 }
 
-/** The ingredients that count in the totals (`countedIngredients`), or null
- * when the unit catalogue isn't known and the server says that some line
- * doesn't convert, but not which. */
+/** The ingredients that count in a recipe's totals. `unsure`: others may too,
+ * but the page can't tell which. */
+export interface Counted {
+  ids: ReadonlySet<number>
+  unsure: boolean
+}
+
+/** The ingredients that count in the totals (`countedIngredients`). Without
+ * the unit catalogue the server says only that some line doesn't convert, not
+ * which: then a line in its ingredient's own unit counts, and so does an
+ * ingredient that any of the server's totals marks. */
 export function spreadCounted(
   recipe: Recipe,
   ingredients: ReadonlyMap<number, Ingredient>,
   ratio: Ratio | null,
-): ReadonlySet<number> | null {
-  if (!ratio && recipe.unconvertible) return null
-  return countedIngredients(amountsOf(recipe, ingredients), (ingredient, unit) =>
-    ratio ? lineFactor(ratio, ingredient, unit) : ONE,
-  )
+): Counted {
+  const amounts = amountsOf(recipe, ingredients)
+  if (ratio) {
+    return { ids: countedIngredients(amounts, (ingredient, unit) => lineFactor(ratio, ingredient, unit)), unsure: false }
+  }
+  const all = countedIngredients(amounts, () => ONE)
+  if (!recipe.unconvertible) return { ids: all, unsure: false }
+  const ids = new Set(recipe.totals.flatMap((t) => [...t.generic_ingredient_ids, ...t.missing_ingredient_ids]))
+  for (const { ingredient, unit } of amounts) if (!unit || unit === ingredient.unit) ids.add(ingredient.id)
+  return { ids, unsure: [...all].some((id) => !ids.has(id)) }
+}
+
+/** Whether a product's value counts in the total: that of an ingredient
+ * without a mark. While unsure a product may be missed that adds 0. */
+export function hasProduct(total: Total, { ids, unsure }: Counted): boolean {
+  const marked = new Set([...total.generic_ingredient_ids, ...total.missing_ingredient_ids])
+  return [...ids].some((id) => !marked.has(id)) || (unsure && total.value !== total.generic)
 }
 
 /** The recipe's lines whose ingredient still exists. */

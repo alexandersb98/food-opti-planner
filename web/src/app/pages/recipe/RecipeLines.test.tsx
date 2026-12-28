@@ -552,9 +552,9 @@ test('the marks follow the lines as typed, and their list names the ingredients 
     'GET /api/ingredients': { body: [onion, leek, saffron] },
     'GET /api/recipes/9': { body: recipe({ id: 9, name: 'Soup', sections: lines([5, '100'], [6, '50'], [7, '1']) }) },
   })
-  expect(marks()).toEqual(['4 kr + 1 unpriced · 2 kr generic'])
+  expect(marks()).toEqual(['4 kr · 2 kr generic + 1 unpriced'])
   await retype(user, screen.getByRole('textbox', { name: 'Amount of Leek' }), '100')
-  expect(marks()).toEqual(['6 kr + 1 unpriced · 4 kr generic'])
+  expect(marks()).toEqual(['6 kr · 4 kr generic + 1 unpriced'])
   await user.click(screen.getByRole('button', { name: /behind Cost/ }))
   const sheet = within(await screen.findByRole('dialog', { name: 'Cost: 6 kr' }))
   expect(sheet.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Saffron', 'Leek'])

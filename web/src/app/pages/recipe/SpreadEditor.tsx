@@ -140,7 +140,7 @@ export function SpreadEditor({
       lineFactor(units.ratio, ingredientWithPending(ingredient, pending), unit)
     return {
       totals: portionTotals(amounts, attributes, servings, factorOf),
-      counted: countedIngredients(amounts, factorOf),
+      counted: { ids: countedIngredients(amounts, factorOf), unsure: false },
     }
   }, [sections, pending, servings, attributes, ingredients, units.ratio])
 

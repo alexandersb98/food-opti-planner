@@ -217,8 +217,8 @@ test('a total marks what is generic, unpriced or missing in it', async () => {
   await openSoup(lines([11, '200'], [12, '500'], [13, '1']))
   await waitFor(() =>
     expect(marks()).toEqual([
-      ['Cost', '4 kr + 1 unpriced · partly generic'],
-      ['Fibre', '4 g + 2 missing · all generic'],
+      ['Cost', '4 kr · 1 generic + 1 unpriced'],
+      ['Fibre', '4 g · all generic + 2 missing'],
     ]),
   )
 })
@@ -244,7 +244,7 @@ test('a mark opens by keyboard and links to the ingredients behind it', async ()
   const names = (group: string) =>
     within(sheet.getByRole('region', { name: group })).getAllByRole('link').map((link) => link.textContent)
   expect(names('1 unpriced')).toEqual(['Saffron'])
-  expect(names('partly generic')).toEqual(['Water'])
+  expect(names('1 generic')).toEqual(['Water'])
   await user.click(sheet.getByRole('link', { name: 'Saffron' }))
   await waitFor(() => expect(router.state.location.pathname).toBe('/ingredients/13'))
 })
@@ -252,17 +252,35 @@ test('a mark opens by keyboard and links to the ingredients behind it', async ()
 test('without the unit catalogue the marks are the server’s', async () => {
   const totals = [
     total({ attribute_id: 4, value: '4', generic: '1.504', generic_ingredient_ids: [12], missing_ingredient_ids: [13] }),
-    total({ attribute_id: 5, value: '0', missing_ingredient_ids: [13, 99] }),
+    total({ attribute_id: 5, value: '0', missing_ingredient_ids: [11, 12, 13, 99] }),
   ]
   const sections = lines([11, '200'], [12, '500'], [13, '1'])
   const { user } = await openSoup(sections, {
     'GET /api/recipes/9': { body: recipe({ id: 9, name: 'Soup', sections, totals, unconvertible: true }) },
     'GET /api/units': 500,
   })
-  expect(marks()).toEqual([['Cost', '4 kr + 1 unpriced · 1.5 kr generic'], ['Fibre', '2 missing']])
+  expect(marks()).toEqual([['Cost', '4 kr · 1.5 kr generic + 1 unpriced'], ['Fibre', '4 missing']])
   await user.click(screen.getByRole('button', { name: /behind Fibre/ }))
   const sheet = within(await screen.findByRole('dialog', { name: 'Fibre' }))
-  expect(sheet.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Saffron', 'Unknown ingredient'])
+  expect(sheet.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Onion', 'Water', 'Saffron', 'Unknown ingredient'])
+})
+
+test('without the unit catalogue a product that adds 0 still counts as one', async () => {
+  // Water counts by its unit, and onion as another total marks it; pepper is
+  // in a unit that only the catalogue could tell about.
+  const pepper = ingredient({ id: 14, name: 'Pepper' })
+  const dl = (ingredient_id: number) => ({ ingredient_id, amount: '1', unit: 'dl', original_text: '' })
+  const sections = [{ name: '', items: [...lines([12, '500'])[0].items, dl(11), dl(14)] }]
+  const totals = [
+    total({ attribute_id: 4, value: '1.5', generic: '1.5', generic_ingredient_ids: [12] }),
+    total({ attribute_id: 5, value: '2', generic: '2', generic_ingredient_ids: [11] }),
+  ]
+  await openSoup(sections, {
+    'GET /api/ingredients': { body: [onion, water, pepper] },
+    'GET /api/recipes/9': { body: recipe({ id: 9, name: 'Soup', sections, totals, unconvertible: true }) },
+    'GET /api/units': 500,
+  })
+  expect(marks()).toEqual([['Cost', '1.5 kr · 1.5 kr generic'], ['Fibre', '2 g · 2 g generic']])
 })
 
 test('the method is numbered, one step per paragraph', async () => {
