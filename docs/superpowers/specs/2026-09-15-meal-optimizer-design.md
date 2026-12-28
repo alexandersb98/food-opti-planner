@@ -772,9 +772,10 @@ until the logic is solid.
 
 32. **Domain model: `Ingredient` and `Product` are distinct concepts;
     each ingredient has its own unit.** Refines decisions #7-#9, #15,
-    #22, #27 and #29; sets up open questions #17 and #20-#21. A change to
-    where nutrients and prices come from is proposed in
-    [`2026-12-27-store-products-design.md`](2026-12-27-store-products-design.md).
+    #22, #27 and #29; sets up open questions #17 and #20-#21. **Amended
+    2026-12-28** by decisions 5, 6 and 9 of
+    [`2026-12-27-store-products-design.md`](2026-12-27-store-products-design.md),
+    which is built: where nutrients and prices come from, below.
 
     - **Terminology.** *Ingredient* is the canonical name for the thing
       recipes (#22), pantry lots (#27) and constraints refer to. It
@@ -811,16 +812,29 @@ until the logic is solid.
       adding a pack size never changes an ingredient or any recipe.
     - **Recipes and constraints stay in ingredient space.** Planning
       chooses *how much of an ingredient* is eaten; products only matter
-      when buying. Nutrient attributes stay on the ingredient (product-
-      specific overrides, e.g. brand nutrition, are not in v1).
-    - **Price moves to the product (amends #8).** An ingredient no
-      longer owns a price. Where a per-unit price is needed (the
-      purchase-accruing `cost` attribute in #27/#28), it is derived from
-      products: the default is the cheapest price-per-unit among the
-      ingredient's products, until open question #17 decides whether the
-      solver sees packs. An ingredient with no products is treated as
-      free-floating (no purchase cost; listed in the report as
-      "unpriced") rather than being an error.
+      when buying, and as the source of values (next point).
+    - **Values come from the default product first (amended 2026-12-28).**
+      The user accepts products for an ingredient, and one of them is its
+      *default*. For each attribute on its own, nutrients and cost alike:
+      the default product's value; else the ingredient's own, marked
+      *generic*; else it is *missing*, and adds nothing. Which of these it was
+      is shown beside every total. Only the default counts, never the
+      cheapest, and the solver chooses among recipes, not products.
+      *Before: nutrients stayed on the ingredient, without overrides by a
+      product.*
+    - **Cost is an attribute like any other (amended 2026-12-28; amends
+      #8).** It is filled by the default product's price for the amount used, not
+      for whole packs. An ingredient may have a cost of its own: an estimate,
+      or 0 for tap water. With neither it is "unpriced", which is shown, and
+      is no error. *Before: an ingredient had no price of its own, and was
+      priced by its cheapest product.*
+    - **Product values are looked up when needed (amended 2026-12-28),**
+      by one shared rule (`server/values_in_use.py`), and never copied to the
+      ingredient. A saved plan keeps the numbers it was made with.
+    - **A product may be accepted for several ingredients (amended
+      2026-12-28),** such as "Onion" and "Yellow onion". Its pack size and
+      prices are in the store's units, and convert to the ingredient's unit with
+      the unit catalogue and conversions (#36) when they are looked up.
     - **Pantry lots may reference a product.** `PantryLot` (#27) gains
       an optional `product`; quantity stays in ingredient units, so the
       solver is unaffected. A product with `sealed_shelf_life_days`
@@ -867,8 +881,8 @@ until the logic is solid.
     question #20.
 
     - The meal-plan MILP is unchanged (#27, #32): it prices each
-      ingredient at a single derived per-unit price (cheapest product per
-      unit) and yields a per-ingredient `buy` quantity.
+      ingredient at a single derived per-unit price (its default product's,
+      since #32 was amended on 2026-12-28) and yields a per-ingredient `buy` quantity.
     - After solving, a separate selector turns each ingredient's `buy`
       quantity into a product mix. It chooses the most suitable products
       for the user's constraints, not by a fixed rule. It minimizes cost

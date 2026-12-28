@@ -167,11 +167,11 @@ read -rsp 'Password hash: ' VALUE; echo
 printf '%s' "$VALUE" | gcloud secrets create password-hash --data-file=-
 ```
 
-## 5b. AI key (only for recipe import)
+## 5b. AI key (for recipe import and Find products)
 
-Importing a recipe from a link or pasted text asks an AI service. This step is
-optional: without it the app works as before, and **Import recipe**
-on the Recipes page is disabled ("Needs an AI key").
+Importing a recipe from a link or pasted text asks an AI service, and so does **Find
+products** (step 5c). This step is optional: without it the app works as before,
+and **Import recipe** on the Recipes page is disabled ("Needs an AI key").
 
 Make an API key at the provider (Anthropic by default) and store it:
 
@@ -196,8 +196,8 @@ The settings, all optional:
 
 Set them as repository variables with the same names (step 8); the
 deploy updates the ones that are set and removes the others from the
-service, and touches no other environment variable (one you set by hand
-in the console stays). The deploy refuses `AI_PROVIDER=fake`, a provider
+service. Of the other environment variables it touches only those in step 5c
+(one you set by hand in the console stays). The deploy refuses `AI_PROVIDER=fake`, a provider
 for tests that also needs `AI_ALLOW_FAKE=true` to start. To see that it works, open
 Recipes, press **+**: **Import recipe** is enabled, and
 `/api/health` says `"ai_configured": true`.
@@ -214,6 +214,54 @@ To rotate the key, add a new version of the secret and **Run workflow**:
 read -rsp 'AI API key: ' VALUE; echo
 printf '%s' "$VALUE" | gcloud secrets versions add ai-api-key --data-file=-
 ```
+
+## 5c. Products from Mathem (optional)
+
+With this the app finds products at Mathem for your ingredients, and uses their
+prices and nutrition. Without it the app works as before.
+
+It takes one setting, `MATHEM_CONTACT`: an email address. **It is sent to Mathem with
+every request,** as their site asks bots to say who they are. Use one you don't mind
+giving them. It has to be plain text without accents or line breaks, or the new version
+doesn't start (the old one keeps running).
+
+On GitHub, in the repository: **Settings** → **Secrets and variables** → **Actions** →
+**Secrets** → **New repository secret**, name `MATHEM_CONTACT`. A repository variable
+with that name (step 8) works as well, but is printed in the log of every deploy,
+which anyone can read if the repository is public. Then **Run workflow** (step 9). To
+see that it works, open `/api/health`: it says `"store_configured": true`.
+
+After the first start with it there is an attribute **Cost** (kr), filled by Mathem's
+prices. To use the nutrition too, open Settings in the app, then **Mathem** under
+Data sources, and choose which attribute each column fills.
+
+**What is fetched, and how often.** One page at a time, at most one a second: a search
+for each ingredient when you press **Find products** or add an ingredient, the page of a
+product you accept, and, when you open the app, the pages of accepted products last
+read over 7 days ago. **Refresh prices** reads all accepted ones. Nothing is
+fetched while nobody uses the app.
+
+**AI calls.** Find products needs the AI key (step 5b). It uses two calls for every 10
+ingredients, and recipe import takes from the same daily limit, which is 50 unless you
+set `AI_DAILY_LIMIT`. So 300 ingredients need about 60 calls. Either press **Find
+products** again the next day (what it found is kept), or set `AI_DAILY_LIMIT` to
+100 for the first time and remove it afterwards, each time with **Run workflow**. The
+day changes at midnight UTC. Your provider charges for the calls.
+
+**To turn it off,** delete the secret (and the variable, if you made one) and **Run
+workflow**. Accepted products keep the prices and nutrition they last had, and
+nothing more is fetched.
+
+The deploy refuses a repository variable `STORE_FAKE`, which puts invented products in
+place of Mathem's for tests, and removes it from the service if it is there.
+
+**If you change the deploy command:** a round of Find products or Refresh prices can take
+minutes, and the server ends it by itself in time for Cloud Run's limit,
+`--timeout=360` (seconds) in `.github/workflows/ci.yml`. The times it allows itself are
+in the code (`server/product_matching.py` and `server/product_refresh.py`), so a
+lower `--timeout` needs a change there too, or rounds are cut off in the middle.
+`--max-instances=1` matters as well: only one search or refresh runs at a time, and
+each instance keeps track of its own only.
 
 ## 6. Service accounts
 
@@ -283,11 +331,11 @@ two values the last command printed:
 | `GCP_PROJECT_ID` | the project id |
 | `GCP_PROJECT_NUMBER` | the project number |
 
-These are not secrets; nothing secret is stored in GitHub.
+These are not secrets. The app's passwords and keys are never stored in GitHub.
 
 For recipe import (step 5b) also add `AI_ENABLED` = `true`, and
 `AI_PROVIDER`, `AI_MODEL` or `AI_DAILY_LIMIT` if you want other values
-than the defaults.
+than the defaults. For products from Mathem, see step 5c.
 
 ## 9. First deploy
 

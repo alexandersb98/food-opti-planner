@@ -68,6 +68,12 @@ the foot of each page. What the app does now:
   four providers and a canned `fake` one), with a comparison script,
   `scripts/compare_models.py`, that the owner runs by hand to choose a model (the
   default in the app, `claude-sonnet-5-5`, is provisional until it has been run).
+- **Products and prices from Mathem.** On the **Products** page AI suggests
+  products for your ingredients and you accept the right one, or you search on an
+  ingredient's own page. From then on the accepted product's price and nutrition
+  count in recipes and plans. What doesn't come from a product is marked: *generic*
+  (the ingredient's own value), *unpriced* or *missing*. This is off until the server
+  has a contact to give Mathem; see "Products from Mathem" below.
 
 ### Importing from a link
 
@@ -85,6 +91,46 @@ Pages that need JavaScript or a login can't be read: the app says "paste the tex
 instead". The tests never touch the internet (a stubbed transport and a fake
 resolver). Residual risk: a public site is fetched, and its page is untrusted text
 that goes to a model with no tools.
+
+### Products from Mathem
+
+Everything here is off until the setting `MATHEM_CONTACT` is set, and the app then
+says so where products would be. **The contact is sent to Mathem with every
+request,** as its site asks bots to say who they are: use an email address you
+don't mind giving them. Plain text without accents or line breaks; the server
+doesn't start with anything else.
+
+What the app fetches from `www.mathem.se`, one page at a time and at most one a
+second:
+
+| When | What |
+|---|---|
+| **Find products**, or a new ingredient is added | One search page for each ingredient that was never searched for |
+| You search by hand, or press **Search again** | One search page |
+| You accept a product | That product's page, for its nutrition and price |
+| The app is opened | The pages of accepted products last read over 7 days ago. After trouble with Mathem, not again by itself for an hour |
+| **Refresh prices** | The pages of all accepted products, now |
+
+Nothing is fetched while nobody uses the app, and the whole catalogue is never
+copied. Mathem's terms don't allow copying its content without permission; the
+owner chose to go ahead because the app is private, so keep it that way.
+
+**To turn it off,** remove the setting and restart the server (deployed: see
+[`docs/deploy.md`](docs/deploy.md), "Products from Mathem"). Accepted products stay in
+use with the price and nutrition they last had, and nothing more is fetched.
+
+**The Cost attribute** (kr) is made the first time the server starts with the
+contact, and Mathem's price fills it. Which of your attributes the nutrients fill
+(Protein, Fat, ...) you choose once, under Settings, Data sources, **Mathem**.
+Until then a product gives only its price.
+
+**AI calls.** Find products uses two AI calls for every 10 ingredients, from the same
+daily limit as recipe import (`AI_DAILY_LIMIT`, 50 unless you set it). So 300
+ingredients take about 60 calls: more than one day's worth. Either let it stop and
+press **Find products** again the next day, as what it found is kept, or raise the
+limit for that day. Adding an ingredient uses two calls and Search again one.
+Accepting products and refreshing prices use none. Without an AI key you can still
+search and accept by hand, one ingredient at a time.
 
 A script to build the Livsmedelsverket data file,
 `scripts/import_livsmedelsverket.py`, has been run against the live API; the
@@ -138,12 +184,23 @@ The app is React (`web/src/app/`, entry `web/index.html`), served at `/`.
 In the dev server only, `/specimen` shows the type, colours and building
 blocks; it is left out of the production build.
 
-Recipe import needs an AI service. Optional settings: `AI_PROVIDER` (`anthropic`
+Recipe import and Find products need an AI service. Optional settings: `AI_PROVIDER` (`anthropic`
 by default, also `gemini`, `openai`, `mistral`), `AI_MODEL`, `AI_API_KEY` (the key of
-that provider; without it Import is disabled) and `AI_DAILY_LIMIT` (model calls a
+that provider; without it both are disabled) and `AI_DAILY_LIMIT` (model calls a
 day, default 50). `AI_PROVIDER=fake` (with `AI_ALLOW_FAKE=true`, so it can't be set by accident) needs no key and answers canned drafts (a text
 with `[fake:none]`, `[fake:broken]`, `[fake:broken-once]` or `[fake:down]` picks a
 failure), for trying the screens and for the end-to-end test.
+
+Products and prices need `MATHEM_CONTACT` (see "Products from Mathem" above). To
+try the screens without contacting Mathem, set `STORE_FAKE=true` instead: a small
+store of invented products, which wins over the contact if both are set. It is for
+tests and local use only, and the deploy refuses it.
+
+To fill an empty local database with sample data, run `npm run sample-data` in
+`web/` with the backend started with `DATA_SOURCES_DIR=tests/data/data_sources` and
+the login password in `PLANNER_PASSWORD`. It changes nothing in a database that is in
+use. With `STORE_FAKE=true` on the backend it adds products too: some accepted, one to
+review and an ingredient without a price.
 
 The session cookie is `Secure`. Chrome and Firefox accept it on
 `http://localhost`; other hosts need HTTPS. Changing `SESSION_KEY` logs
@@ -195,7 +252,8 @@ End-to-end tests (Playwright, in `web/e2e/`) drive the built app in a
 phone-sized browser. They expect a running app with an empty database,
 started with `DATA_SOURCES_DIR=$PWD/tests/data/data_sources` (next to
 `DATABASE_URL`, `PASSWORD_HASH` and `SESSION_KEY`, and `AI_PROVIDER=fake` with `AI_ALLOW_FAKE=true` for the
-import step; the directory holds a small
+import step, and `STORE_FAKE=true` for the store products flow, which is skipped
+without it; the directory holds a small
 file of fake "TEST" foods, as the flow looks at a data source), and its
 password in `E2E_PASSWORD`:
 `E2E_PASSWORD=... E2E_BASE_URL=http://localhost:8000 npm run e2e` in
