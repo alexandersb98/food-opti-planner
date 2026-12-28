@@ -8,6 +8,7 @@ Spec: decision 12; "Finding matches"; "Errors".
 - It goes on while the user moves between pages of the app. Closing the tab ends it after the current call; nothing is lost.
 - Progress reads like "20 of 64 searched". Suggestions can be reviewed while it runs: the page's list grows, without moving the ingredient being reviewed.
 - Each reason for stopping has its message, with how many remain: "Today's AI calls are used up", unreachable, blocked, "Mathem's site may have changed". 409 (another tab is running) is no error: say it is already running.
+- `ai_failed` has a message of its own: the AI's answer could not be used, try again. When it comes with 10 or fewer remaining, trying again takes the same ingredients, and one of them can hold up the rest: the message then says to use **Search again** on them one at a time. No automatic retries, as each costs AI calls.
 - Without an AI key, or with Mathem off, the button is disabled and says why.
 - After an ingredient is created (form, from a data source, or during an import review), search for that one in the background. No error is shown there; it stays never searched and the next run takes it. Several created close together share one call.
 
