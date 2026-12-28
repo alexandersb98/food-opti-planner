@@ -16,7 +16,7 @@ export function tag(fields: Given<Tag, 'id' | 'name'>): Tag {
 }
 
 export function ingredient(fields: Given<Ingredient, 'id' | 'name'>): Ingredient {
-  return { unit: 'g', basis: '100', values: [], tag_ids: [], recipe_count: 0, source: null, conversions: [], updated_values: [], ...fields }
+  return { unit: 'g', basis: '100', values: [], tag_ids: [], recipe_count: 0, source: null, conversions: [], updated_values: [], products: [], ...fields }
 }
 
 /** A conversion of an ingredient: "1 dl = 40 g", made by the user. */

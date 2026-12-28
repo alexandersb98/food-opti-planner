@@ -1,0 +1,310 @@
+"""Store products and their matches with ingredients: search, accept, change
+and remove (store products spec, "Finding matches" and "Screens"). A product's
+values are never copied to an ingredient. No FastAPI.
+
+Every change of an ingredient's matches locks the ingredient's row first, and
+every change of a product locks the product's, always in that order. SQLite has
+no row locks and two ingredients can add the same product at once, so a change
+that a constraint refuses is made again on what the other one stored (`_write`).
+No function here fetches while a transaction is open."""
+
+import logging
+from collections.abc import Callable
+from dataclasses import dataclass
+from decimal import Decimal
+from typing import Literal
+
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+from sqlalchemy.orm.exc import StaleDataError
+
+from . import conversions, models, units
+from .stores.base import ProductHit, ProductPage, Store, StoreUnreadable
+from .stores.errors import ProductNotFound, StoreUnavailable
+
+logger = logging.getLogger("uvicorn.error")  # as in source_loader
+
+MAX_HITS = 20
+ATTEMPTS = 3
+
+
+class NoSuchRow(Exception):
+    """The ingredient, or its accepted product, is not there."""
+
+
+class Refused(Exception):
+    """The request breaks a rule; `loc` is where in it."""
+
+    def __init__(self, loc: list[str | int], error_type: str, msg: str):
+        super().__init__(error_type)
+        self.loc = loc
+        self.type = error_type
+        self.msg = msg
+
+
+@dataclass(frozen=True)
+class Conversion:
+    """"1 `unit` = `factor` of the ingredient's own unit", for one match."""
+
+    unit: str
+    factor: Decimal
+
+
+class Keep:
+    """In place of a conversion: leave the match's as it is."""
+
+
+KEEP = Keep()
+
+
+def search(store: Store, phrase: str) -> list[ProductHit]:
+    return store.search(phrase)[:MAX_HITS]
+
+
+# --- products ----------------------------------------------------------------
+
+
+def save_hit(db: Session, store_key: str, hit: ProductHit) -> models.Product:
+    """The product of a hit, made if it is new, with what the hit says. The
+    rest (nutrition, `fetched_at`, `removed_at`) is its page's to change."""
+    product = db.scalar(
+        select(models.Product)
+        .where(models.Product.store == store_key, models.Product.store_id == hit.store_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if product is None:
+        product = models.Product(store=store_key, store_id=hit.store_id)
+        _apply_hit(product, hit)
+        db.add(product)
+        db.flush()
+    else:
+        _apply_hit(product, hit)
+    return product
+
+
+def _apply_hit(product: models.Product, hit: ProductHit) -> None:
+    product.name = hit.name
+    product.brand = hit.brand
+    product.pack_text = hit.pack_text
+    product.pack_amount = hit.pack_amount
+    product.pack_unit = hit.pack_unit
+    product.price = hit.price
+    product.unit_price = hit.unit_price
+    product.unit_price_unit = hit.unit_price_unit
+    product.availability = hit.availability
+    product.url = hit.url
+
+
+def apply_page(db: Session, product: models.Product, page: ProductPage) -> None:
+    """Write a page that was just read to its product, in place of all it had:
+    a nutrient the page no longer lists loses its value. The caller commits,
+    and holds the product's row lock."""
+    _apply_hit(product, page.hit)
+    product.category = page.category
+    product.ingredients_text = page.ingredients_text
+    product.nutrition_basis = page.nutrition_basis
+    columns = db.execute(
+        select(models.SourceColumn.key, models.SourceColumn.id)
+        .join(models.DataSource, models.DataSource.id == models.SourceColumn.source_id)
+        .where(models.DataSource.key == product.store)
+        .order_by(models.SourceColumn.id)
+    ).all()
+    # A stored row is changed rather than replaced, as its primary key stays.
+    stored = {value.column_id: value for value in product.values}
+    values = []
+    for key, column_id in columns:
+        if key in page.nutrition:
+            row = stored.get(column_id) or models.ProductValue(column_id=column_id)
+            row.value = page.nutrition[key]
+            values.append(row)
+    product.values = values
+    product.fetched_at = models.now()
+    product.removed_at = None
+
+
+# --- matches -----------------------------------------------------------------
+
+
+def accept(
+    db: Session,
+    store: Store,
+    ingredient_id: int,
+    choice: int | ProductHit,
+    *,
+    conversion: Conversion | None | Keep = KEEP,
+    make_default: bool = False,
+) -> None:
+    """Accept a product for an ingredient: the id of one it has a match with
+    already, or a hit. Then read the product's page. The match is stored
+    before that, so it stands, with the price known, whatever the page gives.
+
+    The first accepted product becomes the default, a later one only with
+    `make_default`. A product accepted already keeps its conversion with
+    `KEEP`; a suggestion's was not agreed to, so there it goes."""
+    if isinstance(choice, ProductHit):
+        _check_address(store, choice)
+
+    def change() -> tuple[int, str]:
+        ingredient = _locked_ingredient(db, ingredient_id)
+        match = _match_to_accept(db, store, ingredient, choice)
+        others_accepted = any(m.status == "accepted" for m in ingredient.product_matches)
+        if match.status != "accepted" or not isinstance(conversion, Keep):
+            _set_conversion(ingredient, match, None if isinstance(conversion, Keep) else conversion)
+        match.status = "accepted"
+        if make_default or not others_accepted:
+            _set_default(db, ingredient, match)
+        if ingredient.products_searched_at is None:
+            ingredient.products_searched_at = models.now()
+        db.flush()  # gives a new match its product's id
+        return match.product_id, match.product.url
+
+    product_id, url = _write(db, change)
+    _read_page(db, store, product_id, url)
+
+
+def change_match(
+    db: Session, ingredient_id: int, product_id: int, *, conversion: Conversion | None | Keep, make_default: bool
+) -> None:
+    """Make an accepted product the default, or set or clear its conversion."""
+
+    def change() -> None:
+        ingredient = _locked_ingredient(db, ingredient_id)
+        match = _accepted(ingredient, product_id)
+        if not isinstance(conversion, Keep):
+            _set_conversion(ingredient, match, conversion)
+        if make_default:
+            _set_default(db, ingredient, match)
+
+    _write(db, change)
+
+
+def remove_match(
+    db: Session, ingredient_id: int, product_id: int, new_default: int | Literal["none"] | None
+) -> None:
+    """Take an accepted product off an ingredient. The product stays, and may
+    be suggested again. `new_default` counts only when the default goes: the
+    product that takes over, or "none"; it must be given if there is a choice."""
+
+    def change() -> None:
+        ingredient = _locked_ingredient(db, ingredient_id)
+        match = _accepted(ingredient, product_id)
+        heir = None
+        if match.is_default:
+            others = {m.product_id: m for m in ingredient.product_matches if m.status == "accepted" and m is not match}
+            if new_default is None and others:
+                raise Refused(
+                    ["query", "new_default"], "new_default_required", "Choose which product becomes the default, or none."
+                )
+            if isinstance(new_default, int):
+                heir = others.get(new_default)
+                if heir is None:
+                    raise Refused(
+                        ["query", "new_default"], "unknown_product", "No such accepted product of this ingredient"
+                    )
+        ingredient.product_matches.remove(match)
+        db.flush()  # the default is gone before another one is set
+        if heir is not None:
+            heir.is_default = True
+
+    _write(db, change)
+
+
+def _write[T](db: Session, change: Callable[[], T]) -> T:
+    """Make the change and commit. If someone else stored the same product or
+    match, or another default, in the meantime, make it again on theirs."""
+    for attempt in range(1, ATTEMPTS + 1):
+        try:
+            result = change()
+            db.commit()
+            return result
+        except (IntegrityError, StaleDataError):
+            db.rollback()
+            if attempt == ATTEMPTS:
+                raise
+        except BaseException:
+            db.rollback()
+            raise
+    raise AssertionError("unreachable: the last attempt returns or raises")
+
+
+def _locked_ingredient(db: Session, ingredient_id: int) -> models.Ingredient:
+    ingredient = db.get(models.Ingredient, ingredient_id, with_for_update=True, populate_existing=True)
+    if ingredient is None:
+        raise NoSuchRow("ingredient")
+    return ingredient
+
+
+def _accepted(ingredient: models.Ingredient, product_id: int) -> models.ProductMatch:
+    for match in ingredient.product_matches:
+        if match.product_id == product_id and match.status == "accepted":
+            return match
+    raise NoSuchRow("product")
+
+
+def _check_address(store: Store, hit: ProductHit) -> None:
+    """The hit comes from the browser: its address is what gets fetched, so it
+    must be a product's at this store, and this product's."""
+    store_id = store.product_id(hit.url)
+    if store_id is None:
+        raise Refused(["body", "hit", "url"], "not_a_store_address", "This is not the address of a product at the store.")
+    if store_id != hit.store_id:
+        raise Refused(["body", "hit", "store_id"], "another_product", "The address is another product's.")
+
+
+def _match_to_accept(
+    db: Session, store: Store, ingredient: models.Ingredient, choice: int | ProductHit
+) -> models.ProductMatch:
+    if isinstance(choice, ProductHit):
+        product = save_hit(db, store.key, choice)
+        for match in ingredient.product_matches:
+            if match.product_id == product.id:
+                return match
+        match = models.ProductMatch(product=product, product_id=product.id, status="suggested", is_default=False)
+        ingredient.product_matches.append(match)
+        return match
+    for match in ingredient.product_matches:
+        if match.product_id == choice:
+            return match
+    raise Refused(["body", "product_id"], "unknown_product", "No such product of this ingredient")
+
+
+def _set_conversion(
+    ingredient: models.Ingredient, match: models.ProductMatch, conversion: Conversion | None
+) -> None:
+    if conversion is None:
+        match.conversion_unit = match.conversion_factor = None
+        return
+    # It may repeat a unit the ingredient has a conversion for: it wins, for
+    # this product only.
+    error = conversions.unit_error(ingredient, conversion.unit, [])
+    if error is not None:
+        raise Refused(["body", "conversion", "unit"], *error)
+    match.conversion_unit = units.normalise(conversion.unit)
+    match.conversion_factor = conversion.factor
+
+
+def _set_default(db: Session, ingredient: models.Ingredient, match: models.ProductMatch) -> None:
+    for other in ingredient.product_matches:
+        if other is not match:
+            other.is_default = False
+    db.flush()  # one at a time has it, checked row by row
+    match.is_default = True
+
+
+def _read_page(db: Session, store: Store, product_id: int, url: str) -> None:
+    """Fetch an accepted product's page and store it. A page that can't be had
+    is no error: the product keeps what it has, and a refresh tries again."""
+    try:
+        page = store.product(url)
+    except (ProductNotFound, StoreUnavailable, StoreUnreadable) as exc:
+        logger.warning("the page of product %s was not read: %s", product_id, type(exc).__name__)
+        return
+
+    def change() -> None:
+        product = db.get(models.Product, product_id, with_for_update=True, populate_existing=True)
+        if product is not None:
+            apply_page(db, product, page)
+
+    _write(db, change)

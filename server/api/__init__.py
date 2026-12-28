@@ -15,6 +15,7 @@ from . import (
     plan,
     plan_results,
     preferences,
+    products,
     recipe_imports,
     recipes,
     solve,
@@ -32,6 +33,7 @@ protected.include_router(attributes.router)
 protected.include_router(tags.router)
 protected.include_router(ingredients.router)
 protected.include_router(conversions.router)
+protected.include_router(products.router)
 protected.include_router(recipes.router)
 protected.include_router(recipe_imports.router)
 protected.include_router(plan.router)

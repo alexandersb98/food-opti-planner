@@ -52,6 +52,10 @@ const CHANGES: Partial<Record<Write, readonly Invalidates[]>> = {
   'POST /api/ingredients/{ingredient_id}/conversions': [ingredientsList],
   'PUT /api/ingredients/{ingredient_id}/conversions/{conversion_id}': [ingredientsList],
   'DELETE /api/ingredients/{ingredient_id}/conversions/{conversion_id}': [ingredientsList],
+  // An ingredient's products come with it; the search stores nothing (a GET).
+  'POST /api/ingredients/{ingredient_id}/products': [ingredientsList],
+  'PUT /api/ingredients/{ingredient_id}/products/{product_id}': [ingredientsList],
+  'DELETE /api/ingredients/{ingredient_id}/products/{product_id}': [ingredientsList],
   // A recipe counts in its ingredients (and their conversions' use) and in
   // the tags added to it by hand.
   'POST /api/recipes': [ingredientsList, tagsList],
