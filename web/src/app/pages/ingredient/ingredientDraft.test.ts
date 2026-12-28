@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import type { Ingredient } from '../../../api/types'
 import { ingredient, unitCatalogue } from '../../../test-data'
+import { fraction, times } from '../../../fractions'
 import { catalogue } from '../../stores/units'
 import { followStored, startDraft } from './ingredientDraft'
 
@@ -41,4 +42,66 @@ test('a basis typed here stays, with the values typed or left for it', () => {
 test('the name and the tags follow on their own', () => {
   const after = followStored(typed, before, food({ ...half, name: 'Yellow onion', tag_ids: [7] }), ratio)
   expect([after.name, [...after.tagIds]]).toEqual(['Yellow onion', [7]])
+})
+
+/** What the server stores for a save of unit and basis over `stored`: the
+ * basis is in the stored unit and is converted to the one sent, or kept as it
+ * is when the two don't convert (`update_ingredient`, `unit_change.plan`). */
+function saved(stored: Ingredient, { unit, basis }: { unit: string; basis: string }): { unit: string; basis: number } {
+  const step = ratio(stored.unit, unit)
+  const read = step ? times(fraction(basis), step) : fraction(basis)
+  return { unit, basis: Number(read.num) / Number(read.den) }
+}
+const measure = (draft: { unit: string; basis: string }) => [draft.unit, draft.basis]
+
+test('a kept basis is rewritten into the new stored unit, in which the server reads it', () => {
+  const after = food({ unit: 'kg', basis: '0.05' })
+  const kept = followStored(typed, before, after, ratio)
+  expect([...measure(kept), kept.values[1]]).toEqual(['kg', '0.1', '9.9'])
+  expect(saved(after, kept)).toEqual({ unit: 'kg', basis: 0.1 })
+  expect(measure(followStored(kept, after, after, ratio))).toEqual(['kg', '0.1'])
+})
+
+test('a unit edited here reads its basis in the old stored unit, also when another tab makes the same change', () => {
+  const edited = { ...untouched, unit: 'kg' } // 100 g, to be converted
+  const same = food({ unit: 'kg', basis: '0.1' })
+  expect(measure(followStored(edited, before, same, ratio))).toEqual(['kg', '0.1'])
+  const other = food({ unit: 'kg', basis: '0.05' })
+  expect(measure(followStored(edited, before, other, ratio))).toEqual(['kg', '0.1'])
+})
+
+test('a stored unit that doesn’t convert leaves the draft’s, which a save then asks about', () => {
+  const after = food({ unit: 'st', basis: '1' })
+  const kept = followStored(typed, before, after, ratio)
+  expect(measure(kept)).toEqual(['g', '100'])
+  expect(saved(after, kept)).toEqual({ unit: 'g', basis: 100 })
+  // a unit edited here as well: its basis was in g, and nothing reads it so any more
+  expect(measure(followStored({ ...typed, unit: 'kg' }, before, after, ratio))).toEqual(['kg', '0.1'])
+})
+
+test('an emptied basis stays empty, in the unit the server will read it in', () => {
+  expect(measure(followStored({ ...typed, basis: '' }, before, food({ unit: 'kg', basis: '0.05' }), ratio))).toEqual(['kg', ''])
+})
+
+test('whatever changes elsewhere, a save means the amount it meant before', () => {
+  const measures: [string, string][] = [['g', '100'], ['g', '50'], ['kg', '0.1'], ['kg', '2'], ['dl', '1'], ['ml', '250'], ['st', '1'], ['st', '3']]
+  /** The amount in the smallest unit of its kind, to compare. */
+  const amount = ({ unit, basis }: { unit: string; basis: string | number }) => {
+    const base = ['g', 'ml', 'st'].find((u) => ratio(unit, u))!
+    const { num, den } = ratio(unit, base)!
+    return `${Number((Number(basis) * Number(num)) / Number(den)).toFixed(6)} ${base}`
+  }
+  for (const [unit, basis] of measures) {
+    for (const [draftUnit, draftBasis] of measures) {
+      for (const [newUnit, newBasis] of measures) {
+        const was = food({ unit, basis })
+        const now = food({ unit: newUnit, basis: newBasis })
+        const draft = { ...startDraft(was, undefined), unit: draftUnit, basis: draftBasis, values: { 1: '9.9', 2: '4' } }
+        const next = followStored(draft, was, now, ratio)
+        const label = `${unit} ${basis}, here ${draftUnit} ${draftBasis}, now ${newUnit} ${newBasis}`
+        expect([label, amount(saved(now, next))]).toEqual([label, amount(saved(was, draft))])
+        expect(next.values[1]).toBe('9.9')
+      }
+    }
+  }
 })

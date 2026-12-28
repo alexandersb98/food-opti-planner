@@ -35,12 +35,12 @@ Status: done
 
 **For ticket 08**
 - The section says on the default product when its price or nutrition can't be used, and offers the conversion. It names the two kinds, not each attribute.
-- `followStored` in `ingredientDraft.ts`: after a change of a product, fields that weren't edited follow the ingredient as it is now, and edited ones stay. If a value, the unit or the basis was edited and the stored unit and basis are another amount by now, the form keeps its own unit, basis and all values, as they belong together.
+- `followStored` in `ingredientDraft.ts`: after a change of a product, fields that weren't edited follow the ingredient as it is now, and edited ones stay. If a value, the unit or the basis was edited and the stored unit and basis are another amount by now, the form keeps its own amount and all values, as they belong together. The basis is then rewritten when the stored unit changed (100 g becomes 0.1 kg), as the server reads it in the stored unit; the function's docstring has the rule.
 
 **Choices**
 - A conversion is asked in a unit a person can answer for: "1 dl = … g" for a product in ml, "1 kg = … st" for an ingredient in st. It may be left empty: the price is then unused until it is added.
 - A number typed as "1 000" is refused, as in every number field of the app (`typedNumber`), with a message that says how to write it.
-- "1 st" is the piece as the store sells it, which can be a whole bag; the section and the questions say so. For an ingredient counted in st that is said only when the pack doesn't count its pieces.
+- "1 st" is the piece as the store sells it, which can be a whole bag; the section and the questions say so, or that it is one of the 10 in the pack when the pack counts them (`packCount`). For an ingredient counted in st that is said only when the pack doesn't count its pieces.
 - A product has room for one conversion. If it has one and still lacks another, the section points to the ingredient's Conversions.
 - The search is sent on Enter or Search, not while typing, as the store is asked slowly.
 - The API doesn't tell a product's nutrition basis. So for a price per piece beside a price per litre that converts, the section doesn't say what a piece is taken to be: the server may have used either.

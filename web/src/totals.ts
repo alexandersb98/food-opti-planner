@@ -11,7 +11,7 @@ const ZERO: Fraction = { num: 0n, den: 1n }
 
 /** Rounded to `decimals` places, half away from zero, without trailing
  * zeros: "233", "10.1", "-0.01". */
-function rounded({ num, den }: Fraction, decimals: number): string {
+export function rounded({ num, den }: Fraction, decimals: number): string {
   const scale = 10n ** BigInt(decimals)
   const magnitude = num < 0n ? -num : num
   const units = (2n * magnitude * scale + den) / (2n * den)

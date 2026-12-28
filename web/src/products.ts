@@ -1,5 +1,5 @@
 import type { CatalogueUnit, Conversion, Ingredient, IngredientProduct, ProductHit } from './api/types'
-import { ONE, same } from './fractions'
+import { fraction, ONE, same } from './fractions'
 import { lineFactor, type Ratio } from './lineUnits'
 import { roundedText } from './totals'
 
@@ -86,12 +86,21 @@ export function priceUse(
       if (!isCounted(unit) || byProduct || checked) return { kind: 'fine' }
       const isOwn = same(ratio(unit, ingredient.unit), ONE)
       // A pack of ten says that its pieces are single ones.
-      if (isOwn && unit === product.pack_unit && Number(product.pack_amount) !== 1) return { kind: 'fine' }
+      if (isOwn && packCount(ratio, product, unit)) return { kind: 'fine' }
       const factor = isOwn ? '1' : conversions.find((c) => same(ratio(unit, c.unit), ONE))!.factor
       return { kind: 'piece', unit, factor, fix: isOwn ? (units.find(isMeasured) ?? null) : unit, own: isOwn }
     }
   }
   return { kind: 'unusable', unit: units[0] ?? '' }
+}
+
+/** How many `unit`s the pack says it holds ("10 st" is 10), or null when it
+ * holds one or doesn't say. One piece is then a single one; without a count
+ * it is whatever the store sells as one, such as a whole bag. */
+export function packCount(ratio: Ratio, product: Pick<Priced, 'pack_amount' | 'pack_unit'>, unit: string): string | null {
+  const { pack_amount, pack_unit } = product
+  if (!pack_amount || !pack_unit || !same(ratio(pack_unit, unit), ONE)) return null
+  return Number(pack_amount) > 1 ? pack_amount : null
 }
 
 /** The product's own conversion before the ingredient's, in place of those it
@@ -120,4 +129,10 @@ export function defaultProduct(ingredient: Pick<Ingredient, 'products'>): Ingred
 export function isAccepted(productId: number) {
   return ({ products }: Pick<Ingredient, 'products'>): boolean =>
     products.some((p) => p.product_id === productId && p.status === 'accepted')
+}
+
+/** Whether two conversions are the same, however the number is written. */
+export function sameConversion(a: Stored | null, b: Stored | null): boolean {
+  if (!a || !b) return a === b
+  return a.unit === b.unit && same(fraction(a.factor), fraction(b.factor))
 }

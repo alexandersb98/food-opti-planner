@@ -1,8 +1,9 @@
 import { conversionRefusal, fieldErrors } from '../../../api/errors'
 import type { Attribute, Ingredient, IngredientFields, Tag } from '../../../api/types'
-import { fraction, same, times } from '../../../fractions'
+import { fraction, ONE, same, times } from '../../../fractions'
 import type { Ratio } from '../../../lineUnits'
 import { typedNumber } from '../../../numbers'
+import { rounded } from '../../../totals'
 import type { Translate } from '../../../translator'
 import { preferencesStore, preferredUnit } from '../../stores/preferences'
 
@@ -30,6 +31,9 @@ export interface Errors {
 
 export const NO_ERRORS: Errors = { values: {} }
 
+/** The decimals of a stored basis (`VALUE_DECIMALS` on the server). */
+const BASIS_DECIMALS = 6
+
 /** The draft of `ingredient`, or of a new one: named `initialName`, in the
  * preferred mass unit (grams without one). */
 export function startDraft(ingredient: Ingredient | null, initialName: string | undefined): Draft {
@@ -48,32 +52,55 @@ export function startDraft(ingredient: Ingredient | null, initialName: string | 
 
 /** The draft once the stored ingredient has become `after`: what is as it was
  * in `before` follows, and what was edited stays as typed. Values are right
- * only for the unit and basis they were typed for. So when the stored ones are
- * another amount than the draft's, and a value or the measure was edited, the
- * measure and all values stay as they are here. */
+ * only for the amount they were typed for. So when the stored basis is another
+ * amount than the draft's, and a value or the measure was edited, the amount
+ * and all values stay as they are here.
+ *
+ * What amount a draft means is the server's rule for a save (`PUT`, by
+ * `server/unit_change.py`): the basis is read in the unit that is STORED, and
+ * then converted to the unit sent. Only when those two don't convert is it
+ * read in the unit sent, as it stands. So 100 beside a unit just changed from
+ * g to kg is 100 g. When the stored unit changes, the same amount therefore
+ * needs another basis: 100 g is 0.1 once kg is stored. A unit that wasn't
+ * edited goes along to the new one if it converts. If it doesn't (g, and now
+ * st is stored), the draft keeps its unit, which then differs from the stored
+ * one, so that saving asks about the change of unit first. */
 export function followStored(draft: Draft, before: Ingredient | null, after: Ingredient, ratio: Ratio): Draft {
   const old = startDraft(before, undefined)
   const now = startDraft(after, undefined)
   const ids = Object.keys({ ...draft.values, ...old.values, ...now.values }).map(Number)
   const edited = (id: number) => (draft.values[id] ?? '') !== (old.values[id] ?? '')
-  const measureEdited = draft.unit !== old.unit || draft.basis !== old.basis
+  const unitEdited = draft.unit !== old.unit
   const sameTags = draft.tagIds.size === old.tagIds.size && [...draft.tagIds].every((id) => old.tagIds.has(id))
   const next: Draft = {
     ...draft,
     name: draft.name === old.name ? now.name : draft.name,
     tagIds: sameTags ? now.tagIds : draft.tagIds,
   }
-  if ((measureEdited || ids.some(edited)) && !sameAmount(draft, now, ratio)) return next
   const values = Object.fromEntries(ids.map((id) => [id, edited(id) ? draft.values[id] : now.values[id]]))
-  return { ...next, ...(measureEdited ? {} : { unit: now.unit, basis: now.basis }), values }
+  if (!unitEdited && draft.basis === old.basis && !ids.some(edited)) {
+    return { ...next, unit: now.unit, basis: now.basis, values }
+  }
+  const from = basisUnit(ratio, old.unit, draft.unit)
+  const unit = !unitEdited && ratio(from, now.unit) ? now.unit : draft.unit
+  if (converted(ratio, draft.basis, from, now.unit) === converted(ratio, now.basis, now.unit, now.unit)) {
+    return { ...next, unit, basis: now.basis, values }
+  }
+  const to = basisUnit(ratio, now.unit, unit)
+  return { ...next, unit, basis: same(ratio(from, to), ONE) ? draft.basis : (converted(ratio, draft.basis, from, to) ?? draft.basis) }
 }
 
-/** Whether two measures are the same amount: 100 g and 0.1 kg. */
-function sameAmount(a: Pick<Draft, 'unit' | 'basis'>, b: Pick<Draft, 'unit' | 'basis'>, ratio: Ratio): boolean {
-  if (a.unit === b.unit && a.basis === b.basis) return true
-  const step = ratio(a.unit, b.unit)
-  const [from, to] = [typedNumber(a.basis), typedNumber(b.basis)]
-  return step !== null && from !== null && to !== null && same(times(fraction(from), step), fraction(to))
+/** The unit in which the server reads the basis of a save. */
+function basisUnit(ratio: Ratio, stored: string, sent: string): string {
+  return ratio(stored, sent) ? stored : sent
+}
+
+/** A typed basis in another unit, with the decimals the server keeps; null
+ * when it isn't a number or the units don't convert. */
+function converted(ratio: Ratio, basis: string, from: string, to: string): string | null {
+  const number = typedNumber(basis)
+  const step = ratio(from, to)
+  return number !== null && step ? rounded(times(fraction(number), step), BASIS_DECIMALS) : null
 }
 
 /** Whether any field is marked (a failed save alone is not). */

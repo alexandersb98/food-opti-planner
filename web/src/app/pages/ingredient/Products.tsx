@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type RefObject } from 'rea
 import { api } from '../../../api/client'
 import type { Attribute, Ingredient, IngredientProduct } from '../../../api/types'
 import { shortDay } from '../../../dates'
-import { isAccepted, priceUse, unitToAsk } from '../../../products'
+import { isAccepted, packCount, priceUse, unitToAsk } from '../../../products'
 import { useStoreConfigured } from '../../hooks/useStoreConfigured'
 import { useUnits } from '../../hooks/useUnits'
 import { useLocale, useT } from '../../i18n/i18n'
@@ -348,6 +348,7 @@ function Units({
   const own = ingredient.unit
   const { conversion } = product
   const use = units.units.length > 0 ? priceUse(units, ingredient, product, conversion) : null
+  const count = use?.kind === 'piece' ? packCount(units.ratio, product, use.unit) : null
   return (
     <>
       {conversion ? (
@@ -363,7 +364,7 @@ function Units({
           <span>
             {use.own
               ? t('products.pieceIsOwn')
-              : `${t('products.piece', { unit: use.unit, factor: use.factor, own })} ${t('products.pieceMeans')}`}
+              : `${t('products.piece', { unit: use.unit, factor: use.factor, own })} ${count !== null ? t('products.pieceCounted', { n: count }) : t('products.pieceMeans')}`}
           </span>{' '}
           {use.fix && !conversion ? (
             <Button

@@ -458,7 +458,8 @@ test('a number the server refuses takes the focus to its field', async () => {
   const sheet = await searchFor(page, 'ägg')
   await page.user.click(await within(sheet).findByRole('button', { name: 'Accept Fabel Ägg' }))
   const box = within(sheet).getByRole('textbox', { name: '1 st in g' })
-  expect(sheet.textContent).toContain('How many g is 1 st, as Mathem sells it? It can be a whole bag.')
+  expect(sheet.textContent).toContain('How many g is 1 st, one of the 10 in the pack?')
+  expect(sheet.textContent).not.toContain('bag')
   await page.user.type(box, '1.23456789')
   await page.user.click(button('Accept', sheet))
   expect((await within(sheet).findByRole('alert')).textContent).toContain('at most 9 digits')
@@ -559,10 +560,52 @@ test('a pack without a size offers no conversion', async () => {
 
 test('a price per piece only shows what a piece is taken to be, to correct', async () => {
   const page = await openPage(onion([eggsIn], { conversions: [conversion({ id: 1, unit: 'st', factor: '60' })] }))
-  await waitFor(() => expect(rows()[0]!.textContent).toContain('Priced per piece: 1 st is taken to be 60 g. That is the piece as Mathem sells it, which can be a whole bag.'))
+  await waitFor(() => expect(rows()[0]!.textContent).toContain('Priced per piece: 1 st is taken to be 60 g. That is one of the 10 in the pack.'))
   await page.user.click(button('Correct this for Fabel Ägg'))
   const sheet = await screen.findByRole('dialog', { name: 'Conversion for a product' })
   expect(within(sheet).getByRole('textbox', { name: '1 st in g' })).toBeDefined()
+  expect(sheet.textContent).toContain('one of the 10 in the pack')
+  expect(document.body.textContent).not.toContain('bag')
+})
+
+test('a pack of one piece, or without a count, can be a whole bag', async () => {
+  const bag = { ...eggsIn, pack_text: '1 st', pack_amount: '1' }
+  const page = await openPage(onion([bag], { conversions: [conversion({ id: 1, unit: 'st', factor: '60' })] }), {
+    [SEARCH]: { body: [{ ...eggs, store_id: '14', name: 'Fabel Påse', pack_text: 'påse', pack_amount: null, pack_unit: null }] },
+  })
+  await waitFor(() => expect(rows()[0]!.textContent).toContain('That is the piece as Mathem sells it, which can be a whole bag.'))
+  await page.user.click(button('Correct this for Fabel Ägg'))
+  expect((await screen.findByRole('dialog')).textContent).toContain('which can be a whole bag')
+})
+
+test('the question for a pack without a count warns of a whole bag', async () => {
+  const page = await openPage(onion(), { [SEARCH]: { body: [{ ...eggs, pack_text: 'påse', pack_amount: null, pack_unit: null }] } })
+  const sheet = await searchFor(page, 'ägg')
+  await page.user.click(await within(sheet).findByRole('button', { name: 'Accept Fabel Ägg' }))
+  expect(sheet.textContent).toContain('How many g is 1 st, as Mathem sells it? It can be a whole bag.')
+})
+
+test('a conversion that was stored counts, though its answer was lost', async () => {
+  const page: Page = await openPage(onion([eggsIn], { values_in_use: [problem(2, 'st')] }), {
+    [`PUT ${PRODUCTS}/3`]: () => {
+      page.state.now = onion([{ ...eggsIn, conversion: { unit: 'st', factor: '58.5' } }])
+      return 500
+    },
+  })
+  await page.user.click(button('Add 1 st = … g for Fabel Ägg'))
+  const sheet = await screen.findByRole('dialog', { name: 'Conversion for a product' })
+  await page.user.type(within(sheet).getByRole('textbox', { name: '1 st in g' }), '58,50{Enter}')
+  await sheetGone('Conversion for a product')
+  expect(await screen.findByText('Conversion saved.')).toBeDefined()
+  expect(rows()[0]!.textContent).toContain('1 st = 58.5 g, for this product only')
+})
+
+test('a conversion that was not stored stays to be tried again', async () => {
+  const page = await openPage(onion([{ ...eggsIn, conversion: { unit: 'st', factor: '60' } }]), { [`PUT ${PRODUCTS}/3`]: 500 })
+  await page.user.click(button('Edit the conversion of Fabel Ägg'))
+  const sheet = await screen.findByRole('dialog', { name: 'Conversion for a product' })
+  await page.user.click(button('Remove the conversion', sheet))
+  expect((await within(sheet).findByRole('alert')).textContent).toBe('Could not save. Try again.')
 })
 
 test('sold out and removed products say so and stay', async () => {

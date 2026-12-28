@@ -2,8 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'rea
 import { createPortal } from 'react-dom'
 import { api } from '../../../api/client'
 import type { Ingredient, IngredientProduct, ProductHit } from '../../../api/types'
-import { fraction, same } from '../../../fractions'
-import { defaultProduct, priceUse, unitToAsk } from '../../../products'
+import { defaultProduct, packCount, priceUse, sameConversion, unitToAsk } from '../../../products'
 import { useUnits } from '../../hooks/useUnits'
 import { useT } from '../../i18n/i18n'
 import { Button } from '../../ui/button/Button'
@@ -50,8 +49,7 @@ export function acceptStored(product: Candidate, { conversion, makeDefault }: Ac
     if (!found) return false
     const asAsked =
       (makeDefault !== true || found.is_default) &&
-      (!conversion ||
-        (found.conversion?.unit === conversion.unit && same(fraction(found.conversion.factor), fraction(conversion.factor))))
+      (!conversion || sameConversion(found.conversion, conversion))
     return asAsked || 'changed'
   }
 }
@@ -74,6 +72,8 @@ export function useAcceptQuestions(ingredient: ProductFood) {
       needed: unit !== null && missing !== null && units.ratio(missing, unit) !== null,
       /** Whether the unit is a piece, which the store may mean otherwise. */
       piece: unit !== null && units.findUnit(unit)?.category === null,
+      /** How many of the unit the pack counts, if it does. */
+      count: unit === null ? null : packCount(units.ratio, product, unit),
       // A product accepted meanwhile doesn't take over from itself.
       current: current?.store_id === product.store_id ? undefined : current,
     }
@@ -100,7 +100,7 @@ export function AcceptQuestions({
   backLabel: string
 }) {
   const t = useT()
-  const { unit, suggested, needed, piece, current } = useAcceptQuestions(ingredient)(product)
+  const { unit, suggested, needed, piece, count, current } = useAcceptQuestions(ingredient)(product)
   const number = useOwnUnitNumber(ingredient.unit, suggested)
   const [error, setError] = useState<string>()
   const numberRef = useRef<HTMLInputElement>(null)
@@ -143,7 +143,9 @@ export function AcceptQuestions({
         <div className="prod-question">
           <p className="prod-text">
             {t(needed ? 'products.question.neededLead' : 'products.question.suggestedLead', { unit, own })}{' '}
-            {t(piece ? 'products.question.howManyPiece' : 'products.question.howMany', { unit, own })}
+            {count !== null
+              ? t('products.question.howManyCounted', { unit, own, n: count })
+              : t(piece ? 'products.question.howManyPiece' : 'products.question.howMany', { unit, own })}
           </p>
           <OwnUnitNumber
             unit={unit}

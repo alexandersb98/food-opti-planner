@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { api } from '../../../api/client'
 import type { IngredientProduct } from '../../../api/types'
-import { isAccepted } from '../../../products'
+import { isAccepted, packCount, sameConversion } from '../../../products'
 import { useUnits } from '../../hooks/useUnits'
 import { useT } from '../../i18n/i18n'
 import { Button } from '../../ui/button/Button'
@@ -48,7 +48,10 @@ function ConversionForm({
   ...host
 }: Omit<FormProps, 'finalFocus'> & { numberRef: RefObject<HTMLInputElement | null> }) {
   const t = useT()
-  const piece = useUnits().findUnit(unit)?.category === null
+  const { findUnit, ratio } = useUnits()
+  const count = packCount(ratio, product, unit)
+  const pieceMeans =
+    findUnit(unit)?.category !== null ? '' : count !== null ? t('products.pieceCounted', { n: count }) : t('products.pieceMeans')
   const { busy, write } = useProductWrite(host)
   const number = useOwnUnitNumber(ingredient.unit, product.conversion?.factor)
   const [error, setError] = useState<string>()
@@ -63,7 +66,13 @@ function ConversionForm({
           params: { path: { ingredient_id: ingredient.id, product_id: product.product_id } },
           body: { conversion, make_default: false, ...(conversion ? { ingredient_unit: ingredient.unit } : {}) },
         }),
-      { exists: isAccepted(product.product_id) },
+      {
+        stored: (now) => {
+          const found = now.products.find((p) => p.product_id === product.product_id)
+          return found !== undefined && isAccepted(product.product_id)(now) && sameConversion(found.conversion, conversion)
+        },
+        exists: isAccepted(product.product_id),
+      },
     )
     if (result === null) return onSaved()
     if (result === 'gone') return onGone()
@@ -93,7 +102,7 @@ function ConversionForm({
         own={ingredient.unit}
         number={number}
         error={error}
-        hint={piece ? `${t('products.pieceMeans')} ${t('products.convert.hint')}` : t('products.convert.hint')}
+        hint={`${pieceMeans} ${t('products.convert.hint')}`.trim()}
         inputRef={numberRef}
       />
       <WriteAlert failure={number.failureNow(failure)} unitChangedTo={number.unitChanged ? ingredient.unit : null} />
