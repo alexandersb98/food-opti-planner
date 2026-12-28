@@ -230,9 +230,6 @@ PIECES = {
     "a little more than twice": ("st", "20.01", ("1", "st"), ("20", "kg"), [("kg", "2")], None, "10"),
     "exactly half the weight price": ("st", "5", ("1", "st"), ("20", "kg"), [("kg", "2")], None, "5"),
     "a little less than half": ("st", "4.99", ("1", "st"), ("20", "kg"), [("kg", "2")], None, "10"),
-    "a volume, for an ingredient in g": (
-        "g", "20", ("1", "st"), ("20", "l"), [("st", "60"), ("l", "1000")], None, "0.02",
-    ),
     "the weight by the match's conversion": ("st", "20", ("1", "st"), ("20", "kg"), [], ("kg", "16"), "1.25"),
     "the match says what a piece is": ("g", "20", ("1", "st"), ("20", "l"), [("l", "1000")], ("st", "60"), "1/3"),
     "a free text is not a counted unit": (
@@ -263,6 +260,13 @@ def test_a_price_per_litre_replaces_a_piece_only_for_a_product_measured_in_ml(ba
     """12 stock cubes for 25 kr, 4 kr per litre of stock made with them."""
     cubes = product(price="25", pack=("12", "st"), unit_price=("4", "l"), basis=basis)
     row = ingredient("st", conversions=[("l", "8")], default=cubes)
+    assert RULE.value(row, COST) == from_product(expected)
+
+
+@pytest.mark.parametrize(("basis", "expected"), [("g", "1/3"), ("ml", "0.02")])
+def test_the_same_for_an_ingredient_in_g(basis, expected):
+    bottle = product(price="20", pack=("1", "st"), unit_price=("20", "l"), basis=basis)
+    row = ingredient(conversions=[("st", "60"), ("l", "1000")], default=bottle)
     assert RULE.value(row, COST) == from_product(expected)
 
 
