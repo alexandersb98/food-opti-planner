@@ -25,6 +25,7 @@ The owner approved the spec on 2026-12-28. The integration branch is `claude/fer
 | 15 | [Find products: the run and its progress](15-find-products-run.md) | 11, 14 | 6 | P3 |
 | 16 | [Refresh on open, Refresh prices, and removed products](16-refresh-in-the-app.md) | 12, 15 | 7 | P4 |
 | 17 | [End-to-end flow, sample data, settings and docs](17-end-to-end-and-docs.md) | 10, 13, 16 | 8 | all |
+| 18 | [Gaps between the tickets](18-gaps-between-tickets.md) | 16 | 8 | all |
 
 ## Parallel waves
 

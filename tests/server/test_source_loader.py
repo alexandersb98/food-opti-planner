@@ -10,10 +10,10 @@ from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session
 
 from server import models
-from server.stores.base import MATHEM_COLUMNS
 from server.db import migrate
 from server.source_loader import DataFileError, load_all, load_file, read_file
 from server.store_source import ensure_mathem
+from server.stores.base import MATHEM_COLUMNS
 
 from .data_source_files import test_source, write
 
