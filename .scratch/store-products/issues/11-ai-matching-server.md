@@ -32,7 +32,9 @@ Status: done
 - `remaining` leaves out both `skip` and this answer's `failed`, so a loop that adds `failed` to `skip` ends when it is 0.
 - `done` counts the ingredients stored in this call. One that was deleted, accepted by hand or marked No product needed meanwhile is in neither `done` nor `failed`.
 - `stopped: unreadable` means that none of the call's searches could be read. So a call for one ingredient, or a last batch of one, gives it for a single bad page. The ids are in `failed` too.
-- A call starts no search after 240 s (`SEARCH_SECONDS`), as Cloud Run stops a request at 360 s. It ranks and stores what it has; the rest is in `remaining`, with `stopped` null.
+- A batch is taken at random among the due ones, so progress must go by the counts, not by the ingredients' order. An ingredient that always ends the run then can't stop the others for ever. **One gap:** if the AI's answer is always broken by one ingredient, the last batch (10 or fewer due) always holds it, so those left with it are never searched by a run for all. Naming them one at a time in `ingredient_ids`, or Search again, gets past it.
+- A search that finds a product the ingredient has accepted saves the new price and clears `removed_at`, also when Search again can't rank.
+- A call starts no search after 200 s (`SEARCH_SECONDS`), as Cloud Run stops a request at 360 s and a last search and the ranking must fit. It ranks and stores what it has; the rest is in `remaining`, with `stopped` null.
 - Any unexpected error from the store in one search is logged and puts the ingredient in `failed`, like a page that can't be read.
 - When the AI fails after the searches, nothing of the batch is stored, and `stopped` names the AI's failure even if the store failed as well.
 - `find` keeps the suggestions an ingredient has already and puts the new ones after them, so it can have more than 3 (after a removed default, ticket 12). `suggest` replaces them.
