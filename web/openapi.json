@@ -4752,7 +4752,7 @@
     },
     "/api/ingredients/{ingredient_id}/unlink": {
       "post": {
-        "description": "Cut the link to the source food and forget the source's numbers. The\nvalues, tags and basis stay. An unlinked ingredient is answered as it is.",
+        "description": "Cut the link to the source food and forget the source's numbers. The\nvalues, tags and basis stay; a blank has nothing left to remember, so its\nrow goes. An unlinked ingredient is answered as it is.",
         "operationId": "unlink_ingredient_api_ingredients__ingredient_id__unlink_post",
         "parameters": [
           {

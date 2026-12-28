@@ -18,7 +18,7 @@ def oats(basis="100", values=(), tags=()) -> models.Ingredient:
         name="Oats",
         unit="g",
         basis=Decimal(basis),
-        values=[models.IngredientValue(attribute=a, value=Decimal(v)) for a, v in values],
+        values=[models.IngredientValue(attribute=a, value=None if v is None else Decimal(v)) for a, v in values],
         tags=list(tags),
     )
 
@@ -26,6 +26,11 @@ def oats(basis="100", values=(), tags=()) -> models.Ingredient:
 def test_name_unit_and_tags_are_copied():
     ingredient = translate.ingredient(oats(tags=[VEGAN]))
     assert (ingredient.name, ingredient.unit, ingredient.tags) == ("Oats", "g", frozenset({"vegan"}))
+
+
+def test_a_blank_value_is_left_out_and_a_typed_0_is_not():
+    ingredient = translate.ingredient(oats("100", [(ENERGY, None), (PROTEIN, "0")]))
+    assert ingredient.attributes == {"Protein": Decimal(0)}
 
 
 def test_a_typed_value_is_divided_by_the_value_basis():

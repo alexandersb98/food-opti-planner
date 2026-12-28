@@ -367,7 +367,8 @@ export interface paths {
         /**
          * Unlink Ingredient
          * @description Cut the link to the source food and forget the source's numbers. The
-         *     values, tags and basis stay. An unlinked ingredient is answered as it is.
+         *     values, tags and basis stay; a blank has nothing left to remember, so its
+         *     row goes. An unlinked ingredient is answered as it is.
          */
         post: operations["unlink_ingredient_api_ingredients__ingredient_id__unlink_post"];
         delete?: never;

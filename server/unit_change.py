@@ -248,7 +248,10 @@ def attribute_converters(attribute: models.Attribute, decimals: int) -> list[Con
         rows = db.execute(
             select(models.IngredientValue, models.Ingredient.name)
             .join(models.Ingredient, models.Ingredient.id == models.IngredientValue.ingredient_id)
-            .where(models.IngredientValue.attribute_id == attribute.id)
+            .where(
+                models.IngredientValue.attribute_id == attribute.id,
+                models.IngredientValue.value.is_not(None),
+            )
             .order_by(models.IngredientValue.ingredient_id)
         )
 

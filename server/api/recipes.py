@@ -173,7 +173,7 @@ def _total(row: models.Recipe, attribute: models.Attribute, amounts: dict[int, F
     ingredient's own unit, `translate.line_amount`, by line id; a line that
     does not convert counts 0) times that
     ingredient's value per its basis, summed over all lines and divided by
-    the servings once. A missing value counts as 0.
+    the servings once. A missing or blank value adds 0.
 
     Summed as whole-number fractions, so it is exact. The library's per-unit
     values divide by the basis in Decimal, which cannot hold a third, and a
@@ -186,7 +186,7 @@ def _total(row: models.Recipe, attribute: models.Attribute, amounts: dict[int, F
             amounts[item.id] * Fraction(value.value) / Fraction(item.ingredient.basis)
             for item in row.lines
             for value in item.ingredient.values
-            if value.attribute_id == attribute.id and amounts[item.id] is not None
+            if value.attribute_id == attribute.id and value.value is not None and amounts[item.id] is not None
         ),
         Fraction(0),
     )

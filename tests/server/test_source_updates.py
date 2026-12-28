@@ -252,7 +252,7 @@ def test_accept_sets_values_and_source_values_and_makes_missing_rows(db, protein
     assert updates(db, ingredient) == []
 
 
-def test_keep_leaves_values_records_source_values_and_makes_zero_rows(db, protein):
+def test_keep_leaves_values_records_source_values_and_leaves_blanks_blank(db, protein):
     ingredient = linked(db)
     energy_row = attribute(db, "Energy", "kcal")
     map_column(db, "ENERC:kcal", energy_row)
@@ -262,7 +262,7 @@ def test_keep_leaves_values_records_source_values_and_makes_zero_rows(db, protei
     source_values.apply_answer(ingredient, found, "keep")
     db.commit()
     assert (value_of(ingredient, protein).value, value_of(ingredient, protein).source_value) == (D("13.5"), D("13.8"))
-    assert (value_of(ingredient, energy_row).value, value_of(ingredient, energy_row).source_value) == (D(0), D(389))
+    assert (value_of(ingredient, energy_row).value, value_of(ingredient, energy_row).source_value) == (None, D(389))
     assert updates(db, ingredient) == []
     set_source(db, "PROT", "14")  # the banner returns only on the next change
     assert [u.proposed for u in updates(db, ingredient)] == [D(14)]

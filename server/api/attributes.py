@@ -44,7 +44,7 @@ class Attribute(AttributeFields):
 def _counts(db: DbSession) -> dict[str, dict[int, int]]:
     """What deleting each attribute removes, by response field and attribute id."""
     return {
-        "ingredient_count": count_by(db, models.IngredientValue.attribute_id),
+        "ingredient_count": count_by(db, models.IngredientValue.attribute_id, models.IngredientValue.value.is_not(None)),
         "goal_count": count_by(db, models.Goal.attribute_id),
         "mapping_count": count_by(db, models.SourceColumn.attribute_id),
     }

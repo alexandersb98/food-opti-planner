@@ -174,3 +174,63 @@ def test_the_downgrade_drops_the_conversions_and_the_unit_column(database_url):
         assert "ingredient_conversions" not in inspect(c).get_table_names()
         assert c.execute(text("SELECT amount FROM recipe_items")).scalar_one() == 60
     engine.dispose()
+
+
+def _before_blank_values(database_url):
+    """The database as it was before a value could be blank: Oats with a value
+    of 389, a typed 0 and a 0 answered to the source's 7."""
+    config = alembic_config(database_url)
+    command.upgrade(config, "0016")
+    engine = create_engine(database_url)
+    with engine.begin() as c:
+        c.execute(text(
+            "INSERT INTO attributes (id, name, unit, decimals)"
+            " VALUES (1, 'Energy', 'kcal', 0), (2, 'Fat', 'g', 1), (3, 'Iron', 'mg', 1)"
+        ))
+        c.execute(text("INSERT INTO ingredients (id, name, unit, basis) VALUES (1, 'Oats', 'g', 100)"))
+        c.execute(text(
+            "INSERT INTO ingredient_values (ingredient_id, attribute_id, value, source_value)"
+            " VALUES (1, 1, 389.123456, 389), (1, 2, 0, NULL), (1, 3, 0, 7)"
+        ))
+    return config, engine
+
+
+def _values(engine):
+    with engine.connect() as c:
+        rows = c.execute(text(
+            "SELECT attribute_id, value, source_value FROM ingredient_values ORDER BY attribute_id"
+        )).all()
+    return [(a, *(None if n is None else float(n) for n in numbers)) for a, *numbers in rows]
+
+
+def test_values_from_before_blanks_are_unchanged_and_may_be_blank_after(database_url):
+    config, engine = _before_blank_values(database_url)
+    with engine.connect() as c:
+        keys = inspect(c).get_foreign_keys("ingredient_values")
+    command.upgrade(config, "0017")
+    assert _values(engine) == [(1, 389.123456, 389.0), (2, 0.0, None), (3, 0.0, 7.0)]
+    with engine.connect() as c:
+        after = inspect(c)
+        columns = {column["name"]: column["nullable"] for column in after.get_columns("ingredient_values")}
+        by_column = lambda found: sorted(  # noqa: E731
+            (k["constrained_columns"], k["referred_table"], k["options"]) for k in found
+        )
+        assert columns == {"ingredient_id": False, "attribute_id": False, "value": True, "source_value": True}
+        assert by_column(after.get_foreign_keys("ingredient_values")) == by_column(keys) == [
+            (["attribute_id"], "attributes", {"ondelete": "CASCADE"}),
+            (["ingredient_id"], "ingredients", {"ondelete": "CASCADE"}),
+        ]
+        assert after.get_pk_constraint("ingredient_values")["constrained_columns"] == ["ingredient_id", "attribute_id"]
+    with engine.begin() as c:
+        c.execute(text("UPDATE ingredient_values SET value = NULL WHERE attribute_id = 3"))
+    engine.dispose()
+
+
+def test_the_downgrade_writes_a_blank_as_the_0_it_was_before(database_url):
+    config, engine = _before_blank_values(database_url)
+    command.upgrade(config, "0017")
+    with engine.begin() as c:
+        c.execute(text("UPDATE ingredient_values SET value = NULL WHERE attribute_id = 3"))
+    command.downgrade(config, "0016")
+    assert _values(engine) == [(1, 389.123456, 389.0), (2, 0.0, None), (3, 0.0, 7.0)]
+    engine.dispose()

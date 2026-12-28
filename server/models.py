@@ -137,7 +137,8 @@ class Ingredient(Base):
     # Source foods are never deleted, so no cascade: deleting a linked food is refused.
     source_food_id: Mapped[int | None] = mapped_column(ForeignKey("source_foods.id"), index=True)
     source_food: Mapped["SourceFood | None"] = relationship()
-    # Only the values typed in; an attribute without one counts as 0.
+    # The values typed in or copied. An attribute without a row, or with a
+    # blank one (`value` NULL), is missing: unknown, not 0.
     values: Mapped[list["IngredientValue"]] = relationship(
         cascade="all, delete-orphan",
         passive_deletes=True,
@@ -170,7 +171,9 @@ class IngredientConversion(Base):
 
 
 class IngredientValue(Base):
-    """An ingredient's value for one attribute, per the ingredient's basis."""
+    """An ingredient's value for one attribute, per the ingredient's basis.
+    `value` NULL means blank: the ingredient has no value, but the source's
+    number was answered (`source_value` is then set). 0 is a value."""
 
     __tablename__ = "ingredient_values"
 
@@ -180,7 +183,7 @@ class IngredientValue(Base):
     attribute_id: Mapped[int] = mapped_column(
         ForeignKey("attributes.id", ondelete="CASCADE"), primary_key=True
     )
-    value: Mapped[Decimal] = mapped_column(EXACT_NUMBER)
+    value: Mapped[Decimal | None] = mapped_column(EXACT_NUMBER)
     # The source's value when last copied or answered, converted to the
     # attribute's unit (decision 1); NULL for an unlinked ingredient or a
     # value the source never gave.
