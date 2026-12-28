@@ -5,7 +5,7 @@ values are never copied to an ingredient. No FastAPI.
 Every change of an ingredient's matches locks the ingredient's row first, and
 every change of a product locks the product's, always in that order. SQLite has
 no row locks and two ingredients can add the same product at once, so a change
-that a constraint refuses is made again on what the other one stored (`_write`).
+that a constraint refuses is made again on what the other one stored (`write`).
 No function here fetches while a transaction is open."""
 
 import logging
@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
 from . import conversions, models, units
+from .db import ROW_LOCK
 from .stores.base import ProductHit, ProductPage, Store, StoreUnreadable
 from .stores.errors import ProductNotFound, StoreUnavailable
 
@@ -66,12 +67,12 @@ def search(store: Store, phrase: str) -> list[ProductHit]:
 
 
 def save_hit(db: Session, store_key: str, hit: ProductHit) -> models.Product:
-    """The product of a hit, made if it is new, with what the hit says. The
-    rest (nutrition, `fetched_at`, `removed_at`) is its page's to change."""
+    """The product of a hit, made if it is new. The hit fills it only as long as
+    its page was never read, as a hit may be older than what the page said."""
     product = db.scalar(
         select(models.Product)
         .where(models.Product.store == store_key, models.Product.store_id == hit.store_id)
-        .with_for_update()
+        .with_for_update(**ROW_LOCK)
         .execution_options(populate_existing=True)
     )
     if product is None:
@@ -79,7 +80,7 @@ def save_hit(db: Session, store_key: str, hit: ProductHit) -> models.Product:
         _apply_hit(product, hit)
         db.add(product)
         db.flush()
-    else:
+    elif product.fetched_at is None:
         _apply_hit(product, hit)
     return product
 
@@ -134,33 +135,36 @@ def accept(
     choice: int | ProductHit,
     *,
     conversion: Conversion | None | Keep = KEEP,
-    make_default: bool = False,
+    make_default: bool | None = None,
 ) -> None:
     """Accept a product for an ingredient: the id of one it has a match with
     already, or a hit. Then read the product's page. The match is stored
     before that, so it stands, with the price known, whatever the page gives.
 
-    The first accepted product becomes the default, a later one only with
-    `make_default`. A product accepted already keeps its conversion with
+    A newly accepted product becomes the default when the ingredient has none,
+    unless `make_default` is False. With True it does in any case, also one
+    that was accepted already. A product accepted already keeps its conversion with
     `KEEP`; a suggestion's was not agreed to, so there it goes."""
     if isinstance(choice, ProductHit):
         _check_address(store, choice)
 
     def change() -> tuple[int, str]:
-        ingredient = _locked_ingredient(db, ingredient_id)
+        ingredient = locked_ingredient(db, ingredient_id)
         match = _match_to_accept(db, store, ingredient, choice)
-        others_accepted = any(m.status == "accepted" for m in ingredient.product_matches)
+        has_default = any(m.is_default for m in ingredient.product_matches)
+        becomes_default = make_default or (make_default is None and match.status != "accepted" and not has_default)
         if match.status != "accepted" or not isinstance(conversion, Keep):
-            _set_conversion(ingredient, match, None if isinstance(conversion, Keep) else conversion)
+            set_conversion(ingredient, match, None if isinstance(conversion, Keep) else conversion)
         match.status = "accepted"
-        if make_default or not others_accepted:
+        if becomes_default:
             _set_default(db, ingredient, match)
         if ingredient.products_searched_at is None:
             ingredient.products_searched_at = models.now()
+        ingredient.no_product_needed = False
         db.flush()  # gives a new match its product's id
         return match.product_id, match.product.url
 
-    product_id, url = _write(db, change)
+    product_id, url = write(db, change)
     _read_page(db, store, product_id, url)
 
 
@@ -170,14 +174,14 @@ def change_match(
     """Make an accepted product the default, or set or clear its conversion."""
 
     def change() -> None:
-        ingredient = _locked_ingredient(db, ingredient_id)
+        ingredient = locked_ingredient(db, ingredient_id)
         match = _accepted(ingredient, product_id)
         if not isinstance(conversion, Keep):
-            _set_conversion(ingredient, match, conversion)
+            set_conversion(ingredient, match, conversion)
         if make_default:
             _set_default(db, ingredient, match)
 
-    _write(db, change)
+    write(db, change)
 
 
 def remove_match(
@@ -188,7 +192,7 @@ def remove_match(
     product that takes over, or "none"; it must be given if there is a choice."""
 
     def change() -> None:
-        ingredient = _locked_ingredient(db, ingredient_id)
+        ingredient = locked_ingredient(db, ingredient_id)
         match = _accepted(ingredient, product_id)
         heir = None
         if match.is_default:
@@ -208,12 +212,13 @@ def remove_match(
         if heir is not None:
             heir.is_default = True
 
-    _write(db, change)
+    write(db, change)
 
 
-def _write[T](db: Session, change: Callable[[], T]) -> T:
+def write[T](db: Session, change: Callable[[], T]) -> T:
     """Make the change and commit. If someone else stored the same product or
-    match, or another default, in the meantime, make it again on theirs."""
+    match, or another default, in the meantime, make it again on theirs. So
+    `change` may run more than once: it reads all it needs itself."""
     for attempt in range(1, ATTEMPTS + 1):
         try:
             result = change()
@@ -229,8 +234,11 @@ def _write[T](db: Session, change: Callable[[], T]) -> T:
     raise AssertionError("unreachable: the last attempt returns or raises")
 
 
-def _locked_ingredient(db: Session, ingredient_id: int) -> models.Ingredient:
-    ingredient = db.get(models.Ingredient, ingredient_id, with_for_update=True, populate_existing=True)
+def locked_ingredient(db: Session, ingredient_id: int) -> models.Ingredient:
+    """The ingredient as it is now, which nobody else can change (its unit
+    included) before this transaction ends. Read its matches after this.
+    Raises `NoSuchRow`."""
+    ingredient = db.get(models.Ingredient, ingredient_id, with_for_update=ROW_LOCK, populate_existing=True)
     if ingredient is None:
         raise NoSuchRow("ingredient")
     return ingredient
@@ -270,9 +278,11 @@ def _match_to_accept(
     raise Refused(["body", "product_id"], "unknown_product", "No such product of this ingredient")
 
 
-def _set_conversion(
+def set_conversion(
     ingredient: models.Ingredient, match: models.ProductMatch, conversion: Conversion | None
 ) -> None:
+    """Give the match a conversion, or None for none. Raises `Refused` for a
+    unit that can't have one. The ingredient must be locked."""
     if conversion is None:
         match.conversion_unit = match.conversion_factor = None
         return
@@ -301,10 +311,13 @@ def _read_page(db: Session, store: Store, product_id: int, url: str) -> None:
     except (ProductNotFound, StoreUnavailable, StoreUnreadable) as exc:
         logger.warning("the page of product %s was not read: %s", product_id, type(exc).__name__)
         return
+    except Exception:  # a bug in the reader must not fail an accept that is stored
+        logger.exception("the page of product %s was not read", product_id)
+        return
 
     def change() -> None:
-        product = db.get(models.Product, product_id, with_for_update=True, populate_existing=True)
+        product = db.get(models.Product, product_id, with_for_update=ROW_LOCK, populate_existing=True)
         if product is not None:
             apply_page(db, product, page)
 
-    _write(db, change)
+    write(db, change)

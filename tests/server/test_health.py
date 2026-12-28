@@ -8,7 +8,7 @@ from server.app import create_app
 def test_health_reports_a_reachable_database(client):
     response = client.get("/api/health")
     assert response.status_code == 200
-    assert response.json() == {"database": True, "ai_configured": False}
+    assert response.json() == {"database": True, "ai_configured": False, "store_configured": False}
 
 
 def test_health_says_whether_the_ai_is_configured(database_url, web_dist):
@@ -24,13 +24,21 @@ def test_health_says_whether_the_ai_is_configured(database_url, web_dist):
             assert client.get("/api/health").json()["ai_configured"] is expected
 
 
+def test_health_says_whether_the_store_is_on(database_url, web_dist):
+    from .conftest import logged_in_client
+
+    for settings, expected in (({"store_fake": True}, True), ({"mathem_contact": "someone@example.com"}, True), ({}, False)):
+        with logged_in_client(database_url, web_dist, log_in=False, **settings) as client:
+            assert client.get("/api/health").json()["store_configured"] is expected
+
+
 def test_health_reports_an_unreachable_database(tmp_path, make_settings):
     missing = tmp_path / "no-such-dir" / "test.db"
     settings = make_settings(database_url=f"sqlite:///{missing}", migrate_on_startup=False)
     with TestClient(create_app(settings)) as client:
         response = client.get("/api/health")
     assert response.status_code == 503
-    assert response.json() == {"database": False, "ai_configured": False}
+    assert response.json() == {"database": False, "ai_configured": False, "store_configured": False}
 
 
 def test_health_survives_the_database_dropping_idle_connections(client, database_url):

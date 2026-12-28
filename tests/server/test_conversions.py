@@ -77,6 +77,10 @@ def test_invalid_conversions_answer_422_at_their_field(client, oats, unit, facto
     assert client.get(f"/api/ingredients/{oats}").json()["conversions"] == []
 
 
+def test_a_unit_the_database_cannot_store_answers_422(client, oats):
+    assert add(client, oats, "a\x00b").status_code == 422
+
+
 def test_a_missing_field_answers_422(client, oats):
     response = client.post(url(oats), json={"unit": "dl"})
     assert response.status_code == 422

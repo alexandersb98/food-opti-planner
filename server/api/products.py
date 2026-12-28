@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field, StringConstraints, model_validator
 
 from .. import models, products
 from ..db import DbSession
-from ..fields import Number
+from ..fields import NO_NUL, Number
 from ..stores import base
 from ..stores.errors import ProductNotFound, StoreUnavailable
 from .conversions import ConversionFields
@@ -38,11 +38,10 @@ REMOVE_UNPROCESSABLE = {
     422: {"model": FieldErrors, "description": "The new default is missing, or is not another accepted product"}
 }
 
-# The database refuses a NUL in a text.
-HitText = Annotated[str, StringConstraints(max_length=MAX_TEXT, pattern=r"^[^\x00]*$")]
+HitText = Annotated[str, StringConstraints(max_length=MAX_TEXT, pattern=NO_NUL)]
 HitUnit = Annotated[
     str,
-    StringConstraints(strip_whitespace=True, min_length=1, max_length=models.UNIT_LENGTH, pattern=r"^[^\x00]*$"),
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=models.UNIT_LENGTH, pattern=NO_NUL),
 ]
 HitNumber = Annotated[Number, Field(gt=0)]
 
@@ -80,8 +79,10 @@ class AcceptProduct(BaseModel):
     # Left out, a suggestion's own conversion is dropped, as nobody agreed to
     # it, while a product accepted already keeps its conversion. Null: none.
     conversion: ConversionFields | None = None
-    # The first accepted product becomes the default without it.
-    make_default: bool = False
+    # Left out or null, a newly accepted product becomes the default if the
+    # ingredient has none. False: it never does. True: it does, in place of
+    # the one there is.
+    make_default: bool | None = None
 
 
 class ProductChange(BaseModel):
@@ -149,7 +150,8 @@ def search_products(
 )
 def accept_product(ingredient_id: int, body: AcceptProduct, store: ActiveStore, db: DbSession) -> Ingredient:
     """Accept a product, then read its page for the nutrition and the price of
-    today. A page that can't be read is no error: `fetched_at` stays as it was."""
+    today. A page that can't be read is no error: `fetched_at` stays as it was,
+    and a product whose page was read before keeps all it had."""
     if body.hit is not None and body.product_id is None:
         choice: int | base.ProductHit = base.ProductHit(**body.hit.model_dump())
     elif body.product_id is not None and body.hit is None:

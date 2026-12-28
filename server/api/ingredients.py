@@ -381,7 +381,8 @@ def preview_unit_change(ingredient_id: int, body: IngredientUnitChange, db: DbSe
 
 @router.put("/{ingredient_id}", responses={**NOT_FOUND, **NAME_IN_USE, **UPDATE_UNPROCESSABLE})
 def update_ingredient(ingredient_id: int, body: IngredientFields, db: DbSession) -> Ingredient:
-    ingredient = get_or_404(db, models.Ingredient, ingredient_id, "ingredient")
+    # Locked, so that no product's conversion is stored in the old unit meanwhile.
+    ingredient = get_or_404(db, models.Ingredient, ingredient_id, "ingredient", lock=True)
     # Planned before anything changes (the plan reads the database, and the
     # new fields must not be flushed first). The basis converted is the
     # body's, as typed in the old unit.

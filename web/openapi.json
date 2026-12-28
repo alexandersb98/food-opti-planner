@@ -25,9 +25,15 @@
             ]
           },
           "make_default": {
-            "default": false,
-            "title": "Make Default",
-            "type": "boolean"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Make Default"
           },
           "product_id": {
             "anyOf": [
@@ -389,6 +395,7 @@
           "unit": {
             "maxLength": 20,
             "minLength": 1,
+            "pattern": "^[^\\x00]*$",
             "title": "Unit",
             "type": "string"
           }
@@ -1156,11 +1163,16 @@
           "database": {
             "title": "Database",
             "type": "boolean"
+          },
+          "store_configured": {
+            "title": "Store Configured",
+            "type": "boolean"
           }
         },
         "required": [
           "database",
-          "ai_configured"
+          "ai_configured",
+          "store_configured"
         ],
         "title": "Health",
         "type": "object"
@@ -5097,7 +5109,7 @@
     },
     "/api/ingredients/{ingredient_id}/products": {
       "post": {
-        "description": "Accept a product, then read its page for the nutrition and the price of\ntoday. A page that can't be read is no error: `fetched_at` stays as it was.",
+        "description": "Accept a product, then read its page for the nutrition and the price of\ntoday. A page that can't be read is no error: `fetched_at` stays as it was,\nand a product whose page was read before keeps all it had.",
         "operationId": "accept_product_api_ingredients__ingredient_id__products_post",
         "parameters": [
           {

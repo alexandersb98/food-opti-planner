@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field, StringConstraints
 from .. import conversions, models, units
 from ..conversions import DUPLICATE, UNIT_IS_OWN_UNIT, UNIT_NOT_FOR_INGREDIENT  # noqa: F401  (re-exported)
 from ..db import DbSession
-from ..fields import Number
+from ..fields import NO_NUL, Number
 from .catalog import get_or_404
 from .errors import FieldError, FieldErrors, invalid_fields
 
@@ -23,7 +23,9 @@ IN_USE = {409: {"model": FieldErrors, "description": "Recipes use the conversion
 
 class ConversionFields(BaseModel):
     # A catalogue unit (stored with its catalogue spelling) or free text.
-    unit: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=models.UNIT_LENGTH)]
+    unit: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=models.UNIT_LENGTH, pattern=NO_NUL)
+    ]
     # How many of the ingredient's own unit one of `unit` makes.
     factor: Annotated[Number, Field(gt=0)]
 

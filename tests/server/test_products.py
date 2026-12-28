@@ -1,11 +1,12 @@
 """Search and accept store products (/api/products, /api/ingredients/{id}/products)."""
 
 import threading
+import time
 from dataclasses import replace
 from decimal import Decimal
 
 import pytest
-from sqlalchemy import event, func, select
+from sqlalchemy import event, func, select, text
 from sqlalchemy.orm import Session
 
 from server import models, products
@@ -174,6 +175,8 @@ def test_a_session_is_needed(database_url, web_dist):
     with logged_in_client(database_url, web_dist, log_in=False, store_fake=True) as client:
         assert client.get("/api/products/search", params={"q": "x"}).status_code == 401
         assert accept(client, 1).status_code == 401
+        assert change(client, 1, 1, make_default=True).status_code == 401
+        assert remove(client, 1, 1).status_code == 401
 
 
 def test_one_lock_for_runs(client):
@@ -216,14 +219,29 @@ def test_an_accept_stands_when_the_page_fails(client, catalog, store, db, error)
     assert values(db, ONION) == {}
 
 
-def test_a_failed_page_leaves_a_known_product_its_nutrition(client, catalog, store, db):
+def test_an_unexpected_failure_to_read_the_page_is_logged_and_the_accept_stands(client, catalog, store, caplog):
+    store.error = RuntimeError("a bug in the reader")
+    [product] = accepted(client, catalog.ingredient())
+    assert (product["status"], product["price"], product["fetched_at"]) == ("accepted", "4", None)
+    assert "a bug in the reader" in caplog.text
+
+
+def test_a_failed_page_leaves_a_product_that_was_read_as_it_is(client, catalog, store, db):
     [before] = accepted(client, catalog.ingredient("Onion"))
     known = values(db, ONION)
     store.error = StoreUnavailable("unreachable")
-    [after] = accepted(client, catalog.ingredient("Yellow onion"), hit=hit(price="6.25"))
-    assert (after["price"], after["fetched_at"]) == ("6.25", before["fetched_at"])
+    old = hit(name="Old name", price="6.25", pack_amount="1", availability="sold_out")
+    [after] = accepted(client, catalog.ingredient("Yellow onion"), hit=old)
+    assert after == before
     db.expire_all()
     assert values(db, ONION) == known != {}
+
+
+def test_a_product_that_was_never_read_takes_the_newest_hit(client, catalog, store):
+    store.error = StoreUnavailable("unreachable")
+    accepted(client, catalog.ingredient("Onion"))
+    [product] = accepted(client, catalog.ingredient("Yellow onion"), hit=hit(price="6.25"))
+    assert (product["price"], product["fetched_at"]) == ("6.25", None)
 
 
 def test_accepting_a_suggestion(client, catalog, store, db):
@@ -242,6 +260,26 @@ def test_a_suggested_conversion_that_is_not_sent_is_dropped(client, catalog, db,
     match = product_match(db, onion, status="suggested", conversion=("st", "90"))
     [product] = accepted(client, onion, product_id=match.product_id, **body)
     assert product["conversion"] is None
+
+
+def test_a_first_product_need_not_become_the_default(client, catalog):
+    onion = catalog.ingredient()
+    [product] = accepted(client, onion, make_default=False)
+    assert (product["status"], product["is_default"]) == ("accepted", False)
+    # Accepting it again changes no default, unless asked to.
+    assert not accepted(client, onion)[0]["is_default"]
+    assert not accepted(client, onion, make_default=None)[0]["is_default"]
+    assert accepted(client, onion, make_default=True)[0]["is_default"]
+    assert accepted(client, onion, make_default=False)[0]["is_default"]
+
+
+def test_accepting_a_product_means_that_one_is_needed(client, catalog, db):
+    onion = catalog.ingredient()
+    db.get(models.Ingredient, onion).no_product_needed = True
+    db.commit()
+    accepted(client, onion)
+    db.expire_all()
+    assert db.get(models.Ingredient, onion).no_product_needed is False
 
 
 def test_only_the_first_accepted_becomes_the_default_unasked(client, catalog):
@@ -438,8 +476,8 @@ def test_a_conversion_follows_the_rules_of_the_ingredients(client, catalog, db, 
     assert count(db, models.Product) == 0
     [product] = accepted(client, onion)
     assert error_of(change(client, onion, product["product_id"], conversion=conversion), 422) == expected
-    for factor in ("0", "-1", "1000000000"):
-        bad = {"unit": "st", "factor": factor}
+    for bad_unit, factor in (("st", "0"), ("st", "-1"), ("st", "1000000000"), ("a\x00b", "1")):
+        bad = {"unit": bad_unit, "factor": factor}
         assert change(client, onion, product["product_id"], conversion=bad).status_code == 422
 
 
@@ -476,6 +514,37 @@ def test_only_an_accepted_product_can_be_changed_or_removed(client, catalog, db,
     assert change(client, onion, product, make_default=True).status_code == 404
     assert remove(client, onion, product).status_code == 404
     assert count(db, models.ProductMatch) == 1
+
+
+def test_a_unit_change_waits_for_a_conversion_being_stored(client, catalog, db, database_url):
+    """Else it would leave out the conversion, which would be 1000 times wrong."""
+    if not database_url.startswith("postgresql"):
+        pytest.skip("needs Postgres: SQLite has no row locks")
+    egg = catalog.ingredient("Egg")
+    match = product_match(db, egg, EGGS)
+    saved = {k: v for k, v in client.get(f"/api/ingredients/{egg}").json().items() if k in ("name", "basis", "values", "tag_ids")}
+    codes = []
+    change_unit = threading.Thread(
+        target=lambda: codes.append(client.put(f"/api/ingredients/{egg}", json={**saved, "unit": "kg"}).status_code)
+    )
+    ingredient = products.locked_ingredient(db, egg)
+    products.set_conversion(ingredient, match, products.Conversion("clove", Decimal(58)))
+    db.flush()
+    change_unit.start()
+    waiting = "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'"
+    with client.app.state.engine.connect() as connection:
+        for _ in range(100):
+            if connection.scalar(text(waiting)):
+                break
+            connection.rollback()
+            time.sleep(0.05)
+        else:
+            pytest.fail("the unit change did not wait")
+    db.commit()
+    change_unit.join()
+    assert codes == [200]
+    answer = client.get(f"/api/ingredients/{egg}").json()
+    assert (answer["unit"], answer["products"][0]["conversion"]["factor"]) == ("kg", "0.058")
 
 
 # --- remove
@@ -516,8 +585,9 @@ def test_removing_the_default_for_none(client, two):
     onion, default, other = two
     [left] = remove(client, onion, default, new_default="none").json()["products"]
     assert (left["product_id"], left["is_default"]) == (other, False)
-    # Without a default, a product that isn't the first still becomes one only when asked.
-    assert not any(p["is_default"] for p in accepted(client, onion, PEPPER))
+    # Accepting it again leaves it so, while a new product becomes the default.
+    assert not accepted(client, onion, RED_ONION)[0]["is_default"]
+    assert [(p["store_id"], p["is_default"]) for p in accepted(client, onion, PEPPER)] == [("3", True), ("2", False)]
 
 
 def test_a_suggestion_is_no_heir(client, catalog, db):

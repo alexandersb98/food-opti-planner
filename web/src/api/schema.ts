@@ -302,7 +302,8 @@ export interface paths {
         /**
          * Accept Product
          * @description Accept a product, then read its page for the nutrition and the price of
-         *     today. A page that can't be read is no error: `fetched_at` stays as it was.
+         *     today. A page that can't be read is no error: `fetched_at` stays as it was,
+         *     and a product whose page was read before keeps all it had.
          */
         post: operations["accept_product_api_ingredients__ingredient_id__products_post"];
         delete?: never;
@@ -863,11 +864,8 @@ export interface components {
         AcceptProduct: {
             conversion?: components["schemas"]["ConversionFields"] | null;
             hit?: components["schemas"]["ProductHitFields"] | null;
-            /**
-             * Make Default
-             * @default false
-             */
-            make_default: boolean;
+            /** Make Default */
+            make_default?: boolean | null;
             /** Product Id */
             product_id?: number | null;
         };
@@ -1265,6 +1263,8 @@ export interface components {
             ai_configured: boolean;
             /** Database */
             database: boolean;
+            /** Store Configured */
+            store_configured: boolean;
         };
         /** ImportedLine */
         ImportedLine: {
