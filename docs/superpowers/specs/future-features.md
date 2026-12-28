@@ -18,10 +18,12 @@ after design review — see decisions #1 and #22 in
 - **External nutrition/price data import.** v1 uses a user-maintained
   local ingredient database only (decision #8). An importer from a public
   dataset (USDA FoodData Central, Open Food Facts, etc.) is a clean
-  later addition. Ingredients from Livsmedelsverket are now designed in
-  [`2026-11-03-ingredient-data-sources-design.md`](2026-11-03-ingredient-data-sources-design.md);
-  recipes and prices from outside sources follow as their own specs (prices:
-  [`2026-12-27-store-products-design.md`](2026-12-27-store-products-design.md)).
+  later addition. **Built since:** ingredients from Livsmedelsverket
+  ([`2026-11-03-ingredient-data-sources-design.md`](2026-11-03-ingredient-data-sources-design.md)),
+  recipes from a link or text
+  ([`2026-11-07-recipe-import-design.md`](2026-11-07-recipe-import-design.md)), and
+  products with prices and nutrition from Mathem
+  ([`2026-12-27-store-products-design.md`](2026-12-27-store-products-design.md)).
 - **Show and type every amount in the preferred unit (user request).**
   [`2026-11-03-units-design.md`](2026-11-03-units-design.md) uses the
   preferred unit per category only as the default for new things. A
@@ -90,7 +92,8 @@ after design review — see decisions #1 and #22 in
   extras: barcode/receipt entry, "expiring soon" notifications, and
   suggesting a recipe for what is about to go off even when no plan is
   being generated.
-- **Shopping list with pack sizes and store prices.** Decision #27 yields
+- **Shopping list with pack sizes and store prices.** The products of
+  Mathem now have both, for a later list to use. Decision #27 yields
   a raw per-ingredient `buy` quantity for free; rounding to purchasable pack
   sizes and carrying the pack leftovers forward as pantry lots (open
   question #17) is a later refinement.
@@ -100,7 +103,8 @@ after design review — see decisions #1 and #22 in
   products are chosen together: honest cost, leftover-aware planning and
   budget constraints on real prices (open question #17, option C). Costs
   to design for: more integer variables, shelf-life rules for leftover
-  lots, and solve time against the #24 reference scale.
+  lots, and solve time against the #24 reference scale. Today the user's
+  default product is the one that counts.
 - **Cook-ahead (separate cook day).** Decision #34 draws pantry stock on
   the eat day. A later feature, best built with planned batch cooking,
   would give a dish a cook day distinct from its eat day (per-recipe
@@ -196,6 +200,29 @@ on purpose (user decisions, 2026-11-04 to 2026-11-07).
   a dataset or by scraping whole sites. Check each source's terms and
   copyright first: ingredient lists are mostly facts, instruction text
   is not.
+
+## Deferred from the store products design
+
+Left out of
+[`2026-12-27-store-products-design.md`](2026-12-27-store-products-design.md)
+on purpose, or found while building it.
+
+- **Other stores.** The tables record the store, and a store is one small
+  interface (search, and read one product). The app's texts and the server's
+  setting name Mathem.
+- **Multi-buy offers ("4 för 14 kr").** The page has them; the price used is that
+  of one pack. An ordinary sale counts, since it is the current price.
+- **Price history and price comparison.** Only the latest price is kept.
+- **Filling a Mathem cart,** which needs signing in there.
+- **Refreshing prices at night.** Prices over 7 days old are refreshed when the
+  app is opened. A scheduled run would need something that wakes the server.
+- **Tags from a product's allergens or labels.** The ingredients text is stored
+  with the product, and used for nothing yet.
+- **Fewer generic marks.** Every value that doesn't come from a product is marked
+  "generic", also in recipes and plans without any product. It is a starting point,
+  to be narrowed if it turns out to be noise.
+- **AI calls left today.** The Products page says how many calls a search will
+  take, but not how many are left, as the server doesn't tell.
 
 ## Alternative optimization approaches considered (not chosen for v1)
 
