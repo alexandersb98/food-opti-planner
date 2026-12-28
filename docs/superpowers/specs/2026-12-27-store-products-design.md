@@ -115,10 +115,12 @@ Checked on 2026-12-27 with a few requests:
   "Sverige, 200 g", "20 st"), `grossPrice`, `grossUnitPrice`, the unit of the
   unit price (`l`, `kg`, `st`), discount, availability (`available`,
   `available_later`, `sold_out`) and URL. No browser is needed.
-- **Product page** (`/se/products/<id>-<slug>/`) has schema.org `Product`
-  JSON-LD (name, brand, price, availability) and, as HTML: unit price, size,
-  ingredients, and "Näringsvärde per 100g/ml" with energy (kJ and kcal), fat,
-  saturated fat, carbohydrates, sugars, protein and salt.
+- **Product page** (`/se/products/<id>-<slug>/`) embeds the same JSON record as
+  the search, and in it the categories, the ingredients and "Näringsvärde per
+  100g/ml" with energy (kJ and kcal), fat, saturated fat, carbohydrates, sugars,
+  protein and salt. This record is what is read. The page also has schema.org
+  `Product` JSON-LD, which is not used: its name lacks the brand, and it calls a
+  product that is only `available_later` in stock (corrected 2026-12-28).
 - **`robots.txt`** disallows neither page type (only search URLs with `filter_`).
   It asks bots for a User-Agent containing "bot", a program name, and a company
   name or contact email, and for backoff that respects `Retry-After`.

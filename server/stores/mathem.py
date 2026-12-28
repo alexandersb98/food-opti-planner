@@ -4,7 +4,8 @@ Both page types embed the same record of a product in their scripts, in React's
 "flight" format: `self.__next_f.push([1, "<text>"])` calls whose texts, joined,
 are rows of `<id>:<JSON>`. The record has everything the page shows, so the
 visible HTML is not read. Everything here is untrusted: what doesn't fit is
-skipped, or the page is `StoreUnreadable`."""
+skipped, or the page is `StoreUnreadable`. A missing number is better than a
+wrong one, so a text that can be read in two ways gives none."""
 
 import html
 import json
@@ -22,18 +23,30 @@ from .base import Availability, ProductHit, ProductPage, StoreUnreadable
 BASE_URL = "https://www.mathem.se"
 
 _PUSH = "self.__next_f.push("
-_ROW = re.compile(rb"([0-9a-f]*):(?:T([0-9a-f]+),)?")
+_ROW = re.compile(rb"([0-9a-f]*):(?:T([0-9a-f]{1,8}),)?")
 _TEXT_REFERENCE = re.compile(r"\$[0-9a-f]+")
 _TAG = re.compile(r"</?[a-zA-Z][^<>]*>")
-_PRICE = re.compile(r"[0-9]{1,9}(?:\.[0-9]{1,6})?")
-_PATH = re.compile(r"/se/products/[0-9]+[A-Za-z0-9_%-]*/")
+_UNUSABLE = re.compile("[\x00\ud800-\udfff]")  # the database refuses them
+_PATH = re.compile(r"/se/products/([0-9]+)(?:-[A-Za-z0-9_%-]*)?/")
 _PATH_ID = re.compile(r"/products/([0-9]+)")
 
-# "1.000 g" could be 1 g or 1 kg, so a point takes one or two decimals.
-_AMOUNT = r"[0-9]{1,9}(?:,[0-9]{1,6}|\.[0-9]{1,2})?"
+MAX_ITEMS = 200  # of any list; a search page has about 40 hits
+MAX_TEXT = 1000  # a longer one is not what it should be
+MAX_INGREDIENTS = 20_000  # a longer one is cut
+MAX_ID = 10**12
+MAX_NUMBER = 10**9  # what models.EXACT_NUMBER holds
+
+_PRICE = re.compile(r"[0-9]{1,9}(?:\.[0-9]{1,6})?")
+# "1.000 g" and "1,000 g" could be 1 g or 1 kg; "0,125 kg" is clear.
+_AMOUNT = r"0[.,][0-9]{3}|[0-9]{1,9}(?:[.,][0-9]{1,2})?"
 _PACK = re.compile(rf"(?:ca\.?\s*)?(?:([0-9]{{1,4}})\s*[x×]\s*)?({_AMOUNT})\s*([^\W\d].*)", re.IGNORECASE)
-_NUTRIENT = re.compile(r"[<≤]?\s*([0-9]{1,3}(?:\s[0-9]{3})+|[0-9]{1,9})([.,][0-9]{1,6})?\s*(kj|kcal|g)", re.IGNORECASE)
-_BASIS = re.compile(r"per 100\s*(g/ml|g|ml)\b", re.IGNORECASE)
+# What may stand beside a size. Any other number may belong to the size, or
+# count the packs: "1, 5 l", "12 x, 33 cl", "3-pack, 500 g", "2 påsar, 500 g".
+_BESIDE_PACK = re.compile(
+    r"max [0-9]+(?: st)? per \w+|klass ?[0-9]+|[0-9]+(?:[.,][0-9]+)? ?%|(?!.*(?:pack\b|\b[x×]$))[^0-9]*", re.IGNORECASE
+)
+_NUTRIENT = re.compile(r"[<≤]?\s*([0-9]{1,3}(?:\s[0-9]{3})+|[0-9]{1,9})(?:[.,]([0-9]{1,6}))?\s*(kj|kcal|g)", re.IGNORECASE)
+_BASIS = re.compile(r"näringsvärde per 100 ?(g ?/ ?ml|g|ml)", re.IGNORECASE)
 _NUTRIENTS = {
     "fett": "fat",
     "mättat fett": "saturated_fat",
@@ -71,19 +84,20 @@ class MathemStore:
             raise StoreUnreadable("no product in the page")
         hit = _hit(data)
         if hit is None:
-            raise StoreUnreadable("the product lacks an id, a name, a price or an address")
+            raise StoreUnreadable("the product lacks something every product has")
         asked = _PATH_ID.search(url)
         if asked and asked.group(1) != hit.store_id:
             raise StoreUnreadable("the page is another product's")
 
         local = _dicts(_dict(data["detailedInfo"]).get("local"))
         info = next((entry for entry in local if entry.get("language") == "sv"), local[0] if local else {})
-        contents = _rows(info.get("contentsTable"))
+        contents = _dicts(_dict(info.get("contentsTable")).get("rows"))
+        ingredients = next((row.get("value") for row in contents if _heading(row) == "ingredienser"), None)
         basis, nutrition = _nutrition(_dict(info.get("nutritionInfoTable")), hit)
         return ProductPage(
             hit=hit,
             category=_category(data.get("categories")),
-            ingredients_text=contents.get("ingredienser", ""),
+            ingredients_text=_long_text(ingredients),
             nutrition_basis=basis,
             nutrition=nutrition,
         )
@@ -94,7 +108,7 @@ class MathemStore:
 
 class _Scripts(HTMLParser):
     def __init__(self) -> None:
-        super().__init__()
+        super().__init__(convert_charrefs=False)  # a script has none
         self.bodies: list[str] = []
         self._buffer: list[str] | None = None
 
@@ -122,8 +136,11 @@ def _json(text: str | bytes) -> Any:
 def _flight_rows(page: str) -> tuple[list[bytes], dict[str, str]]:
     """The JSON rows, and the long texts that have a row of their own, by id."""
     scripts = _Scripts()
-    scripts.feed(page)
-    scripts.close()
+    try:
+        scripts.feed(page)
+        scripts.close()
+    except Exception as error:  # whatever a broken page makes the parser raise
+        raise StoreUnreadable("the page is not HTML") from error
     pieces = []
     for body in scripts.bodies:
         body = body.strip().removesuffix(";")
@@ -194,12 +211,31 @@ def _dict(value: object) -> dict:
 
 
 def _dicts(value: object) -> list[dict]:
-    return [item for item in value if isinstance(item, dict)] if isinstance(value, list) else []
+    """The first of a list's objects."""
+    return [item for item in value[:MAX_ITEMS] if isinstance(item, dict)] if isinstance(value, list) else []
+
+
+def _clean(text: str) -> str:
+    """Plain text on one line."""
+    try:
+        text = html.unescape(text)
+    except ValueError:  # a character number of thousands of digits
+        return ""
+    return " ".join(_TAG.sub(" ", _UNUSABLE.sub("", text)).split())
 
 
 def _text(value: object) -> str:
-    """Plain text on one line; "" for anything that is not a text."""
-    return " ".join(_TAG.sub(" ", html.unescape(value)).split()) if isinstance(value, str) else ""
+    """ "" for what is not a text, or is far too long for one: cutting it
+    could change a number."""
+    return _clean(value) if isinstance(value, str) and len(value) <= MAX_TEXT else ""
+
+
+def _long_text(value: object) -> str:
+    return _clean(value[:MAX_INGREDIENTS]) if isinstance(value, str) else ""
+
+
+def _heading(row: dict) -> str:
+    return _text(row.get("key")).lower()
 
 
 def _price(value: object) -> Decimal | None:
@@ -209,24 +245,31 @@ def _price(value: object) -> Decimal | None:
     return Decimal(value) or None
 
 
-def _availability(value: object) -> Availability:
+def _availability(value: object) -> Availability | None:
     state = _dict(value)
-    code = state.get("code")
-    if code == "available_later":
-        return "available_later"
-    if code != "available" and (state.get("isAvailable") is False or str(code).startswith("sold_out")):
+    code, is_available = state.get("code"), state.get("isAvailable")
+    if code == "available" or code == "available_later":
+        return code
+    if isinstance(code, str) and code.startswith("sold_out"):
         return "sold_out"
-    return "available"
+    if isinstance(is_available, bool):  # a code we don't know
+        return "available" if is_available else "sold_out"
+    return None
 
 
 def _hit(record: dict) -> ProductHit | None:
-    """The product, or None if it lacks an id, a name, a price or an address."""
+    """The product, or None if it lacks an id, a name, a price, its
+    availability or its own address."""
     store_id, path = record.get("id"), record.get("absoluteUrl")
-    name = _text(record.get("fullName")) or _text(record.get("name"))
+    name = _text(record.get("fullName") or record.get("name"))
     price = _price(record.get("grossPrice"))
-    if type(store_id) is not int or not name or price is None:
+    availability = _availability(record.get("availability"))
+    if type(store_id) is not int or not 0 < store_id < MAX_ID:
         return None
-    if not isinstance(path, str) or not _PATH.fullmatch(path):
+    if not name or price is None or availability is None:
+        return None
+    address = _PATH.fullmatch(path) if isinstance(path, str) and len(path) <= MAX_TEXT else None
+    if address is None or address.group(1) != str(store_id):
         return None
     pack_text = _text(record.get("nameExtra"))
     pack_amount, pack_unit = read_pack(pack_text)
@@ -234,6 +277,8 @@ def _hit(record: dict) -> ProductHit | None:
     unit_price_unit = units.normalise(_text(record.get("unitPriceQuantityAbbreviation"))) or None
     if unit_price is None or unit_price_unit is None:
         unit_price = unit_price_unit = None
+    elif pack_amount and pack_unit and not _agrees(price, pack_amount, pack_unit, unit_price, unit_price_unit):
+        pack_amount = pack_unit = None
     return ProductHit(
         store_id=str(store_id),
         name=name,
@@ -244,25 +289,38 @@ def _hit(record: dict) -> ProductHit | None:
         price=price,
         unit_price=unit_price,
         unit_price_unit=unit_price_unit,
-        availability=_availability(record.get("availability")),
-        url=BASE_URL + path,
+        availability=availability,
+        url=BASE_URL + address.group(),
     )
+
+
+def _agrees(price: Decimal, amount: Decimal, unit: str, unit_price: Decimal, per: str) -> bool:
+    """Whether the pack's price and size give the unit price, where the units
+    convert. Allows 0.01 kr and 1 %, as both the price and the size are rounded.
+    They differ when, say, the size is with the brine and the unit price without."""
+    factor = units.factor(unit, per)
+    if factor is None:
+        return True
+    size = amount * factor
+    return abs(price - unit_price * size) <= size * (Decimal("0.01") + unit_price / 100)
 
 
 def read_pack(text: str) -> tuple[Decimal, str] | tuple[None, None]:
     """The size in a text such as "Sverige, 200 g": the one part between commas
-    that is an amount and a unit. None when no part is, or more than one.
-    "ca 200 g" is 200 g, and "4 x 125 g" is 500 g."""
+    that is an amount and a unit, where the other parts can't change it. "ca
+    200 g" is 200 g, and "4 x 125 g" is 500 g."""
     found = []
-    for part in re.split(r",\s+", text.strip()):
-        match = _PACK.fullmatch(part.strip())
+    for part in re.split(r",\s+", " ".join(text.split())):
+        match = _PACK.fullmatch(part)
         unit = units.parse(match.group(3)) if match else None
-        if match is None or unit is None or unit.category == "energy":
-            continue
-        amount = int(match.group(1) or 1) * Decimal(match.group(2).replace(",", "."))
-        if amount:
+        if match is not None and unit is not None and unit.category != "energy":
+            amount = int(match.group(1) or 1) * Decimal(match.group(2).replace(",", "."))
             found.append((amount, unit.symbol))
-    return found[0] if len(found) == 1 else (None, None)
+        elif not _BESIDE_PACK.fullmatch(part):
+            return None, None
+    if len(found) != 1 or not 0 < found[0][0] < MAX_NUMBER:
+        return None, None
+    return found[0]
 
 
 def _category(categories: object) -> str:
@@ -272,39 +330,53 @@ def _category(categories: object) -> str:
     return " > ".join(name for name in names if name)
 
 
-def _rows(table: object) -> dict[str, str]:
-    """A table's texts by their heading, in lower case."""
-    return {_text(row.get("key")).lower(): _text(row.get("value")) for row in _dicts(_dict(table).get("rows"))}
-
-
 def _nutrient(text: str) -> tuple[Decimal, str] | None:
     """An amount and its unit in lower case. "<0,5 g" is 0.5."""
     match = _NUTRIENT.fullmatch(text.strip())
     if match is None:
         return None
     whole, decimals, unit = match.groups()
-    return Decimal("".join(whole.split()) + (decimals or "").replace(",", ".")), unit.lower()
+    value, unit = Decimal("".join(whole.split()) + "." + (decimals or "0")), unit.lower()
+    if value >= MAX_NUMBER or (unit != "g" and len(decimals or "") > 2):
+        return None  # "2.100 kJ" is 2100, or 2.1
+    return value, unit
+
+
+def _energy(texts: list[str]) -> dict[str, Decimal]:
+    """From "195 kJ / 47 kcal". Nothing unless every part can be read, each
+    unit comes once, and the two agree."""
+    values: dict[str, Decimal] = {}
+    for part in (part for text in texts for part in text.split("/")):
+        read = _nutrient(part)
+        if read is None or read[1] == "g" or read[1] in values:
+            return {}
+        values[read[1]] = read[0]
+    if len(values) == 2:
+        expected = values["kcal"] * Decimal("4.184")
+        # Labels count kJ and kcal apart, from factors whose ratio is 4.0 to
+        # 4.25, and round both to whole numbers.
+        if abs(values["kj"] - expected) > 3 + expected * Decimal("0.07"):
+            return {}
+    return {f"energy_{unit}": value for unit, value in values.items()}
 
 
 def _nutrition(table: dict, hit: ProductHit) -> tuple[Literal["g", "ml"] | None, dict[str, Decimal]]:
-    per = _BASIS.search(_text(table.get("title")))
+    per = _BASIS.fullmatch(_text(table.get("title")))
     if per is None:
-        return None, {}  # not per 100, so not comparable
-    values: dict[str, Decimal] = {}
-    for heading, text in _rows(table).items():
-        if heading == "energi":
-            for part in text.split("/"):
-                read = _nutrient(part)
-                if read and read[1] != "g":
-                    values[f"energy_{read[1]}"] = read[0]
-        elif heading in _NUTRIENTS:
-            read = _nutrient(text)
-            if read and read[1] == "g":
-                values[_NUTRIENTS[heading]] = read[0]
+        return None, {}  # not per 100 as sold, so not comparable
+    texts: dict[str, list[str]] = {}
+    for row in _dicts(table.get("rows")):
+        texts.setdefault(_heading(row), []).append(_text(row.get("value")))
+    values = _energy(texts.get("energi", []))
+    for heading, key in _NUTRIENTS.items():
+        reads = {_nutrient(text) for text in texts.get(heading, [])}
+        read = reads.pop() if len(reads) == 1 else None  # rows that differ say nothing
+        if read is not None and read[1] == "g":
+            values[key] = read[0]
     if not values:
         return None, {}
     basis = per.group(1).lower()
-    if basis == "g/ml":  # the page doesn't say which
-        unit = units.parse(hit.pack_unit or hit.unit_price_unit or "")
-        basis = "ml" if unit is not None and unit.category == "volume" else "g"
+    if basis not in ("g", "ml"):  # "g/ml": the page doesn't say which
+        sold_by = (units.parse(unit or "") for unit in (hit.pack_unit, hit.unit_price_unit))
+        basis = "ml" if any(unit is not None and unit.category == "volume" for unit in sold_by) else "g"
     return ("ml" if basis == "ml" else "g"), values

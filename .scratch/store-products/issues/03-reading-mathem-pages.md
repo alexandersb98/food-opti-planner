@@ -27,12 +27,18 @@ Status: done
 - **The product page is read from its embedded data, not from JSON-LD and HTML as the ticket says.** The page has the same record in its scripts as the search page, with everything the ticket asks for. JSON-LD gives a shorter name (without the brand, so a refresh would rename products) and says `InStock` for a product that is only `available_later`. There is no fallback to JSON-LD or the HTML: without the embedded record the page is `StoreUnreadable`.
 - **Real page sizes** (six pages, 2026-12-28, uncompressed as `PageFetcher` asks for them): search 760 to 870 kB, product 590 kB to 1.08 MB. The 2 MB limit fits; ticket 05 need not raise it.
 - `sold_out_supplier` also exists as an availability code. Every code that starts with `sold_out` is `sold_out`; an unknown code goes by the record's `isAvailable`.
-- "ca 200 g" is read as 200 g. Text with two sizes ("4 st, 500 g") is None. So is "1.000 g", which could be 1 g or 1 kg.
+- **A missing number is better than a wrong one.** Pack sizes: "ca 200 g" is 200 g. None for two sizes ("4 st, 500 g"), "1.000 g" and "1,000 g" (1 g or 1 kg), and when another part has a number that may belong to the size or count packs ("1, 5 l", "3-pack, 500 g", "2 påsar, 500 g"). "Max 10 per kund", "Klass 1" and "3%" may stand beside a size.
+- **A pack size that disagrees with the unit price is dropped** (more than 1 % and 0.01 kr, where the units convert), so the unit price is used. One hit in the onion search was like this: price / size gave far less than the unit price.
+- Energy is used only when all of its text can be read, each unit comes once, and kJ and kcal agree. Rows that contradict each other leave the nutrient out.
+- **Discounts.** `grossPrice` is the current price. On products with a lowered price it was below `discount.undiscountedGrossPrice`; on multi-buy offers the two were equal, so the offer is not in the price. `discount` is null or an object with `isDiscounted`, `discountSource`, `discountId`, `undiscountedGrossPrice`, `undiscountedGrossUnitPrice`, `descriptionShort`, `discountType`, `maximumQuantity`, `remainingQuantity`, `activeUntil`, `hasRelatedDiscountProducts` and `isSilent`. The reader ignores it. `isDiscounted` is true for multi-buy offers too.
+- Every real record seen had an availability. One without it is skipped, as is one whose address has another id.
 - A price of 0 counts as no price. When the page lists products but none of them can be read, `search` raises `StoreUnreadable`.
 - The page of another product than the address asked for (a redirect) is `StoreUnreadable`, so a removed product never takes over another one's values.
-- If the nutrition heading says "per 100 g" or "per 100 ml", that is the basis. The pack decides only for "per 100g/ml", and the unit price's unit when the pack is unreadable. A table per anything else, such as a portion, is left out.
+- If the nutrition heading says "per 100 g" or "per 100 ml", that is the basis. For "per 100g/ml" it is ml when the pack's unit or the unit price's is a volume. A table with any other heading, such as per portion or "tillagad produkt", is left out.
 - `category` is the whole path, "Widest > Narrower > Narrowest". `brand` is "" when there is none. Names can hold the country ("... Spanien") when a product has no brand.
-- `search` returns the whole first page (about 40 hits). Ticket 05 keeps the first 20.
-- `FakeStore.key` is `mathem` too, as it stands in for Mathem. Its addresses are on `store.invalid`; an unknown one raises `ProductNotFound`. The two sentinels work in search phrases only.
+- **For ticket 05:** `search` returns the whole first page (about 40 hits, at most 200); keep the first 20.
+- **For ticket 05:** the fake's addresses are on `store.invalid`, Mathem's on `www.mathem.se`. So the host check for an accepted hit must come from the store, not be fixed to Mathem's.
+- `FakeStore.key` is `mathem` too, as it stands in for Mathem. An unknown address raises `ProductNotFound`. The two sentinels work in search phrases only.
 - `MATHEM_COLUMNS` is a tuple of `StoreColumn(key, name, unit)` in `base.py`. Both energy columns are named "Energy" and differ by unit.
+- **For ticket 17's try against the real site:** the rules above were tightened after the real pages were deleted, and have only run on invented ones since. Check that most hits still have a pack size and nutrition.
 - Not seen on a real page: a multipack text, "<" in a nutrient, energy over 999 kJ, or an empty search result. These follow the ticket and are tested on invented pages only.

@@ -3,6 +3,8 @@ product data sits in the page's scripts, in React's "flight" format: numbered
 rows of JSON, cut up over several `__next_f.push` calls."""
 
 import json
+import time
+import tracemalloc
 from decimal import Decimal
 
 import pytest
@@ -37,6 +39,11 @@ def nested(depth):
     for _ in range(depth):
         data = {"items": data}
     return data
+
+
+def other(**changes):
+    """A second product, whose address has its own id."""
+    return record(id=12, absoluteUrl="/se/products/12-fabel-dipp/", **changes)
 
 
 def without(key, **changes):
@@ -169,6 +176,17 @@ def test_availability(code, available, expected):
     [
         without("grossPrice"),
         without("id"),
+        without("availability"),
+        record(availability={"isAvailable": None, "code": None}),
+        record(availability={"code": "something_new"}),
+        record(id=0),
+        record(id=-11),
+        record(id=10**15, absoluteUrl=f"/se/products/{10**15}-x/"),
+        record(absoluteUrl="/se/products/12-another/"),
+        record(absoluteUrl="/se/products/111-another/"),
+        record(grossPrice="1234567890.00"),
+        record(fullName="&#" + "9" * 5000 + ";"),
+        record(fullName="x" * 5000),
         record(grossPrice=None),
         record(grossPrice="0.00"),
         record(grossPrice="NaN"),
@@ -181,7 +199,7 @@ def test_availability(code, available, expected):
     ],
 )
 def test_a_hit_that_lacks_something_needed_is_skipped(bad):
-    items = [{"type": "product", "attributes": r} for r in (bad, record(id=12))]
+    items = [{"type": "product", "attributes": r} for r in (bad, other())]
     html = page({"items": items, "filters": []})
     assert [hit.store_id for hit in MathemStore(Pages(html)).search("x")] == ["12"]
 
@@ -200,6 +218,43 @@ def test_no_brand_pack_or_unit_price():
 def test_markup_in_names_comes_out_as_plain_text():
     [hit] = search(record(fullName="<b>Rot</b>chips &amp; dipp<script>x</script>", brand="A&amp;B"))
     assert (hit.name, hit.brand) == ("Rot chips & dipp x", "A&B")
+
+
+def test_unusable_characters_are_taken_out():
+    [hit] = search(record(fullName="Rot\x00chips \ud800Salt", nameExtra="200\x00 g"))
+    assert (hit.name, hit.pack_text) == ("Rotchips Salt", "200 g")
+
+
+def test_a_discounted_product_has_its_current_price():
+    discount = {"isDiscounted": True, "undiscountedGrossPrice": "30.00", "undiscountedGrossUnitPrice": "150.00"}
+    [hit] = search(record(discount=discount))
+    assert (hit.price, hit.unit_price) == (Decimal("24.50"), Decimal("122.50"))
+
+
+def test_a_unit_price_beyond_what_the_database_holds():
+    [hit] = search(record(grossUnitPrice="1234567890.00"))
+    assert (hit.unit_price, hit.unit_price_unit, hit.pack_amount) == (None, None, Decimal(200))
+
+
+@pytest.mark.parametrize(
+    "pack, price, per, unit, expected",
+    [
+        ("1,5 l", "20.95", "13.97", "l", ("1.5", "l")),  # rounded to the öre
+        ("41 g", "28.50", "695.12", "kg", ("41", "g")),
+        ("3 dl", "9.50", "31.67", "l", ("3", "dl")),
+        ("16 st", "53.50", "3.34", "st", ("16", "st")),
+        ("4 st", "50.00", "70.00", "kg", ("4", "st")),  # nothing to compare
+        ("320 g", "24.50", "128.95", "kg", None),  # e.g. priced by its drained weight
+        ("125 g", "20.00", "40.00", "kg", None),
+        ("1 st", "20.00", "5.00", "st", None),
+    ],
+)
+def test_a_pack_size_must_agree_with_the_unit_price(pack, price, per, unit, expected):
+    [hit] = search(
+        record(nameExtra=pack, grossPrice=price, grossUnitPrice=per, unitPriceQuantityAbbreviation=unit)
+    )
+    assert (hit.pack_amount, hit.pack_unit) == ((Decimal(expected[0]), expected[1]) if expected else (None, None))
+    assert (hit.pack_text, hit.unit_price, hit.unit_price_unit) == (pack, Decimal(per), unit)
 
 
 def test_a_dollar_sign_in_a_text():
@@ -241,7 +296,24 @@ def test_a_nutrient_that_is_not_listed_is_left_out():
     [
         ("1 050 kJ / 250 kcal", {"energy_kj": Decimal(1050), "energy_kcal": Decimal(250)}),
         ("250 kcal", {"energy_kcal": Decimal(250)}),
+        ("1050kJ/250kcal", {"energy_kj": Decimal(1050), "energy_kcal": Decimal(250)}),
+        ("0 kJ / 0 kcal", {"energy_kj": Decimal(0), "energy_kcal": Decimal(0)}),
+        ("2 kJ / 0 kcal", {"energy_kj": Decimal(2), "energy_kcal": Decimal(0)}),
+        ("5 kJ / 1 kcal", {"energy_kj": Decimal(5), "energy_kcal": Decimal(1)}),
+        ("800 kJ / 200 kcal", {"energy_kj": Decimal(800), "energy_kcal": Decimal(200)}),  # fibre: 8 and 2 per g
         ("250", {}),
+        ("2100/502 kJ/kcal", {}),
+        ("2100 / 502 kJ", {}),
+        ("2100 kJ / 502 kJ", {}),
+        ("2100 kJ / 2100 kJ", {}),
+        ("2.100 kJ", {}),
+        ("2,100 kJ", {}),
+        ("2.100 kJ / 502 kcal", {}),
+        ("2100 kJ / 502", {}),
+        ("502 kJ / 2100 kcal", {}),
+        ("2 kJ / 9 kcal", {}),
+        ("210 kJ / 502 kcal", {}),
+        ("1 234 567 890 kJ", {}),
     ],
 )
 def test_energy_texts(text, expected):
@@ -254,6 +326,9 @@ def test_energy_texts(text, expected):
         ({"nameExtra": "1,5 l"}, "ml"),
         ({"nameExtra": "3 dl"}, "ml"),
         ({"nameExtra": "4 st"}, "g"),
+        ({"nameExtra": "6 st", "unitPriceQuantityAbbreviation": "l"}, "ml"),
+        ({"nameExtra": "1 l", "unitPriceQuantityAbbreviation": "kg"}, "ml"),
+        ({"nameExtra": "1 l", "title": "Näringsvärde per 100g / ml"}, "ml"),
         ({"nameExtra": "Klass 1", "unitPriceQuantityAbbreviation": "l"}, "ml"),
         ({"nameExtra": "Klass 1"}, "g"),
         ({"nameExtra": "1,5 l", "title": "Näringsvärde per 100 g"}, "g"),
@@ -264,8 +339,37 @@ def test_the_basis(changes, basis):
     assert product(page(detail(**changes))).nutrition_basis == basis
 
 
-def test_nutrition_per_something_else_is_not_used():
-    read = product(page(detail(title="Näringsvärde per portion")))
+@pytest.mark.parametrize(
+    "rows, expected",
+    [
+        ([("Fett", "3 g"), ("Fett", "4 g")], {}),
+        ([("Fett", "3 g"), ("Fett", "spår")], {}),
+        ([("Fett", "3 g"), ("fett", "3.0 g")], {"fat": Decimal(3)}),
+        ([("Fett", "1234567890 g")], {}),
+        ([("Energi", "2100 kJ"), ("Energi", "502 kcal")], {"energy_kj": Decimal(2100), "energy_kcal": Decimal(502)}),
+        ([("Energi", "2100 kJ"), ("Energi", "900 kJ")], {}),
+        ([("Energi", "2100 kJ"), ("Energi", "okänt")], {}),
+    ],
+)
+def test_rows_that_repeat_a_nutrient(rows, expected):
+    assert product(page(detail(nutrition=rows))).nutrition == expected
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Näringsvärde per portion",
+        "Näringsvärde per 100 g eller ml",
+        "Näringsvärde per 100g/100ml",
+        "Näringsvärde per 100 g tillagad produkt",
+        "Näringsvärde tillagad produkt per 100 g",
+        "Näringsvärde per 1100 g",
+        "",
+        None,
+    ],
+)
+def test_nutrition_per_something_else_is_not_used(title):
+    read = product(page(detail(title=title)))
     assert (read.nutrition, read.nutrition_basis) == ({}, None)
 
 
@@ -301,6 +405,11 @@ def test_a_less_than_sign_in_a_text_is_kept():
         ("Max 10 per kund, Sverige, 270 g", "270", "g"),
         ("2 liter", "2", "l"),
         ("6 × 33 cl", "198", "cl"),
+        ("Klass 1, 500 g", "500", "g"),
+        ("3%, 1 l", "1", "l"),
+        ("1,5 %, 1 l", "1", "l"),
+        ("Förpackad i Sverige, 500 g", "500", "g"),
+        ("0,125 kg", "0.125", "kg"),
     ],
 )
 def test_pack_sizes(text, amount, unit):
@@ -310,7 +419,8 @@ def test_pack_sizes(text, amount, unit):
 @pytest.mark.parametrize(
     "text",
     ["", "Klass 1", "g", "200", "4 st, 500 g", "4 st 500 g", "200-300 g", "3-pack", "2 påsar", "0 g", "250 kcal",
-     "1.000 g", "MJ", "10 per kund"],
+     "1.000 g", "MJ", "10 per kund", "1, 5 l", "2 x 2, 5 l", "12 x, 33 cl", "tolv x, 33 cl", "3-pack, 500 g", "4-pack, 125 g",
+     "500 g, 3-pack", "Flerpack, 500 g", "2 påsar, 500 g", "1,000 g", "9999 x 999999999 g"],
 )  # fmt: skip
 def test_a_pack_size_that_is_not_clearly_one_amount(text):
     assert read_pack(text) == (None, None)
@@ -331,6 +441,8 @@ def test_a_pack_size_that_is_not_clearly_one_amount(text):
         page(nested(5000)),
         page({"results": [record()]}),
         page(record(), {"items": "none"}),
+        "&#" + "9" * 5000 + ";",
+        '<script>self.__next_f.push([1,"1:T' + "f" * 20 + ',x"])</script>',
     ],
 )
 def test_changed_markup_is_unreadable(html):
@@ -342,7 +454,7 @@ def test_changed_markup_is_unreadable(html):
 
 def test_a_search_where_no_hit_can_be_read_is_unreadable():
     with pytest.raises(StoreUnreadable):
-        search(without("grossPrice"), without("grossPrice", id=12))
+        search(without("grossPrice"), without("grossPrice"))
 
 
 def test_a_product_without_a_price_is_unreadable():
@@ -350,9 +462,36 @@ def test_a_product_without_a_price_is_unreadable():
         product(page(detail(grossPrice=None)))
 
 
+@pytest.mark.parametrize("changes", [{"fullName": "&#" + "9" * 5000}, {"availability": None}])
+def test_a_product_that_is_a_bad_hit_is_unreadable(changes):
+    with pytest.raises(StoreUnreadable):
+        product(page(detail(**changes)))
+
+
+def test_bad_references_beside_the_data_do_no_harm():
+    html = "<p>&#" + "9" * 5000 + ";</p>" + results(record())
+    assert len(MathemStore(Pages(html)).search("x")) == 1
+
+
+def test_many_uses_of_one_long_text_cost_little():
+    long = "&lt;b&gt;x " * 60_000
+    many = [other(brand="$1f", nameExtra="$1f")] * 1000
+    html = results(*many, texts={"1f": long}, cut=100_000)
+    rows = [("$1f", "$1f")] * 5000
+    detailed = page(detail(nutrition=rows, ingredients="$1f"), texts={"1f": long}, cut=100_000)
+    tracemalloc.start()
+    started = time.process_time()
+    hits = MathemStore(Pages(html)).search("x")
+    read = product(detailed)
+    spent, peak = time.process_time() - started, tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    assert len(hits) <= 200 and len(read.ingredients_text) <= 20_000
+    assert spent < 5 and peak < 100_000_000
+
+
 def test_the_page_of_another_product_is_unreadable():
     with pytest.raises(StoreUnreadable):
-        product(page(detail(id=99)))
+        product(page(detail(id=99, absoluteUrl="/se/products/99-x/")))
 
 
 def test_what_the_fetcher_raises_passes_through():
