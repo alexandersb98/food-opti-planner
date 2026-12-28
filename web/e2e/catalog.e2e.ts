@@ -210,13 +210,14 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   await addLine(page, 'Oats')
   await page.getByRole('textbox', { name: 'Amount of Oats' }).fill('60')
   const perPortion = page.getByRole('table', { name: 'Per portion' }).getByRole('row')
-  await expect(perPortion).toHaveText(['Energy233 kcal'])
+  // No products: all of it is marked as the ingredients' own values.
+  await expect(perPortion).toHaveText([/^Energy233 kcal · all generic/])
   const vegan = page.getByRole('group', { name: 'Tags' }).getByRole('button', { name: /^vegan/ })
   await expect(vegan).toHaveAttribute('aria-pressed', 'true')
   await expect(vegan).toBeDisabled()
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(title(page)).toHaveText('Porridge')
-  await expect(page.getByRole('table', { name: 'Per portion' }).getByRole('row')).toHaveText(['Energy233 kcal'])
+  await expect(page.getByRole('table', { name: 'Per portion' }).getByRole('row')).toHaveText([/^Energy233 kcal/])
   await openPage(page, 'The recipe index')
   await expect(recipeEntries(page)).toHaveText(['Porridge'])
   await expect(page.getByRole('group', { name: 'Narrow by tag' }).getByRole('button')).toHaveText(['vegan'])
@@ -247,7 +248,7 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   await expect(page.getByRole('textbox', { name: 'Value basis' })).toHaveValue('0.1')
   await expect(page.getByRole('textbox', { name: 'Energy' })).toHaveValue('389')
   await openRecipe(page, 'Porridge')
-  await expect(page.getByRole('table', { name: 'Per portion' }).getByRole('row')).toHaveText(['Energy233 kcal'])
+  await expect(page.getByRole('table', { name: 'Per portion' }).getByRole('row')).toHaveText([/^Energy233 kcal/])
   await editRecipe(page, 'Porridge')
   await expect(page.getByRole('textbox', { name: 'Amount of Oats' })).toHaveValue('0.06')
 
@@ -256,13 +257,13 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   // three are saved, not just shown.
   const amounts = page.getByRole('textbox', { name: 'Amount of Oats' })
   await page.getByRole('textbox', { name: 'Serves' }).fill('2')
-  await expect(perPortion).toHaveText(['Energy117 kcal'])
+  await expect(perPortion).toHaveText([/^Energy117 kcal/])
   await page.getByRole('textbox', { name: 'Instructions' }).fill('Simmer the oats.')
   await page.getByRole('textbox', { name: 'Source' }).fill('https://example.com/porridge')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('button', { name: 'Edit Porridge' })).toBeVisible()
   await page.reload()
-  await expect(perPortion).toHaveText(['Energy117 kcal'])
+  await expect(perPortion).toHaveText([/^Energy117 kcal/])
   await expect(page.getByRole('region', { name: 'Method' })).toContainText('Simmer the oats.')
   await expect(page.getByRole('link', { name: /^example\.com\/porridge/ })).toHaveAttribute('href', 'https://example.com/porridge')
   await editRecipe(page, 'Porridge')
@@ -279,11 +280,11 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   // typed at once, while the picker still slides away: the amount has the focus already
   await page.keyboard.type('0.01')
   await expect(amounts.nth(1)).toHaveValue('0.01')
-  await expect(perPortion).toHaveText(['Energy136 kcal'])
+  await expect(perPortion).toHaveText([/^Energy136 kcal/])
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('button', { name: 'Edit Porridge' })).toBeVisible()
   await page.reload()
-  await expect(perPortion).toHaveText(['Energy136 kcal'])
+  await expect(perPortion).toHaveText([/^Energy136 kcal/])
   await editRecipe(page, 'Porridge')
   await expect(page.getByRole('textbox', { name: 'Name of section 2' })).toHaveValue('Topping')
   await expect(amounts).toHaveCount(2)
@@ -307,7 +308,7 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   await page.getByRole('textbox', { name: 'Source' }).fill('')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('button', { name: 'Edit Porridge' })).toBeVisible()
-  await expect(perPortion).toHaveText(['Energy233 kcal'])
+  await expect(perPortion).toHaveText([/^Energy233 kcal/])
 
   // Conversions and line units. Oats is in kg now (the unit change above): "1 dl
   // = 0.04 kg" is added on its page, and a second one for dl is refused. A
@@ -339,10 +340,10 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   await expect(secondUnit.getByRole('option', { name: 'oz (ounce)' })).toBeAttached()
   await expect(secondUnit.getByRole('option', { name: 'msk (tablespoon)' })).toBeAttached()
   await secondUnit.selectOption({ label: 'dl = 0.04 kg' })
-  await expect(perPortion).toHaveText(['Energy389 kcal'])
+  await expect(perPortion).toHaveText([/^Energy389 kcal/])
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('button', { name: 'Edit Porridge' })).toBeVisible()
-  await expect(perPortion).toHaveText(['Energy389 kcal'])
+  await expect(perPortion).toHaveText([/^Energy389 kcal/])
 
   // The conversion is used now: it says so and can't be deleted. A change of
   // category is refused while it and the dl line exist, the form staying
@@ -374,11 +375,11 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   await expect(amounts.nth(0)).toHaveValue('60')
   await expect(amounts.nth(1)).toHaveValue('1')
   await expect(secondUnit).toHaveValue(/dl/)
-  await expect(perPortion).toHaveText(['Energy389 kcal'])
+  await expect(perPortion).toHaveText([/^Energy389 kcal/])
   await page.getByRole('button', { name: 'Remove Oats' }).nth(1).click()
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('button', { name: 'Edit Porridge' })).toBeVisible()
-  await expect(perPortion).toHaveText(['Energy233 kcal'])
+  await expect(perPortion).toHaveText([/^Energy233 kcal/])
   await openPage(page, 'Ingredients')
   await page.getByRole('link', { name: /^Oats/ }).click()
   await page.getByRole('button', { name: 'Delete the conversion for dl' }).click()
@@ -485,7 +486,7 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   await expect(page.getByText('Match, convert or skip every line to save.')).toHaveCount(0)
   await save.click()
   await expect(title(page)).toHaveText('Imported porridge')
-  await expect(perPortion).toHaveText(['Energy226 kcal'])
+  await expect(perPortion).toHaveText([/^Energy226 kcal/])
 
   // The review's conversion was saved with the recipe, marked as the AI's,
   // and is in use. Editing its number saves it as the owner's (no mark) and
@@ -502,7 +503,7 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   await expect(conversionsRegion).toContainText('1 dl = 55 g')
   await expect(conversionsRegion).not.toContainText('Suggested by AI')
   await openRecipe(page, 'Imported porridge')
-  await expect(perPortion).toHaveText(['Energy229 kcal'])
+  await expect(perPortion).toHaveText([/^Energy229 kcal/])
 
   // Clean up so the steps after this are unchanged: the imported recipe,
   // Milk's conversion and Milk are deleted; Porridge is the only recipe again.

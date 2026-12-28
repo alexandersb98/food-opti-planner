@@ -1,6 +1,7 @@
 import type { Attribute, Ingredient, Recipe, Tag, Total } from '../../../api/types'
+import { ONE } from '../../../fractions'
 import { lineFactor, type Ratio } from '../../../lineUnits'
-import { portionTotals, roundedText, type Amount } from '../../../totals'
+import { countedIngredients, portionTotals, roundedText, type Amount } from '../../../totals'
 
 // The recipe spread's reading of a stored recipe: pure, so the view mode and
 // the edit mode (ticket 27) show the same lines, flags, totals and steps.
@@ -91,13 +92,53 @@ export function spreadTotals(
       }),
     )
   }
-  const amounts: Amount[] = recipe.sections.flatMap((section) =>
+  return portionTotals(amountsOf(recipe, ingredients), attributes, recipe.servings, (ingredient, unit) =>
+    lineFactor(ratio, ingredient, unit),
+  )
+}
+
+/** The ingredients that count in a recipe's totals. `unsure`: others may too,
+ * but the page can't tell which. */
+export interface Counted {
+  ids: ReadonlySet<number>
+  unsure: boolean
+}
+
+/** The ingredients that count in the totals (`countedIngredients`). Without
+ * the unit catalogue the server says only that some line doesn't convert, not
+ * which: then a line in its ingredient's own unit counts, and so does an
+ * ingredient that any of the server's totals marks. */
+export function spreadCounted(
+  recipe: Recipe,
+  ingredients: ReadonlyMap<number, Ingredient>,
+  ratio: Ratio | null,
+): Counted {
+  const amounts = amountsOf(recipe, ingredients)
+  if (ratio) {
+    return { ids: countedIngredients(amounts, (ingredient, unit) => lineFactor(ratio, ingredient, unit)), unsure: false }
+  }
+  const all = countedIngredients(amounts, () => ONE)
+  if (!recipe.unconvertible) return { ids: all, unsure: false }
+  const ids = new Set(recipe.totals.flatMap((t) => [...t.generic_ingredient_ids, ...t.missing_ingredient_ids]))
+  for (const { ingredient, unit } of amounts) if (!unit || unit === ingredient.unit) ids.add(ingredient.id)
+  return { ids, unsure: [...all].some((id) => !ids.has(id)) }
+}
+
+/** Whether a product's value counts in the total: that of an ingredient
+ * without a mark. While unsure a product may be missed that adds 0. */
+export function hasProduct(total: Total, { ids, unsure }: Counted): boolean {
+  const marked = new Set([...total.generic_ingredient_ids, ...total.missing_ingredient_ids])
+  return [...ids].some((id) => !marked.has(id)) || (unsure && total.value !== total.generic)
+}
+
+/** The recipe's lines whose ingredient still exists. */
+function amountsOf(recipe: Recipe, ingredients: ReadonlyMap<number, Ingredient>): Amount[] {
+  return recipe.sections.flatMap((section) =>
     section.items.flatMap(({ ingredient_id, amount, unit }) => {
       const ingredient = ingredients.get(ingredient_id)
       return ingredient ? [{ ingredient, amount, unit }] : []
     }),
   )
-  return portionTotals(amounts, attributes, recipe.servings, (ingredient, unit) => lineFactor(ratio, ingredient, unit))
 }
 
 /** The recipe's tags in tag order, each with whether it comes from the
