@@ -168,6 +168,13 @@ class Ingredient(Base):
         passive_deletes=True,
         order_by="ProductMatch.id",
     )
+    # The one whose product's values count, if any (`values_in_use`). For
+    # reading only: it is chosen by the match's own `is_default`, which only an
+    # accepted match can have.
+    default_match: Mapped["ProductMatch | None"] = relationship(
+        primaryjoin="and_(Ingredient.id == ProductMatch.ingredient_id, ProductMatch.is_default)",
+        viewonly=True,
+    )
     # When products were last searched for; NULL: never.
     products_searched_at: Mapped[datetime | None]
     # The user's mark for what is never bought, such as tap water.

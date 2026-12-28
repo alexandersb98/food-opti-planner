@@ -1,0 +1,270 @@
+{
+  "about": "Recipe totals that the server (tests/server/test_recipe_totals.py) and the editor (totals.test.ts) must both give. Worked out apart from both; no code generates it.",
+  "attributes": [
+    {"id": 1, "name": "Cost", "unit": "kr", "decimals": 2, "column": "price"},
+    {"id": 2, "name": "Protein", "unit": "g", "decimals": 1, "column": "protein"},
+    {"id": 3, "name": "Energy", "unit": "kcal", "decimals": 0, "column": "energy_kj"},
+    {"id": 4, "name": "Fibre", "unit": "g", "decimals": 3, "column": null}
+  ],
+  "ingredients": [
+    {
+      "id": 1, "name": "Onion", "unit": "g", "basis": "100",
+      "values": [{"attribute_id": 2, "value": "1"}, {"attribute_id": 4, "value": "1.7"}],
+      "conversions": [{"unit": "st", "factor": "120"}],
+      "product": {"price": "3.95", "pack_amount": "200", "pack_unit": "g", "unit_price": "19.75", "unit_price_unit": "kg", "nutrition_basis": "g", "nutrition": {"protein": "1.2", "energy_kj": "160"}, "conversion": null},
+      "values_in_use": [
+        {"attribute_id": 1, "origin": "product", "num": "79", "den": "4000", "value": "1.975", "problem": null},
+        {"attribute_id": 2, "origin": "product", "num": "3", "den": "250", "value": "1.2", "problem": null},
+        {"attribute_id": 3, "origin": "product", "num": "200", "den": "523", "value": "38.240918", "problem": null},
+        {"attribute_id": 4, "origin": "generic", "num": "17", "den": "1000", "value": "1.7", "problem": null}
+      ]
+    },
+    {
+      "id": 2, "name": "Egg", "unit": "g", "basis": "100",
+      "values": [],
+      "conversions": [],
+      "product": {"price": "41", "pack_amount": "10", "pack_unit": "st", "unit_price": "4.1", "unit_price_unit": "st", "nutrition_basis": "g", "nutrition": {"protein": "12.3"}, "conversion": null},
+      "values_in_use": [
+        {"attribute_id": 1, "origin": "missing", "num": null, "den": null, "value": null, "problem": {"from_unit": "st", "to_unit": "g"}},
+        {"attribute_id": 2, "origin": "product", "num": "123", "den": "1000", "value": "12.3", "problem": null}
+      ]
+    },
+    {
+      "id": 3, "name": "Egg, weighed", "unit": "g", "basis": "100",
+      "values": [],
+      "conversions": [],
+      "product": {"price": "41", "pack_amount": "10", "pack_unit": "st", "unit_price": "4.1", "unit_price_unit": "st", "nutrition_basis": "g", "nutrition": {"protein": "12.3"}, "conversion": {"unit": "st", "factor": "58"}},
+      "values_in_use": [
+        {"attribute_id": 1, "origin": "product", "num": "41", "den": "580", "value": "7.068966", "problem": null},
+        {"attribute_id": 2, "origin": "product", "num": "123", "den": "1000", "value": "12.3", "problem": null}
+      ]
+    },
+    {
+      "id": 4, "name": "Pepper", "unit": "g", "basis": "100",
+      "values": [],
+      "conversions": [],
+      "product": {"price": "9.9", "pack_amount": "1", "pack_unit": "st", "unit_price": "40", "unit_price_unit": "kg", "nutrition_basis": "g", "nutrition": {}, "conversion": null},
+      "values_in_use": [
+        {"attribute_id": 1, "origin": "product", "num": "1", "den": "25", "value": "4", "problem": null}
+      ]
+    },
+    {
+      "id": 5, "name": "Third", "unit": "st", "basis": "3",
+      "values": [{"attribute_id": 1, "value": "1"}, {"attribute_id": 2, "value": "0"}],
+      "conversions": [],
+      "product": null,
+      "values_in_use": [
+        {"attribute_id": 1, "origin": "generic", "num": "1", "den": "3", "value": "1", "problem": null},
+        {"attribute_id": 2, "origin": "generic", "num": "0", "den": "1", "value": "0", "problem": null}
+      ]
+    },
+    {
+      "id": 6, "name": "Water", "unit": "ml", "basis": "100",
+      "values": [],
+      "conversions": [],
+      "product": null,
+      "values_in_use": []
+    },
+    {
+      "id": 7, "name": "Syrup", "unit": "ml", "basis": "100",
+      "values": [{"attribute_id": 1, "value": "9"}],
+      "conversions": [{"unit": "g", "factor": "1"}],
+      "product": {"price": "30", "pack_amount": "750", "pack_unit": "g", "unit_price": null, "unit_price_unit": null, "nutrition_basis": "ml", "nutrition": {"protein": "0"}, "conversion": {"unit": "g", "factor": "0.75"}},
+      "values_in_use": [
+        {"attribute_id": 1, "origin": "product", "num": "4", "den": "75", "value": "5.333333", "problem": null},
+        {"attribute_id": 2, "origin": "product", "num": "0", "den": "1", "value": "0", "problem": null}
+      ]
+    },
+    {
+      "id": 8, "name": "Egg, estimated", "unit": "g", "basis": "100",
+      "values": [{"attribute_id": 1, "value": "5"}],
+      "conversions": [],
+      "product": {"price": "41", "pack_amount": "10", "pack_unit": "st", "unit_price": null, "unit_price_unit": null, "nutrition_basis": "g", "nutrition": {}, "conversion": null},
+      "values_in_use": [
+        {"attribute_id": 1, "origin": "generic", "num": "1", "den": "20", "value": "5", "problem": {"from_unit": "st", "to_unit": "g"}}
+      ]
+    },
+    {
+      "id": 9, "name": "Onion, by the bag", "unit": "g", "basis": "100",
+      "values": [],
+      "conversions": [{"unit": "st", "factor": "60"}],
+      "product": {"price": "20", "pack_amount": "1", "pack_unit": "st", "unit_price": "20", "unit_price_unit": "kg", "nutrition_basis": "g", "nutrition": {}, "conversion": null},
+      "values_in_use": [
+        {"attribute_id": 1, "origin": "product", "num": "1", "den": "50", "value": "2", "problem": null}
+      ]
+    },
+    {
+      "id": 10, "name": "Pepper, 150 g each", "unit": "g", "basis": "100",
+      "values": [],
+      "conversions": [{"unit": "st", "factor": "150"}],
+      "product": {"price": "9.9", "pack_amount": "1", "pack_unit": "st", "unit_price": "40", "unit_price_unit": "kg", "nutrition_basis": "g", "nutrition": {}, "conversion": null},
+      "values_in_use": [
+        {"attribute_id": 1, "origin": "product", "num": "1", "den": "25", "value": "4", "problem": null}
+      ]
+    },
+    {
+      "id": 11, "name": "Onion, in pieces", "unit": "st", "basis": "1",
+      "values": [],
+      "conversions": [{"unit": "kg", "factor": "16"}],
+      "product": {"price": "20", "pack_amount": "1", "pack_unit": "st", "unit_price": "20", "unit_price_unit": "kg", "nutrition_basis": "g", "nutrition": {}, "conversion": null},
+      "values_in_use": [
+        {"attribute_id": 1, "origin": "product", "num": "5", "den": "4", "value": "1.25", "problem": null}
+      ]
+    }
+  ],
+  "recipes": [
+    {
+      "name": "150 g of onion at 3.95 kr for 200 g is 2.96 kr",
+      "servings": 1,
+      "lines": [
+        {"ingredient_id": 1, "amount": "150", "unit": ""}
+      ],
+      "totals": [
+        {"attribute_id": 1, "value": "2.96", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": []},
+        {"attribute_id": 2, "value": "1.8", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": []},
+        {"attribute_id": 3, "value": "57", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": []},
+        {"attribute_id": 4, "value": "2.55", "generic": "2.55", "generic_ingredient_ids": [1], "missing_ingredient_ids": []}
+      ]
+    },
+    {
+      "name": "eggs priced by the piece on an ingredient in g: unpriced, but their protein counts",
+      "servings": 1,
+      "lines": [
+        {"ingredient_id": 2, "amount": "116", "unit": ""}
+      ],
+      "totals": [
+        {"attribute_id": 1, "value": "0", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": [2]},
+        {"attribute_id": 2, "value": "14.3", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": []},
+        {"attribute_id": 3, "value": "0", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": [2]},
+        {"attribute_id": 4, "value": "0", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": [2]}
+      ]
+    },
+    {
+      "name": "the match's conversion prices the eggs",
+      "servings": 1,
+      "lines": [
+        {"ingredient_id": 3, "amount": "116", "unit": ""}
+      ],
+      "totals": [
+        {"attribute_id": 1, "value": "8.2", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": []},
+        {"attribute_id": 2, "value": "14.3", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": []},
+        {"attribute_id": 3, "value": "0", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": [3]},
+        {"attribute_id": 4, "value": "0", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": [3]}
+      ]
+    },
+    {
+      "name": "a pepper priced by the kg: 200 g is 8 kr",
+      "servings": 1,
+      "lines": [
+        {"ingredient_id": 4, "amount": "200", "unit": ""}
+      ],
+      "totals": [
+        {"attribute_id": 1, "value": "8", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": []},
+        {"attribute_id": 2, "value": "0", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": [4]},
+        {"attribute_id": 3, "value": "0", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": [4]},
+        {"attribute_id": 4, "value": "0", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": [4]}
+      ]
+    },
+    {
+      "name": "a third, and a rounding tie on it",
+      "servings": 1,
+      "lines": [
+        {"ingredient_id": 5, "amount": "3.015", "unit": ""}
+      ],
+      "totals": [
+        {"attribute_id": 1, "value": "1.01", "generic": "1.01", "generic_ingredient_ids": [5], "missing_ingredient_ids": []},
+        {"attribute_id": 2, "value": "0", "generic": "0", "generic_ingredient_ids": [5], "missing_ingredient_ids": []},
+        {"attribute_id": 3, "value": "0", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": [5]},
+        {"attribute_id": 4, "value": "0", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": [5]}
+      ]
+    },
+    {
+      "name": "the match's conversion wins over the ingredient's, and a product's 0 is a value",
+      "servings": 1,
+      "lines": [
+        {"ingredient_id": 7, "amount": "1", "unit": "dl"}
+      ],
+      "totals": [
+        {"attribute_id": 1, "value": "5.33", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": []},
+        {"attribute_id": 2, "value": "0", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": []},
+        {"attribute_id": 3, "value": "0", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": [7]},
+        {"attribute_id": 4, "value": "0", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": [7]}
+      ]
+    },
+    {
+      "name": "a generic value beside a product whose price does not convert",
+      "servings": 1,
+      "lines": [
+        {"ingredient_id": 8, "amount": "58", "unit": ""}
+      ],
+      "totals": [
+        {"attribute_id": 1, "value": "2.9", "generic": "2.9", "generic_ingredient_ids": [8], "missing_ingredient_ids": []},
+        {"attribute_id": 2, "value": "0", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": [8]},
+        {"attribute_id": 3, "value": "0", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": [8]},
+        {"attribute_id": 4, "value": "0", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": [8]}
+      ]
+    },
+    {
+      "name": "everything at once, over servings, with an ingredient on two lines",
+      "servings": 7,
+      "lines": [
+        {"ingredient_id": 1, "amount": "1", "unit": "st"},
+        {"ingredient_id": 6, "amount": "500", "unit": ""},
+        {"ingredient_id": 3, "amount": "116", "unit": ""},
+        {"ingredient_id": 5, "amount": "1", "unit": ""},
+        {"ingredient_id": 8, "amount": "30", "unit": ""},
+        {"ingredient_id": 1, "amount": "0.03", "unit": "kg"},
+        {"ingredient_id": 5, "amount": "1", "unit": ""},
+        {"ingredient_id": 2, "amount": "58", "unit": ""},
+        {"ingredient_id": 6, "amount": "1", "unit": ""},
+        {"ingredient_id": 7, "amount": "0.5", "unit": "dl"}
+      ],
+      "totals": [
+        {"attribute_id": 1, "value": "2.29", "generic": "0.31", "generic_ingredient_ids": [5, 8], "missing_ingredient_ids": [6, 2]},
+        {"attribute_id": 2, "value": "3.3", "generic": "0", "generic_ingredient_ids": [5], "missing_ingredient_ids": [6, 8]},
+        {"attribute_id": 3, "value": "8", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": [6, 3, 5, 8, 2, 7]},
+        {"attribute_id": 4, "value": "0.364", "generic": "0.364", "generic_ingredient_ids": [1], "missing_ingredient_ids": [6, 3, 5, 8, 2, 7]}
+      ]
+    },
+    {
+      "name": "a bag sold as 1 st at 20 kr/kg is not one onion: 200 g is 4 kr",
+      "servings": 1,
+      "lines": [
+        {"ingredient_id": 9, "amount": "200", "unit": ""}
+      ],
+      "totals": [
+        {"attribute_id": 1, "value": "4", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": []},
+        {"attribute_id": 2, "value": "0", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": [9]},
+        {"attribute_id": 3, "value": "0", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": [9]},
+        {"attribute_id": 4, "value": "0", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": [9]}
+      ]
+    },
+    {
+      "name": "a pepper of 150 g at 9.90 kr or 40 kr/kg: 200 g is 8 kr, and one more is 6 kr",
+      "servings": 1,
+      "lines": [
+        {"ingredient_id": 10, "amount": "200", "unit": ""},
+        {"ingredient_id": 10, "amount": "1", "unit": "st"}
+      ],
+      "totals": [
+        {"attribute_id": 1, "value": "14", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": []},
+        {"attribute_id": 2, "value": "0", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": [10]},
+        {"attribute_id": 3, "value": "0", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": [10]},
+        {"attribute_id": 4, "value": "0", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": [10]}
+      ]
+    },
+    {
+      "name": "onions in pieces, 16 to the kg, from a bag sold as 1 st at 20 kr/kg: 3 are 3.75 kr",
+      "servings": 1,
+      "lines": [
+        {"ingredient_id": 11, "amount": "3", "unit": ""}
+      ],
+      "totals": [
+        {"attribute_id": 1, "value": "3.75", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": []},
+        {"attribute_id": 2, "value": "0", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": [11]},
+        {"attribute_id": 3, "value": "0", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": [11]},
+        {"attribute_id": 4, "value": "0", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": [11]}
+      ]
+    }
+  ]
+}

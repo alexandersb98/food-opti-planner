@@ -25,14 +25,16 @@ type Write = `${'POST' | 'PUT' | 'PATCH' | 'DELETE'} ${keyof paths}`
 // more than the names: an attribute counts the ingredients, goals and
 // source columns that use it, a tag the ingredients, recipes and plan
 // filters that have it, an ingredient the recipes that use it, its
-// conversions, its link and its source's new values. So a write invalidates
-// every list whose answer it can change, not just its own. A call that
-// writes and is not listed here invalidates all three: a new endpoint is
-// safe until someone narrows it.
+// conversions, its link, its source's new values and its values in use
+// (from its product, by the stores' mapped columns, the attributes' units and
+// its conversions). So a write invalidates every list whose answer it can
+// change, not just its own. A call that writes and is not listed here
+// invalidates all three: a new endpoint is safe until someone narrows it.
 const CHANGES: Partial<Record<Write, readonly Invalidates[]>> = {
   // Its own list only: a new attribute is used by nothing yet.
   'POST /api/attributes': [attributesList],
-  // A unit change rescales the ingredients' values; a delete removes them.
+  // A unit change rescales the ingredients' values, and those in use from a
+  // product; a delete removes them.
   'PUT /api/attributes/{attribute_id}': [attributesList, ingredientsList],
   'DELETE /api/attributes/{attribute_id}': [attributesList, ingredientsList],
   // A tag's name, rule and group live in the tag list only (its group
@@ -58,15 +60,17 @@ const CHANGES: Partial<Record<Write, readonly Invalidates[]>> = {
   'POST /api/ingredients/{ingredient_id}/products': [ingredientsList],
   'PUT /api/ingredients/{ingredient_id}/products/{product_id}': [ingredientsList],
   'DELETE /api/ingredients/{ingredient_id}/products/{product_id}': [ingredientsList],
-  // A recipe counts in its ingredients (and their conversions' use) and in
-  // the tags added to it by hand.
+  // A recipe counts in its ingredients (and their conversions' use, and may
+  // add conversions, which values in use go through) and in the tags added to
+  // it by hand.
   'POST /api/recipes': [ingredientsList, tagsList],
   'PUT /api/recipes/{recipe_id}': [ingredientsList, tagsList],
   'DELETE /api/recipes/{recipe_id}': [ingredientsList, tagsList],
   // The plan's goals count in the attributes, its recipe filters in the tags.
   'PUT /api/plan': [attributesList, tagsList],
   // A source's colour shows on its tags and linked ingredients; a column's
-  // mapping counts in the attribute and decides the ingredients' new values.
+  // mapping counts in the attribute (and says whether it is a price) and
+  // decides the ingredients' new values and values in use.
   'PATCH /api/data-sources/{key}': [tagsList, ingredientsList],
   'PUT /api/data-sources/{key}/columns/{column_id}': [attributesList, ingredientsList],
   // Writes that change none of the lists: previews and questions that

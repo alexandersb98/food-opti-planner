@@ -27,6 +27,7 @@ def test_a_created_attribute_is_listed_with_what_deleting_it_removes(client):
         "ingredient_count": 0,
         "mapping_count": 0,
         "goal_count": 0,
+        "is_price": False,
     }
     assert client.get("/api/attributes").json() == [created]
 

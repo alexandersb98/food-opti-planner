@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
-import { attribute, recipe, tag } from '../../../test-data'
+import { attribute, recipe, tag, total } from '../../../test-data'
 import { fakeServer, mountApp, type FakeServer } from '../../test-app'
 
 afterEach(() => {
@@ -18,8 +18,8 @@ const porridge = recipe({
   derived_tag_ids: [1],
   extra_tag_ids: [2],
   totals: [
-    { attribute_id: 1, value: '233' },
-    { attribute_id: 2, value: '10.1' },
+    total({ attribute_id: 1, value: '233' }),
+    total({ attribute_id: 2, value: '10.1' }),
   ],
 })
 const omelette = recipe({
@@ -27,8 +27,8 @@ const omelette = recipe({
   name: 'omelette',
   extra_tag_ids: [2],
   totals: [
-    { attribute_id: 1, value: '180' },
-    { attribute_id: 2, value: '12.6' },
+    total({ attribute_id: 1, value: '180' }),
+    total({ attribute_id: 2, value: '12.6' }),
   ],
 })
 const salad = recipe({ id: 3, name: 'Salad', derived_tag_ids: [1] })
