@@ -693,6 +693,34 @@
         "title": "FieldErrors",
         "type": "object"
       },
+      "FindProducts": {
+        "properties": {
+          "ingredient_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ingredient Ids"
+          },
+          "skip": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Skip",
+            "type": "array"
+          }
+        },
+        "title": "FindProducts",
+        "type": "object"
+      },
       "FoodPage": {
         "properties": {
           "foods": {
@@ -823,6 +851,56 @@
           "groups"
         ],
         "title": "FoodSummary",
+        "type": "object"
+      },
+      "FoundProducts": {
+        "properties": {
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "failed": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Failed",
+            "type": "array"
+          },
+          "remaining": {
+            "title": "Remaining",
+            "type": "integer"
+          },
+          "stopped": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ai_limit",
+                  "ai_failed",
+                  "unreachable",
+                  "blocked",
+                  "unreadable"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stopped"
+          },
+          "with_suggestions": {
+            "title": "With Suggestions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "done",
+          "with_suggestions",
+          "failed",
+          "remaining",
+          "stopped"
+        ],
+        "title": "FoundProducts",
         "type": "object"
       },
       "Goal": {
@@ -3514,6 +3592,64 @@
         "title": "SourceValuesAnswer",
         "type": "object"
       },
+      "SuggestProducts": {
+        "properties": {
+          "phrase": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Phrase",
+            "type": "string"
+          }
+        },
+        "required": [
+          "phrase"
+        ],
+        "title": "SuggestProducts",
+        "type": "object"
+      },
+      "SuggestedProducts": {
+        "properties": {
+          "hits": {
+            "items": {
+              "$ref": "#/components/schemas/ProductHit"
+            },
+            "title": "Hits",
+            "type": "array"
+          },
+          "ingredient": {
+            "$ref": "#/components/schemas/Ingredient"
+          },
+          "ranked": {
+            "title": "Ranked",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ai_not_configured",
+                  "ai_limit",
+                  "ai_failed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "ingredient",
+          "hits",
+          "ranked",
+          "reason"
+        ],
+        "title": "SuggestedProducts",
+        "type": "object"
+      },
       "SwitchRule": {
         "description": "`tag_id`, with `tag_rule`, would join a group of `group_rule`: its rule\nwould switch.",
         "properties": {
@@ -5173,6 +5309,92 @@
         ]
       }
     },
+    "/api/ingredients/{ingredient_id}/products/suggest": {
+      "post": {
+        "description": "Search again for one ingredient, with the user's phrase. The AI's picks\nreplace its suggestions; without AI the hits come unranked.",
+        "operationId": "suggest_products_api_ingredients__ingredient_id__products_suggest_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ingredient_id",
+            "required": true,
+            "schema": {
+              "title": "Ingredient Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuggestProducts"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestedProducts"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such ingredient, or no such accepted product of it"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldErrors"
+                }
+              }
+            },
+            "description": "Another run is asking the store"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldErrors"
+                }
+              }
+            },
+            "description": "The store can't be reached, refuses the app, or can't be read"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldErrors"
+                }
+              }
+            },
+            "description": "Mathem is off: the server has no contact to give it"
+          }
+        },
+        "summary": "Suggest Products",
+        "tags": [
+          "products"
+        ]
+      }
+    },
     "/api/ingredients/{ingredient_id}/products/{product_id}": {
       "delete": {
         "description": "Remove an accepted product. When it is the default and others are\naccepted, `new_default` says which one takes over, or \"none\".",
@@ -6049,6 +6271,68 @@
         "summary": "Put Preferences",
         "tags": [
           "preferences"
+        ]
+      }
+    },
+    "/api/products/find": {
+      "post": {
+        "description": "Search for the first 10 ingredients that were never searched, and store\nup to 3 suggestions for each. Repeat it until none remain.",
+        "operationId": "find_products_api_products_find_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FindProducts"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoundProducts"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldErrors"
+                }
+              }
+            },
+            "description": "Another run is asking the store"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldErrors"
+                }
+              }
+            },
+            "description": "No AI key is set, or Mathem is off"
+          }
+        },
+        "summary": "Find Products",
+        "tags": [
+          "products"
         ]
       }
     },

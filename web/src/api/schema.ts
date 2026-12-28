@@ -312,6 +312,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ingredients/{ingredient_id}/products/suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suggest Products
+         * @description Search again for one ingredient, with the user's phrase. The AI's picks
+         *     replace its suggestions; without AI the hits come unranked.
+         */
+        post: operations["suggest_products_api_ingredients__ingredient_id__products_suggest_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ingredients/{ingredient_id}/products/{product_id}": {
         parameters: {
             query?: never;
@@ -653,6 +674,27 @@ export interface paths {
         /** Put Preferences */
         put: operations["put_preferences_api_preferences_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/products/find": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find Products
+         * @description Search for the first 10 ingredients that were never searched, and store
+         *     up to 3 suggestions for each. Repeat it until none remain.
+         */
+        post: operations["find_products_api_products_find_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1108,6 +1150,16 @@ export interface components {
             /** Detail */
             detail: components["schemas"]["FieldError"][];
         };
+        /** FindProducts */
+        FindProducts: {
+            /** Ingredient Ids */
+            ingredient_ids?: number[] | null;
+            /**
+             * Skip
+             * @default []
+             */
+            skip: number[];
+        };
         /** FoodPage */
         FoodPage: {
             /** Foods */
@@ -1154,6 +1206,19 @@ export interface components {
             id: number;
             /** Name */
             name: string;
+        };
+        /** FoundProducts */
+        FoundProducts: {
+            /** Done */
+            done: number;
+            /** Failed */
+            failed: number[];
+            /** Remaining */
+            remaining: number;
+            /** Stopped */
+            stopped: ("ai_limit" | "ai_failed" | "unreachable" | "blocked" | "unreadable") | null;
+            /** With Suggestions */
+            with_suggestions: number;
         };
         /** Goal */
         Goal: {
@@ -2072,6 +2137,21 @@ export interface components {
              * @enum {string}
              */
             answer: "accept" | "keep";
+        };
+        /** SuggestProducts */
+        SuggestProducts: {
+            /** Phrase */
+            phrase: string;
+        };
+        /** SuggestedProducts */
+        SuggestedProducts: {
+            /** Hits */
+            hits: components["schemas"]["ProductHit"][];
+            ingredient: components["schemas"]["Ingredient"];
+            /** Ranked */
+            ranked: boolean;
+            /** Reason */
+            reason: ("ai_not_configured" | "ai_limit" | "ai_failed") | null;
         };
         /**
          * SwitchRule
@@ -3156,6 +3236,75 @@ export interface operations {
             };
         };
     };
+    suggest_products_api_ingredients__ingredient_id__products_suggest_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ingredient_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuggestProducts"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestedProducts"];
+                };
+            };
+            /** @description No such ingredient, or no such accepted product of it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Another run is asking the store */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The store can't be reached, refuses the app, or can't be read */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"];
+                };
+            };
+            /** @description Mathem is off: the server has no contact to give it */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"];
+                };
+            };
+        };
+    };
     change_product_api_ingredients__ingredient_id__products__product_id__put: {
         parameters: {
             query?: never;
@@ -3876,6 +4025,57 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    find_products_api_products_find_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FindProducts"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundProducts"];
+                };
+            };
+            /** @description Another run is asking the store */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description No AI key is set, or Mathem is off */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"];
+                };
             };
         };
     };

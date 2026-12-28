@@ -1,0 +1,368 @@
+"""Finding products for ingredients with AI (store products spec, "Finding
+matches"): `find` takes one batch of ingredients that were never searched,
+`suggest` searches again for one, with the user's phrase. No FastAPI.
+
+What the store and the AI answer is untrusted. A product is only suggested if
+the ingredient's own search gave it, and a factor only counts for a unit this
+module asked about. No transaction is open while either of them is asked: what
+is needed is read first, and checked again under the ingredient's lock when the
+suggestions are stored."""
+
+import logging
+import re
+from collections.abc import Collection, Mapping, Sequence
+from dataclasses import dataclass, field
+from decimal import ROUND_HALF_UP, Decimal
+from typing import Literal
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload
+
+from . import line_units, models, products
+from .ai.draft import IngredientToFind, Offer, OfferedProduct, Pick, ProductMatcher
+from .ai.errors import AIServiceError, BadAnswerError
+from .ai_usage import DailyLimitReached
+from .fields import plain
+from .stores.base import ProductHit, Store, StoreUnreadable
+from .stores.errors import ProductNotFound, StoreUnavailable
+
+logger = logging.getLogger("uvicorn.error")  # as in source_loader
+
+BATCH = 10  # ingredients per call
+MAX_SUGGESTIONS = 3  # per ingredient and search
+MAX_PHRASE = 100
+_CONTROL = re.compile("[\x00-\x1f\x7f-\x9f\ud800-\udfff]")
+
+AIFailure = Literal["ai_limit", "ai_failed"]
+Stopped = Literal["ai_limit", "ai_failed", "unreachable", "blocked", "unreadable"]
+_AI_ERRORS = (DailyLimitReached, AIServiceError, BadAnswerError)
+Conversions = Sequence[tuple[str, Decimal]]  # an ingredient's own, as `line_units` takes them
+
+
+@dataclass
+class Found:
+    """What one call of a run did."""
+
+    done: int = 0  # ingredients searched and stored
+    with_suggestions: int = 0  # how many of those got any
+    failed: list[int] = field(default_factory=list)  # their search can't be read; not stored
+    remaining: int = 0  # due, without those skipped and those failed
+    stopped: Stopped | None = None
+
+
+@dataclass(frozen=True)
+class Suggested:
+    """The hits of a search for one ingredient, and why they were not ranked
+    (None: they were, and the suggestions are stored)."""
+
+    hits: list[ProductHit]
+    reason: AIFailure | Literal["ai_not_configured"] | None
+
+
+@dataclass(frozen=True)
+class _Ingredient:
+    """An ingredient as it was before the store and the AI were asked."""
+
+    id: int
+    name: str
+    unit: str
+    conversions: tuple[tuple[str, Decimal], ...]
+    excluded: frozenset[str]  # the store's ids of the products not to suggest
+
+
+# --- a run --------------------------------------------------------------------
+
+
+def find(
+    db: Session,
+    store: Store,
+    matcher: ProductMatcher,
+    ingredient_ids: Collection[int] | None,
+    skip: Collection[int],
+) -> Found:
+    """Suggest products for the first ingredients that are due, among
+    `ingredient_ids` if given: at most two AI calls. What stops it is in the
+    answer, with what was stored before that."""
+    wanted = None if ingredient_ids is None else set(ingredient_ids)
+    skipped = set(skip)
+    due = _due(db, wanted, skipped)
+    batch = _read(db, store.key, due[:BATCH])
+    found = _find(db, store, matcher, batch) if batch else Found()
+    found.remaining = len(_due(db, wanted, skipped | set(found.failed)))
+    return found
+
+
+def _due(db: Session, wanted: set[int] | None, skipped: set[int]) -> list[int]:
+    ids = db.scalars(
+        select(models.Ingredient.id)
+        .where(models.Ingredient.products_searched_at.is_(None), models.Ingredient.no_product_needed.is_(False))
+        .order_by(models.Ingredient.id)
+    ).all()
+    db.commit()
+    return [i for i in ids if i not in skipped and (wanted is None or i in wanted)]
+
+
+def _read(db: Session, store_key: str, ids: Sequence[int]) -> list[_Ingredient]:
+    if not ids:
+        return []
+    rows = db.scalars(
+        select(models.Ingredient)
+        .where(models.Ingredient.id.in_(ids))
+        .options(
+            selectinload(models.Ingredient.conversions),
+            selectinload(models.Ingredient.product_matches).selectinload(models.ProductMatch.product),
+        )
+        .order_by(models.Ingredient.id)
+    ).all()
+    batch = [_plain(row, store_key, ("suggested", "accepted", "rejected")) for row in rows]
+    db.commit()
+    return batch
+
+
+def _plain(row: models.Ingredient, store_key: str, excluded: Collection[str]) -> _Ingredient:
+    return _Ingredient(
+        id=row.id,
+        name=row.name,
+        unit=row.unit,
+        conversions=tuple(_conversions(row)),
+        excluded=frozenset(
+            m.product.store_id for m in row.product_matches if m.status in excluded and m.product.store == store_key
+        ),
+    )
+
+
+def _conversions(row: models.Ingredient) -> list[tuple[str, Decimal]]:
+    return [(c.unit, c.factor) for c in row.conversions]
+
+
+def _find(db: Session, store: Store, matcher: ProductMatcher, batch: Sequence[_Ingredient]) -> Found:
+    try:
+        phrases = matcher.phrases([_to_find(ingredient) for ingredient in batch])
+    except _AI_ERRORS as exc:
+        return Found(stopped=_ai_failure(exc))
+    found = Found()
+    searched: list[tuple[_Ingredient, list[ProductHit]]] = []
+    for ingredient in batch:
+        try:
+            hits = products.search(store, _phrase(phrases.get(ingredient.id, ""), ingredient.name))
+        except StoreUnavailable as exc:
+            found.stopped = exc.reason
+            break
+        except (StoreUnreadable, ProductNotFound) as exc:
+            logger.warning("the search for ingredient %s was not read: %s", ingredient.id, type(exc).__name__)
+            found.failed.append(ingredient.id)
+        except Exception:  # a bug in the reader must not end every run at this ingredient
+            logger.exception("the search for ingredient %s was not read", ingredient.id)
+            found.failed.append(ingredient.id)
+        else:
+            searched.append((ingredient, _candidates(ingredient, hits)))
+    if not searched:
+        found.stopped = found.stopped or "unreadable"
+        return found
+    try:
+        ranking = _rank(matcher, searched)
+    except _AI_ERRORS as exc:
+        # Nothing is stored, so this is what the user must know, also if the
+        # store failed too.
+        found.stopped = _ai_failure(exc)
+        return found
+    for ingredient, hits in searched:
+        suggested = _store_found(db, store.key, ingredient, _chosen(hits, ranking.get(ingredient.id, ())))
+        if suggested is not None:
+            found.done += 1
+            found.with_suggestions += suggested > 0
+    return found
+
+
+def _store_found(
+    db: Session, store_key: str, asked: _Ingredient, chosen: list[tuple[ProductHit, Decimal | None]]
+) -> int | None:
+    """How many were suggested, or None for an ingredient that is deleted, or
+    is not due any more: the user found a product meanwhile, or needs none."""
+
+    def change() -> int | None:
+        row = products.locked_ingredient(db, asked.id)
+        if row.products_searched_at is not None or row.no_product_needed:
+            return None
+        row.products_searched_at = models.now()
+        return _store(db, store_key, row, asked, chosen, replace=False)
+
+    try:
+        return products.write(db, change)
+    except products.NoSuchRow:
+        return None
+
+
+# --- search again -------------------------------------------------------------
+
+
+def suggest(
+    db: Session, store: Store, matcher: ProductMatcher | None, ingredient_id: int, phrase: str
+) -> Suggested:
+    """Search for one ingredient with the user's phrase and put what the AI
+    picks in place of its suggestions: at most one AI call. Without a matcher,
+    or when the AI fails, the hits are answered and nothing is stored. Raises
+    `NoSuchRow`, and what the store's search raises."""
+    row = db.get(models.Ingredient, ingredient_id)
+    if row is None:
+        raise products.NoSuchRow("ingredient")
+    ingredient = _plain(row, store.key, ("accepted", "rejected"))
+    db.commit()
+    hits = products.search(store, phrase)
+    if matcher is None:
+        return Suggested(hits, "ai_not_configured")
+    candidates = _candidates(ingredient, hits)
+    try:
+        ranking = _rank(matcher, [(ingredient, candidates)])
+    except _AI_ERRORS as exc:
+        return Suggested(hits, _ai_failure(exc))
+    chosen = _chosen(candidates, ranking.get(ingredient.id, ()))
+
+    def change() -> None:
+        row = products.locked_ingredient(db, ingredient_id)
+        row.products_searched_at = models.now()
+        _store(db, store.key, row, ingredient, chosen, replace=True)
+
+    products.write(db, change)
+    return Suggested(hits, None)
+
+
+# --- the store's hits and the AI's answers --------------------------------------
+
+
+def _phrase(answered: str, name: str) -> str:
+    """What to search for: the AI's phrase, or the ingredient's name if it
+    gave none that can be used."""
+    for text in (answered, name):
+        text = " ".join(_CONTROL.sub(" ", text).split())[:MAX_PHRASE].strip()
+        if text:
+            return text
+    return name
+
+
+def _candidates(ingredient: _Ingredient, hits: Sequence[ProductHit]) -> list[ProductHit]:
+    """The hits that may be suggested, each product once."""
+    candidates: dict[str, ProductHit] = {}
+    for hit in hits:
+        if hit.store_id not in ingredient.excluded:
+            candidates.setdefault(hit.store_id, hit)
+    return list(candidates.values())
+
+
+def _rank(
+    matcher: ProductMatcher, searched: Sequence[tuple[_Ingredient, list[ProductHit]]]
+) -> Mapping[int, tuple[Pick, ...]]:
+    """The AI's ranking; it is not asked when there is nothing to rank."""
+    offers = [
+        Offer(_to_find(ingredient), tuple(_offered(hit, ingredient) for hit in hits))
+        for ingredient, hits in searched
+        if hits
+    ]
+    return matcher.rank(offers) if offers else {}
+
+
+def _to_find(ingredient: _Ingredient) -> IngredientToFind:
+    return IngredientToFind(ingredient.id, ingredient.name, ingredient.unit)
+
+
+def _offered(hit: ProductHit, ingredient: _Ingredient) -> OfferedProduct:
+    return OfferedProduct(
+        id=hit.store_id,
+        name=hit.name,
+        brand=hit.brand,
+        pack=hit.pack_text,
+        price=f"{plain(hit.price)} kr",
+        unit_price="" if hit.unit_price is None else f"{plain(hit.unit_price)} kr/{hit.unit_price_unit}",
+        availability=hit.availability,
+        convert_from=_unit_to_convert(hit, ingredient.unit, ingredient.conversions),
+    )
+
+
+def _unit_to_convert(hit: ProductHit, own_unit: str, conversions: Conversions) -> str | None:
+    """The unit that needs a conversion before the product's price can be used:
+    the pack's, else the unit price's. None when either becomes the
+    ingredient's own unit already, or there is none."""
+    # The value rule (`server/values_in_use.py`) will know this too, as a problem.
+    sold_in = [unit for unit in (hit.pack_unit, hit.unit_price_unit) if unit is not None]
+    if not sold_in or any(line_units.route(unit, own_unit, conversions) is not None for unit in sold_in):
+        return None
+    return sold_in[0]
+
+
+def _chosen(hits: Sequence[ProductHit], picks: Sequence[Pick]) -> list[tuple[ProductHit, Decimal | None]]:
+    """The picked hits, with the factor answered for each. An id that is not
+    among the hits is dropped, as is a second pick of a product."""
+    offered = {hit.store_id: hit for hit in hits}
+    chosen = []
+    for pick in picks:
+        hit = offered.pop(pick.id, None)
+        if hit is not None:
+            chosen.append((hit, pick.factor))
+    return chosen[:MAX_SUGGESTIONS]
+
+
+def _store(
+    db: Session,
+    store_key: str,
+    row: models.Ingredient,
+    asked: _Ingredient,
+    chosen: Sequence[tuple[ProductHit, Decimal | None]],
+    *,
+    replace: bool,
+) -> int:
+    """Suggest the chosen products for a locked ingredient, and answer how many
+    were. With `replace` its other suggestions go; else the new ones come after
+    them. A product the user accepted or rejected meanwhile stays as it is."""
+    db.expire(row, ["product_matches", "conversions"])  # as they are now that it is locked
+    conversions = _conversions(row)
+    matches = {match.product_id: match for match in row.product_matches}
+    suggestions = [match for match in matches.values() if match.status == "suggested"]
+    rank = 0 if replace else max((match.rank or 0 for match in suggestions), default=0)
+    stored: set[int] = set()
+    for hit, factor in chosen:
+        product = products.save_hit(db, store_key, hit, fresh=True)
+        match = matches.get(product.id)
+        if match is None:
+            match = models.ProductMatch(product=product, product_id=product.id, status="suggested", is_default=False)
+            row.product_matches.append(match)
+        elif match.status != "suggested" or not replace:
+            continue
+        rank += 1
+        match.rank = rank
+        # The factor was for the unit the ingredient had when the AI was asked.
+        unit = _unit_to_convert(hit, row.unit, conversions) if row.unit == asked.unit else None
+        _convert(row, match, unit, factor)
+        stored.add(product.id)
+    if replace:
+        for match in suggestions:
+            if match.product_id not in stored:
+                row.product_matches.remove(match)
+    return len(stored)
+
+
+def _convert(row: models.Ingredient, match: models.ProductMatch, unit: str | None, factor: Decimal | None) -> None:
+    """Store the suggested conversion if one is needed and it is allowed."""
+    products.set_conversion(row, match, None)
+    factor = _rounded(factor)
+    if unit is None or factor is None:
+        return
+    try:
+        products.set_conversion(row, match, products.Conversion(unit, factor))
+    except products.Refused:
+        pass
+
+
+def _rounded(factor: Decimal | None) -> Decimal | None:
+    """As the database holds it, or None when that is 0 or has too many digits."""
+    if factor is None:
+        return None
+    value = factor.quantize(Decimal(1).scaleb(-models.VALUE_DECIMALS), rounding=ROUND_HALF_UP)
+    return value if 0 < value < Decimal(10) ** (models.VALUE_DIGITS - models.VALUE_DECIMALS) else None
+
+
+def _ai_failure(exc: Exception) -> AIFailure:
+    if isinstance(exc, DailyLimitReached):
+        logger.info("matching products: the daily limit of AI calls is reached")
+        return "ai_limit"
+    logger.warning("matching products failed: %s: %s", type(exc).__name__, exc)
+    return "ai_failed"

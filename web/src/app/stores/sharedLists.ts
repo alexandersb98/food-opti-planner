@@ -53,6 +53,8 @@ const CHANGES: Partial<Record<Write, readonly Invalidates[]>> = {
   'PUT /api/ingredients/{ingredient_id}/conversions/{conversion_id}': [ingredientsList],
   'DELETE /api/ingredients/{ingredient_id}/conversions/{conversion_id}': [ingredientsList],
   // An ingredient's products come with it; the search stores nothing (a GET).
+  'POST /api/products/find': [ingredientsList],
+  'POST /api/ingredients/{ingredient_id}/products/suggest': [ingredientsList],
   'POST /api/ingredients/{ingredient_id}/products': [ingredientsList],
   'PUT /api/ingredients/{ingredient_id}/products/{product_id}': [ingredientsList],
   'DELETE /api/ingredients/{ingredient_id}/products/{product_id}': [ingredientsList],
