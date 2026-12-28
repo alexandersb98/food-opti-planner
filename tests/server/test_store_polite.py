@@ -276,6 +276,113 @@ def test_the_second_answer_decides():
     r.fails(ProductNotFound)
 
 
+# --- left alone -------------------------------------------------------------
+
+
+def blocked_until(r, seconds):
+    """That nothing is sent until so long after the last answer, by a second
+    fetcher either, and that both work again then."""
+    answered, sent = r.time, len(r.requests)
+    fetchers = [r.fetcher, r.make(r.fetcher._pace)]
+    for later in (0, seconds / 2, seconds - 0.5):
+        r.time = answered + later
+        for fetcher in fetchers:
+            with pytest.raises(StoreUnavailable) as caught:
+                fetcher.get(URL)
+            assert caught.value.reason == "blocked"
+    assert len(r.requests) == sent
+    slept = len(r.sleeps)
+    r.time = answered + seconds
+    for fetcher in fetchers:
+        fetcher.get(URL)
+    assert len(r.requests) == sent + 2 and len(r.sleeps) == slept + 1  # the pace between the two
+
+
+@pytest.mark.parametrize(
+    ("value", "seconds"),
+    [
+        ("60", 60),
+        ("3600", 3600),
+        ("86400", 3600),
+        ("9" * 5000, 3600),
+        ("Mon, 28 Dec 2026 12:20:00 GMT", 1200),
+        ("Fri, 31 Dec 9999 23:59:59 GMT", 3600),
+        (None, 600),
+        ("soon", 600),
+    ],
+)
+def test_after_forbidden_the_store_is_left_alone(value, seconds):
+    r = Rig(busy(403, value))
+    assert r.fails(StoreUnavailable).reason == "blocked"
+    blocked_until(r, seconds)
+
+
+@pytest.mark.parametrize(
+    ("replies", "seconds"),
+    [
+        ([busy(429, "3600")], 3600),
+        ([busy(429), busy(429)], 600),
+        ([busy(429, "20"), busy(429, "90")], 90),  # the last answer decides
+        ([busy(503), page(403)], 600),
+    ],
+)
+def test_after_too_many_requests_the_store_is_left_alone(replies, seconds):
+    r = Rig(*replies)
+    assert r.fails(StoreUnavailable).reason == "blocked"
+    assert len(r.requests) == len(replies)
+    blocked_until(r, seconds)
+
+
+@pytest.mark.parametrize("value", ["0", "Mon, 28 Dec 2026 11:00:00 GMT"])
+def test_a_retry_after_that_has_passed_holds_nothing_back(value):
+    r = Rig(busy(403, value))
+    r.fails(StoreUnavailable)
+    r.fetcher.get(URL)
+    assert r.starts == [100.0, 101.0]
+
+
+@pytest.mark.parametrize("replies", [[busy(429), page()], [busy(503, "3600")], [page(404)], [httpx.ReadTimeout("x")]])
+def test_other_trouble_does_not_hold_the_next_call_back(replies):
+    r = Rig(*replies)
+    try:
+        r.fetcher.get(URL)
+    except (StoreUnavailable, ProductNotFound):
+        pass
+    r.fetcher.get(URL)
+    assert len(r.requests) == len(replies) + 1
+
+
+def test_a_call_that_waited_for_the_one_that_was_refused_sends_nothing():
+    r = Rig()
+    started = threading.Event()
+    waiting = threading.Event()
+
+    def refuse(request):
+        r.answer(request)
+        assert waiting.wait(10)
+        return page(403)
+
+    r.fetcher._fetcher.transport._inner = httpx.MockTransport(refuse)
+    reasons = []
+
+    def call(ready):
+        ready.set()
+        try:
+            r.fetcher.get(URL)
+        except StoreUnavailable as exc:
+            reasons.append(exc.reason)
+
+    first = threading.Thread(target=call, args=(started,))
+    first.start()
+    while not r.requests:
+        assert first.is_alive()
+    second = threading.Thread(target=call, args=(waiting,))
+    second.start()
+    for thread in (first, second):
+        thread.join(10)
+    assert reasons == ["blocked", "blocked"] and len(r.requests) == 1
+
+
 # --- other answers ----------------------------------------------------------
 
 
