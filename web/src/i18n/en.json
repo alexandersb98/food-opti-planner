@@ -285,7 +285,7 @@
     "unitNotForSource": "An ingredient from a data source can only be measured in a mass unit such as g or kg, as the source’s values are per 100 g of food.",
     "valuesPer": "Values per",
     "basis": "Value basis",
-    "valuesHint": "Leave a value empty if it is 0.",
+    "valuesHint": "Leave a value empty if you don’t know it. Type 0 if there is none.",
     "noAttributes": "No attributes yet; add them on the Attributes page.",
     "tags": "Tags",
     "noTags": "No tags yet; add them on the Tags page.",

@@ -12,17 +12,12 @@ export type TypedValues = Partial<Record<number, string>>
 
 /**
  * The typed values after an answer: Accept takes the new numbers; Keep mine
- * keeps them and puts the 0 the server stored where the ingredient had no
- * value and nothing was typed, so that saving the form does not delete that
- * row and bring the banner back.
+ * leaves them as they are, a blank included (the server remembers that the
+ * source's number was answered, also when the form is saved without a value).
  */
 export function answeredValues(values: TypedValues, shown: readonly UpdatedValue[], answer: Answer): TypedValues {
-  const next = { ...values }
-  for (const { attribute_id, value, new_value } of shown) {
-    if (answer === 'accept') next[attribute_id] = new_value
-    else if (value === null && !next[attribute_id]?.trim()) next[attribute_id] = '0'
-  }
-  return next
+  if (answer === 'keep') return values
+  return { ...values, ...Object.fromEntries(shown.map((update) => [update.attribute_id, update.new_value])) }
 }
 
 /**

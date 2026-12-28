@@ -121,6 +121,19 @@ test('an ingredient opens with its fields, values and tags', async () => {
   expect(screen.queryByRole('button', { name: 'Show' })).toBeNull()
 })
 
+test('the values say that empty is unknown and 0 is none', async () => {
+  await openForm('/ingredients/7')
+  expect(screen.getByText('Leave a value empty if you don’t know it. Type 0 if there is none.')).toBeDefined()
+})
+
+test('a typed 0 is sent', async () => {
+  const { sent, handler } = recorder(200, (body) => ({ ...oats, ...body }))
+  const page = await openForm('/ingredients/7', { 'PUT /api/ingredients/7': handler })
+  await type(page, 'Fat', '0')
+  await save(page)
+  expect(sent).toEqual([expect.objectContaining({ values: [...oats.values, { attribute_id: 3, value: '0' }] })])
+})
+
 test('Save sends the typed values, leaving out empty ones, and returns to the list', async () => {
   const { sent, handler } = recorder(200, (body) => ({ ...oats, ...body }))
   const page = await openForm('/ingredients/7', { 'PUT /api/ingredients/7': handler })
