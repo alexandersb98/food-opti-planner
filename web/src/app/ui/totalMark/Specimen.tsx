@@ -15,6 +15,7 @@ const TOTALS: TotalMarkProps[] = [
   { ...none, attribute: cost, value: '38', missingIngredients: [onion, eggs] },
   { ...none, attribute: cost, value: '0', missingIngredients: [onion, eggs], fromProduct: false },
   { ...none, attribute: cost, value: '38.5', stacked: true, generic: '12.5', genericIngredients: [onion], missingIngredients: [{ name: 'Eggs, without a link' }] },
+  { ...none, attribute: protein, value: '92', stacked: true, named: true, after: ', under 120', generic: '15', genericIngredients: [onion] },
 ]
 
 /** Totals with each form of the mark; each opens the ingredients behind it. */

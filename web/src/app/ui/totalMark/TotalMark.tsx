@@ -1,8 +1,9 @@
-import { useId, useState } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
 import type { Attribute } from '../../../api/types'
 import { fraction, type Fraction } from '../../../fractions'
+import { nothingKnown } from '../../../totals'
 import { useT } from '../../i18n/i18n'
 import { Sheet } from '../sheet/Sheet'
 import './total-mark.css'
@@ -27,6 +28,11 @@ export interface TotalMarkProps {
   /** The mark on a line of its own below the amount, so that the amounts of a
    * table make one column. */
   stacked?: boolean
+  /** Print the attribute's name before the amount, where no heading does. */
+  named?: boolean
+  /** Printed right after the amount: ", under 120". The amount is then printed
+   * also when nothing adds to it. */
+  after?: ReactNode
 }
 
 /**
@@ -39,14 +45,23 @@ export interface TotalMarkProps {
 export function TotalMark(props: TotalMarkProps) {
   const t = useT()
   const [open, setOpen] = useState(false)
-  const { attribute, value, genericIngredients, missingIngredients, fromProduct, stacked = false } = props
+  const { attribute, value, genericIngredients, missingIngredients, fromProduct, stacked = false, named = false, after } = props
   const total = withUnit(value, attribute.unit)
   const missing = missingIngredients.length > 0
   const generic = genericIngredients.length > 0
-  if (!missing && !generic) return total
+  const printed = named ? `${attribute.name} ${total}` : total
+  if (!missing && !generic) {
+    return (
+      <>
+        {printed}
+        {after}
+      </>
+    )
+  }
 
   const allGeneric = generic && !fromProduct
-  const countAlone = missing && !fromProduct && size(value).num === 0n
+  // what follows the amount (", under 120") needs an amount before it
+  const countAlone = nothingKnown(value, props) && !after
   const missingText = t(attribute.is_price ? 'totalMark.unpriced' : 'totalMark.missing', missingIngredients.length)
   const genericText = genericWords()
 
@@ -63,8 +78,15 @@ export function TotalMark(props: TotalMarkProps) {
 
   return (
     <span className={className(stacked, countAlone)}>
-      {countAlone ? null : <span className="total-mark-value">{total}</span>}
-      {countAlone ? null : ' '}
+      {countAlone ? (
+        named && attribute.name
+      ) : (
+        <span className="total-mark-value">
+          {printed}
+          {after}
+        </span>
+      )}
+      {countAlone && !named ? null : ' '}
       <button type="button" className="total-mark-button" aria-haspopup="dialog" onClick={() => setOpen(true)}>
         {generic && !countAlone ? (
           <span className="total-mark-part">

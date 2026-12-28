@@ -1,6 +1,5 @@
-import type { Attribute, PlanResult, ResultMiss } from './api/types'
+import type { PlanResult, ResultMiss } from './api/types'
 import { dayLabel } from './dates'
-import { valueText } from './format'
 import { roundedText } from './totals'
 
 // What the results page shows of the goals a plan missed: the Summary's
@@ -13,8 +12,10 @@ type Side = ResultMiss['side']
  * worst miss. */
 export type MissRow = { title: string; worst: string }
 
-/** One value of a day's line; `missed` when a goal was missed on it that day. */
-export type DayPart = { text: string; missed: boolean }
+/** One attribute's total on a day; `attribute` is an index into the plan's.
+ * `bound` says the goal's bound when a goal was missed on it that day: "under
+ * 120" or "over 40". */
+export type DayValue = { attribute: number; value: string; bound: string | null }
 
 /** The day line shows this many attributes when the plan has no goals. */
 const LINE_ATTRIBUTES = 3
@@ -63,18 +64,10 @@ export function missRows(plan: PlanResult, t: Translate): MissRow[] {
     })
 }
 
-/** "Protein 98 g, under 120": a value missed on a day, with the goal's
- * bound it fell under or went over. */
-export function missedValue(attribute: Pick<Attribute, 'name' | 'unit'>, miss: ResultMiss, t: Translate): string {
-  const named = { name: attribute.name, actual: miss.actual, bound: miss.bound, unit: attribute.unit }
-  return t(miss.side === 'below' ? 'misses.dayBelow' : 'misses.dayAbove', named).replace(/\s+,/, ',').trim()
-}
-
-/** A day's line: the attributes that have a goal, in the attributes' order,
- * or the first three without goals. A value missed that day (a day goal or a
- * guard-rail) reads "Protein 98 g, under 120"; the larger percent when missed twice. */
-export function dayLine(plan: PlanResult, day: number, t: Translate): DayPart[] {
-  const withGoals = new Set(plan.goals.map((goal) => goal.attribute))
+/** Every attribute's total on a day, in the attributes' order. A value missed
+ * that day (a day goal or a guard-rail) has the bound it fell under or went
+ * over; the larger percent when missed twice. */
+export function dayValues(plan: PlanResult, day: number, t: Translate): DayValue[] {
   const missed = new Map<number, ResultMiss>()
   for (const miss of plan.misses) {
     const attribute = plan.goals[miss.goal]?.attribute
@@ -82,10 +75,18 @@ export function dayLine(plan: PlanResult, day: number, t: Translate): DayPart[] 
     const before = missed.get(attribute)
     if (!before || Number(miss.percent) > Number(before.percent)) missed.set(attribute, miss)
   }
-  return plan.attributes.flatMap((attribute, i): DayPart[] => {
-    if (withGoals.size > 0 ? !withGoals.has(i) : i >= LINE_ATTRIBUTES) return []
-    const miss = missed.get(i)
-    if (miss) return [{ text: missedValue(attribute, miss, t), missed: true }]
-    return [{ text: valueText(attribute, plan.day_totals[day]?.[i] ?? '0'), missed: false }]
+  return plan.attributes.map((_, attribute) => {
+    const miss = missed.get(attribute)
+    if (miss) return { attribute, value: miss.actual, bound: t(`misses.bound.${miss.side}`, { bound: miss.bound }) }
+    return { attribute, value: plan.day_totals[day]?.[attribute] ?? '0', bound: null }
   })
+}
+
+/** A day's line: the values of the attributes that have a goal, or the first
+ * three without goals. */
+export function dayLine(plan: PlanResult, day: number, t: Translate): DayValue[] {
+  const withGoals = new Set(plan.goals.map((goal) => goal.attribute))
+  return dayValues(plan, day, t).filter(({ attribute }) =>
+    withGoals.size > 0 ? withGoals.has(attribute) : attribute < LINE_ATTRIBUTES,
+  )
 }
