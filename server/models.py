@@ -7,6 +7,7 @@ from sqlalchemy import (
     CheckConstraint,
     Column,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Numeric,
     String,
@@ -56,6 +57,11 @@ MATCH_STATUS_LENGTH = 9  # "suggested", "accepted" or "rejected"
 VALUE_DIGITS = 15
 VALUE_DECIMALS = 6
 EXACT_NUMBER = Numeric(VALUE_DIGITS, VALUE_DECIMALS)
+# What one ingredient adds to a meal: an amount times a value, so it can have
+# more digits than either, also where the meal's total fits (a negative value
+# can cancel it).
+CONTRIBUTION = Numeric(30, VALUE_DECIMALS)
+ORIGIN_LENGTH = 7  # "generic" or "missing"
 
 
 def now() -> datetime:
@@ -468,6 +474,8 @@ class PlanResultAttribute(Base):
     name: Mapped[str] = mapped_column(String(NAME_LENGTH))
     unit: Mapped[str] = mapped_column(String(UNIT_LENGTH))
     decimals: Mapped[int]
+    # Whether a store's price filled it. False in plans from before products.
+    is_price: Mapped[bool] = mapped_column(default=False, server_default=false())
 
 
 class PlanResultMeal(Base):
@@ -492,7 +500,8 @@ class PlanResultMeal(Base):
 
 class PlanResultMealItem(Base):
     """An ingredient of a planned meal, scaled to its portion, in the
-    ingredient's unit."""
+    ingredient's unit. `product` is the name of its default product then, NULL
+    without one; plans from before products have neither products nor marks."""
 
     __tablename__ = "plan_result_meal_items"
 
@@ -504,6 +513,36 @@ class PlanResultMealItem(Base):
     ingredient: Mapped[str] = mapped_column(String(NAME_LENGTH))
     unit: Mapped[str] = mapped_column(String(UNIT_LENGTH))
     amount: Mapped[Decimal] = mapped_column(EXACT_NUMBER)
+    product: Mapped[str | None] = mapped_column(Text)
+    marks: Mapped[list["PlanResultMark"]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True, order_by="PlanResultMark.attribute_id"
+    )
+
+
+class PlanResultMark(Base):
+    """An item's value that did not come from a product: "generic" (the
+    ingredient's own), with what it added to the meal, or "missing", with
+    NULL. A value from a product has no row."""
+
+    __tablename__ = "plan_result_marks"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["meal_id", "position"],
+            ["plan_result_meal_items.meal_id", "plan_result_meal_items.position"],
+            ondelete="CASCADE",
+        ),
+    )
+
+    meal_id: Mapped[int] = mapped_column(primary_key=True)
+    # The item's.
+    position: Mapped[int] = mapped_column(primary_key=True)
+    # Indexed, as deleting a plan deletes by it.
+    attribute_id: Mapped[int] = mapped_column(
+        ForeignKey("plan_result_attributes.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    origin: Mapped[str] = mapped_column(String(ORIGIN_LENGTH))
+    contribution: Mapped[Decimal | None] = mapped_column(CONTRIBUTION)
+    attribute: Mapped[PlanResultAttribute] = relationship()
 
 
 class PlanResultTotal(Base):
@@ -746,6 +785,7 @@ __all__ = [
     "PlanResult",
     "PlanResultAttribute",
     "PlanResultGoal",
+    "PlanResultMark",
     "PlanResultMeal",
     "PlanResultMealItem",
     "PlanResultMiss",

@@ -3195,6 +3195,10 @@
             "title": "Decimals",
             "type": "integer"
           },
+          "is_price": {
+            "title": "Is Price",
+            "type": "boolean"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -3207,7 +3211,8 @@
         "required": [
           "name",
           "unit",
-          "decimals"
+          "decimals",
+          "is_price"
         ],
         "title": "ResultAttribute",
         "type": "object"
@@ -3271,7 +3276,7 @@
         "type": "object"
       },
       "ResultItem": {
-        "description": "An ingredient scaled to the meal's portion, in its unit.",
+        "description": "An ingredient scaled to the meal's portion, in its unit. `product` is\nthe name of the product it was, None without one. A plan from before\nproducts has neither `product` nor `marks` on any item.",
         "properties": {
           "amount": {
             "title": "Amount",
@@ -3281,6 +3286,24 @@
             "title": "Ingredient",
             "type": "string"
           },
+          "marks": {
+            "items": {
+              "$ref": "#/components/schemas/ResultMark"
+            },
+            "title": "Marks",
+            "type": "array"
+          },
+          "product": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product"
+          },
           "unit": {
             "title": "Unit",
             "type": "string"
@@ -3289,9 +3312,46 @@
         "required": [
           "ingredient",
           "unit",
-          "amount"
+          "amount",
+          "product",
+          "marks"
         ],
         "title": "ResultItem",
+        "type": "object"
+      },
+      "ResultMark": {
+        "description": "A value of an item that did not come from a product when the plan was\nmade: generic, with what it added to the meal (to 6 decimals), or missing,\nwith None, which counted as 0. `attribute` is an index into the plan's\n`attributes`.",
+        "properties": {
+          "attribute": {
+            "title": "Attribute",
+            "type": "integer"
+          },
+          "contribution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contribution"
+          },
+          "origin": {
+            "enum": [
+              "generic",
+              "missing"
+            ],
+            "title": "Origin",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attribute",
+          "origin",
+          "contribution"
+        ],
+        "title": "ResultMark",
         "type": "object"
       },
       "ResultMeal": {

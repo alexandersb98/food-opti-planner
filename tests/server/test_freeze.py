@@ -3,6 +3,7 @@
 from dataclasses import replace
 from datetime import date
 from decimal import Decimal
+from fractions import Fraction
 
 from meal_planner import (
     AttributeDef,
@@ -20,6 +21,7 @@ from meal_planner import (
     ViolationReport,
 )
 from server import freeze
+from server.values_in_use import ValueInUse
 
 OATS = Ingredient(name="Oats", unit="g", attributes={"Energy": Decimal("3.89")})
 MILK = Ingredient(name="Milk", unit="ml", attributes={"Energy": Decimal("0.64")})
@@ -27,6 +29,18 @@ PORRIDGE = Recipe(name="Porridge", items=(IngredientAmount(OATS, Decimal("60")),
 ATTRIBUTES = (AttributeDef("Energy", precision=0), AttributeDef("Protein", precision=1))
 UNITS = {"Energy": "kcal", "Protein": "g"}
 START = date(2026, 10, 26)
+
+
+def in_use(origin, per_unit=None):
+    return ValueInUse(None if per_unit is None else Fraction(per_unit), origin)
+
+
+FOODS = {
+    "Oats": freeze.FrozenIngredient(
+        "TEST Havregryn 750 g", {"Energy": in_use("product", "3.89"), "Protein": in_use("generic", "1/7")}
+    ),
+    "Milk": freeze.FrozenIngredient(None, {"Energy": in_use("generic", "0.64"), "Protein": in_use("missing")}),
+}
 
 
 def request(days) -> PlanRequest:
@@ -42,10 +56,11 @@ def served(day, slot, multiplier, energy, protein="0"):
 
 
 def frozen(slots, day_totals, horizon, days, status=SolveStatus.OPTIMAL, meals=("Breakfast", "Lunch"), stopped=False,
-           goals=(), constraints=(), violations=()):
+           goals=(), constraints=(), violations=(), foods=FOODS, prices=()):
     plan = Plan(status, Decimal(0), tuple(slots), tuple(day_totals), horizon, ViolationReport(tuple(violations)))
     return freeze.freeze(
-        replace(request(days), constraints=tuple(constraints)), plan, START, list(meals), UNITS, list(goals), stopped=stopped
+        replace(request(days), constraints=tuple(constraints)), plan, START, list(meals), UNITS, list(goals),
+        foods, prices, stopped=stopped
     )
 
 
@@ -109,6 +124,44 @@ def test_ingredients_are_scaled_to_the_portion_and_rounded_to_6_decimals():
     ]
     assert breakfast.items[1].amount == Decimal("0.500000")
     assert result.meals[2].items[1].amount == Decimal("0.333333")
+
+
+def marks(item):
+    return [(m.attribute.name, m.origin, m.contribution) for m in item.marks]
+
+
+def test_an_item_keeps_its_product_and_the_numbers_that_are_not_the_products():
+    result = frozen(SLOTS, [totals("0"), totals("0")], totals("0"), TWO_DAYS)
+    oats, milk = result.meals[0].items
+    assert (oats.product, milk.product) == ("TEST Havregryn 750 g", None)
+    # 60 g x 1.5 / 7 = 12.857142857...; its energy is the product's, so not marked.
+    assert marks(oats) == [("Protein", "generic", Decimal("12.857143"))]
+    # 0.333333 x 1.5 x 0.64 = 0.31999968, of the amount before it is rounded.
+    assert marks(milk) == [("Energy", "generic", Decimal("0.320000")), ("Protein", "missing", None)]
+    # The other meal is one portion.
+    assert [marks(item) for item in result.meals[2].items] == [
+        [("Protein", "generic", Decimal("8.571429"))],
+        [("Energy", "generic", Decimal("0.213333")), ("Protein", "missing", None)],
+    ]
+
+
+def test_a_contribution_of_0_is_marked_too():
+    """A typed 0, and one too small for 6 decimals: known and generic, not missing."""
+    foods = {
+        "Oats": freeze.FrozenIngredient(None, {"Energy": in_use("generic", 0), "Protein": in_use("product", 0)}),
+        "Milk": freeze.FrozenIngredient(
+            None, {"Energy": in_use("generic", "0.000001"), "Protein": in_use("generic", "-0.000001")}
+        ),
+    }
+    result = frozen(SLOTS, [totals("0"), totals("0")], totals("0"), TWO_DAYS, foods=foods)
+    oats, milk = result.meals[2].items
+    assert marks(oats) == [("Energy", "generic", Decimal(0))]
+    assert marks(milk) == [("Energy", "generic", Decimal(0)), ("Protein", "generic", Decimal(0))]
+
+
+def test_the_price_attributes_are_kept():
+    result = frozen(SLOTS, [totals("0"), totals("0")], totals("0"), TWO_DAYS, prices={"Protein"})
+    assert [a.is_price for a in result.attributes] == [False, True]
 
 
 def test_totals_are_stored_as_returned_rounded_half_away_from_zero():

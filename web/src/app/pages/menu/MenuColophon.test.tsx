@@ -9,12 +9,12 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const energy = { name: 'Energy', unit: 'kcal', decimals: 0 }
-const protein = { name: 'Protein', unit: 'g', decimals: 1 }
-const fat = { name: 'Fat', unit: 'g', decimals: 0 }
-const carbs = { name: 'Carbs', unit: 'g', decimals: 0 }
-const cost = { name: 'Cost', unit: 'kr', decimals: 0 }
-const fibre = { name: 'Fibre', unit: 'g', decimals: 0 }
+const energy = { name: 'Energy', unit: 'kcal', decimals: 0, is_price: false }
+const protein = { name: 'Protein', unit: 'g', decimals: 1, is_price: false }
+const fat = { name: 'Fat', unit: 'g', decimals: 0, is_price: false }
+const carbs = { name: 'Carbs', unit: 'g', decimals: 0, is_price: false }
+const cost = { name: 'Cost', unit: 'kr', decimals: 0, is_price: false }
+const fibre = { name: 'Fibre', unit: 'g', decimals: 0, is_price: false }
 
 /** A saved week from Mon 21 Sep 2026: Porridge for breakfast every day;
  * 13650 kcal in all, 1950 a day. */

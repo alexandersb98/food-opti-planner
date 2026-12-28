@@ -211,7 +211,11 @@ def _ingredients():
             selectinload(models.Ingredient.values),
             selectinload(models.Ingredient.tags),
             selectinload(models.Ingredient.conversions),
-            selectinload(models.Ingredient.product_matches).selectinload(models.ProductMatch.product),
+            # With the values, as `with_product` loads the default product too:
+            # `populate_existing` drops what the later of the two doesn't load.
+            selectinload(models.Ingredient.product_matches)
+            .selectinload(models.ProductMatch.product)
+            .selectinload(models.Product.values),
             selectinload(models.Ingredient.source_food).selectinload(models.SourceFood.source),
             queries.with_product(),
         )
