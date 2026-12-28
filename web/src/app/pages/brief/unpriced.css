@@ -6,7 +6,7 @@
 .plan-unpriced-names { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; column-gap: var(--s4); }
 .plan-unpriced-names li { min-width: 0; }
 .plan-unpriced-names a {
-  display: flex; align-items: center; min-width: var(--touch); min-height: var(--touch);
+  display: flex; align-items: center; min-width: var(--touch); min-height: var(--touch); padding: 6px 0;
   font-size: 15px; line-height: 20px; font-weight: 500; overflow-wrap: anywhere;
 }
 .plan-unpriced-rest { border-top: 0; }
