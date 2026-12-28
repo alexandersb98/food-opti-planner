@@ -66,9 +66,11 @@ def search(store: Store, phrase: str) -> list[ProductHit]:
 # --- products ----------------------------------------------------------------
 
 
-def save_hit(db: Session, store_key: str, hit: ProductHit) -> models.Product:
+def save_hit(db: Session, store_key: str, hit: ProductHit, *, fresh: bool = False) -> models.Product:
     """The product of a hit, made if it is new. The hit fills it only as long as
-    its page was never read, as a hit may be older than what the page said."""
+    its page was never read, as a hit may be older than what the page said. A
+    `fresh` hit, which the server just fetched itself, always does, and the
+    store has the product: what only the page gives and `fetched_at` stay."""
     product = db.scalar(
         select(models.Product)
         .where(models.Product.store == store_key, models.Product.store_id == hit.store_id)
@@ -80,8 +82,10 @@ def save_hit(db: Session, store_key: str, hit: ProductHit) -> models.Product:
         _apply_hit(product, hit)
         db.add(product)
         db.flush()
-    elif product.fetched_at is None:
+    elif fresh or product.fetched_at is None:
         _apply_hit(product, hit)
+        if fresh:
+            product.removed_at = None
     return product
 
 

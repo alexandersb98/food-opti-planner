@@ -5,7 +5,7 @@ import re
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from server.ai.draft import Draft, LineDraft, SectionDraft
+from server.ai.draft import Draft, LineDraft, Pick, SectionDraft
 from server.ai.errors import BadAnswerError
 
 DRAFT_SCHEMA: dict[str, Any] = {
@@ -54,6 +54,46 @@ FACTOR_SCHEMA: dict[str, Any] = {
     "type": "object",
     "properties": {"factor": {"type": "number", "exclusiveMinimum": 0}},
     "required": ["factor"],
+}
+
+PHRASES_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "phrases": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {"id": {"type": "integer"}, "phrase": {"type": "string"}},
+                "required": ["id", "phrase"],
+            },
+        }
+    },
+    "required": ["phrases"],
+}
+
+RANKING_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "ingredients": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "id": {"type": "integer"},
+                    "products": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {"id": {"type": "string"}, "factor": {"type": ["number", "null"]}},
+                            "required": ["id", "factor"],
+                        },
+                    },
+                },
+                "required": ["id", "products"],
+            },
+        }
+    },
+    "required": ["ingredients"],
 }
 
 _UNENFORCEABLE = {"minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum"}
@@ -224,3 +264,55 @@ def parse_factor(text: str) -> Decimal:
     if factor <= 0:
         raise BadAnswerError("$.factor: must be greater than 0")
     return factor
+
+
+def _list(value: Any, path: str) -> list[Any]:
+    if not isinstance(value, list):
+        raise BadAnswerError(f"{path}: must be an array")
+    return value
+
+
+def _id(value: Any, path: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise BadAnswerError(f"{path}: must be an integer")
+    return value
+
+
+def parse_phrases(text: str) -> dict[int, str]:
+    """Validate a search phrases answer, or BadAnswerError. The first phrase
+    of an id counts."""
+    phrases: dict[int, str] = {}
+    for i, raw in enumerate(_list(_get(parse_json_object(text), "phrases", "$"), "$.phrases")):
+        path = f"$.phrases[{i}]"
+        entry = _object(raw, path)
+        phrase = _string(_get(entry, "phrase", path), f"{path}.phrase")
+        phrases.setdefault(_id(_get(entry, "id", path), f"{path}.id"), phrase)
+    return phrases
+
+
+def parse_ranking(text: str) -> dict[int, tuple[Pick, ...]]:
+    """Validate a ranking answer, or BadAnswerError. The first entry of an
+    ingredient counts. A factor that is no usable number is none: the pick is
+    good without it."""
+    ranking: dict[int, tuple[Pick, ...]] = {}
+    for i, raw in enumerate(_list(_get(parse_json_object(text), "ingredients", "$"), "$.ingredients")):
+        path = f"$.ingredients[{i}]"
+        entry = _object(raw, path)
+        picks = []
+        for j, raw_product in enumerate(_list(_get(entry, "products", path), f"{path}.products")):
+            product_path = f"{path}.products[{j}]"
+            product = _object(raw_product, product_path)
+            product_id = _get(product, "id", product_path)
+            if not isinstance(product_id, str):
+                product_id = str(_id(product_id, f"{product_path}.id"))
+            picks.append(Pick(product_id, _factor_or_none(product.get("factor"))))
+        ranking.setdefault(_id(_get(entry, "id", path), f"{path}.id"), tuple(picks))
+    return ranking
+
+
+def _factor_or_none(value: Any) -> Decimal | None:
+    try:
+        factor = _number(value, "factor")
+    except BadAnswerError:
+        return None
+    return factor if factor > 0 else None

@@ -97,10 +97,14 @@ Names that more than one ticket uses. The owning ticket creates them exactly lik
 **App state (05):** `app.state.store: Store | None`, None when Mathem is off. Routes that need it answer 503 `store_not_configured`. `app.state.store_run`: one lock for matching and refresh runs; a second run answers 409 `already_running`. `/api/health` answers `store_configured` beside `ai_configured`: whether Mathem is on. `create_app(store=...)` is for tests.
 
 **Products (05),** `server/products.py` (no FastAPI) and `server/api/products.py`
-- `search(store, phrase)`: the first 20 hits. `save_hit(db, store_key, hit) -> Product`: the hit's product, made if it is new; the hit fills it only as long as its page was never read. `apply_page(db, product, page)`: a fetched page in place of all the product had, with `fetched_at` set and `removed_at` cleared. The caller commits.
+- `search(store, phrase)`: the first 20 hits. `save_hit(db, store_key, hit) -> Product`: the hit's product, made if it is new; the hit fills it only as long as its page was never read. `apply_page(db, product, page)`: a fetched page in place of all the product had, with `fetched_at` set and `removed_at` cleared. The caller commits. `save_hit(..., fresh=True)` is for a hit the server has just fetched itself: it also fills a product whose page was read, and clears `removed_at` (11).
 - `write(db, change)`: runs `change()` and commits, again if a constraint refused it. `locked_ingredient(db, id)`: the ingredient with its row locked, or `NoSuchRow`. `set_conversion(ingredient, match, Conversion(unit, factor) | None)`, or `Refused`. Whoever writes a match's conversion locks the ingredient first, in the same transaction; an ingredient's unit change does too.
 - In `server/api/products.py`: `ActiveStore`, the route parameter that answers 503 when Mathem is off. The store's failures answer 502 with the type `store_unreachable`, `store_blocked` or `store_unreadable`.
 - `Ingredient.products` in the API: the accepted matches, the default first, then the suggested by rank (`server/api/product_answers.py`).
+
+**Matching (11),** `server/product_matching.py` (no FastAPI) and `server/api/product_matching.py`
+- `POST /api/products/find`: `ingredient_ids` (null: all due), `skip`; answers as under Runs, plus `with_suggestions`. `stopped`: null, `ai_limit`, `ai_failed`, `unreachable`, `blocked` or `unreadable`. 503 `ai_not_configured` without AI.
+- `POST /api/ingredients/{id}/products/suggest`: `phrase`; answers `ingredient`, `hits`, `ranked` and `reason` (null when ranked, else `ai_not_configured`, `ai_limit` or `ai_failed`). A store that fails answers 502, as the search does.
 
 **Value rule (06),** `server/values_in_use.py`
 - `Origin = Literal["product", "generic", "missing"]`
