@@ -96,7 +96,7 @@ export function ProductsPage() {
           <em>{t('shell.pages.products.title')}</em>
         </h1>
         <p className="standfirst">{t('review.intro')}</p>
-        <MathemFills />
+        <MathemFills list={page.data} />
         {counts || running ? <FindProducts counts={counts} never={never} left={left} off={off} /> : null}
         <RefreshPrices
           accepted={accepted}

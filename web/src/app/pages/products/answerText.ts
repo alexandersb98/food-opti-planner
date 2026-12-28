@@ -24,9 +24,12 @@ export function answerText(t: Translate, answer: Answer, food: Food, now: Food):
   }
 }
 
-/** Whether accepted products are there and none is the default, which can
- * only be put right on the ingredient's page. */
-export const lacksDefault = (answer: Answer, now: Food) =>
-  (answer.kind === 'settled' || answer.kind === 'accepted') && !defaultProduct(now) && acceptedName(now) !== ''
+/** Whether accepted products are there and the default is none of them, or one
+ * that is no longer sold: that can only be put right on the ingredient's page. */
+export function needsDefault(answer: Answer, now: Food) {
+  if (answer.kind !== 'settled' && answer.kind !== 'accepted') return false
+  const current = defaultProduct(now)
+  return current ? current.removed_at !== null : acceptedName(now) !== ''
+}
 
 const acceptedName = (now: Food) => now.products.find((p) => p.status === 'accepted')?.name ?? ''

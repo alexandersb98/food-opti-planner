@@ -1282,7 +1282,7 @@
       "warning": "{name} is no longer sold at Mathem.",
       "inUse": "Its last known values stay in use until another product takes over.",
       "now": "Replacements turn up here as they are found.",
-      "ready": "Find products, above, looks for a replacement, and so does Search again.",
+      "ready": "Search again looks for a replacement. Find products, above, does so for those not searched for yet.",
       "off": "Use Search again to find a replacement."
     },
     "soldOut": {

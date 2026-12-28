@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { api } from '../../api/client'
 import { loadAll } from '../../load'
 import { attributesList } from '../stores/sharedLists'
@@ -15,14 +16,21 @@ export interface MathemMapping {
 }
 
 /** What Mathem's columns fill, or null until that is known: also on a server
- * that never had Mathem on. */
-export function useMathemMapping(): MathemMapping | null {
-  const { data } = useLoad((signal) =>
+ * that never had Mathem on. It is read again whenever `list`, what the page
+ * shows, is replaced by a newer one: another tab may have changed it. */
+export function useMathemMapping(list?: unknown): MathemMapping | null {
+  const { data, reload } = useLoad((signal) =>
     loadAll({
       source: api.GET('/api/data-sources/{key}', { params: { path: { key: 'mathem' } }, signal }),
       attributes: attributesList.loadCall(),
     }),
   )
+  const seen = useRef(list)
+  useEffect(() => {
+    const isNewer = seen.current !== undefined && seen.current !== list
+    seen.current = list
+    if (isNewer) reload()
+  }, [list, reload])
   if (!data) return null
   const mapped = data.source.columns.filter((column) => column.attribute_id !== null && !column.withdrawn)
   const price = mapped.find((column) => column.key === 'price')

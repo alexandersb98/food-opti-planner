@@ -536,3 +536,19 @@ test('logged out in the middle: the login page, and nothing more is sent', async
   await waitFor(() => expect(page.router.state.location.pathname).toBe('/login'))
   expect(page.asked).toHaveLength(1)
 })
+
+test('when a run has the list read again, what Mathem’s columns fill is too', async () => {
+  let attribute_id: number | null = null
+  const column = () => ({ id: 1, key: 'protein', name: 'Protein', unit: 'g', withdrawn: false, attribute_id })
+  const page = await openPage(review([], 1), {
+    'GET /api/attributes': { body: [] },
+    'GET /api/data-sources/mathem': () => ({ body: { key: 'mathem', columns: [column()] } }),
+  })
+  const reads = () => page.calls.filter((call) => call === 'GET /api/data-sources/mathem').length
+  await screen.findByText(/Nutrition fills no attribute yet/)
+  expect(reads()).toBe(1)
+  attribute_id = 5 // in another tab
+  await page.user.click(find())
+  await page.answer(found({ done: 1 }), review([], 0, 1))
+  expect(await screen.findByText(/Nutrition fills the attributes chosen for it/)).toBeDefined()
+})

@@ -8,7 +8,7 @@ import type { Writing } from '../../stores/reviewAnswers'
 import { Button } from '../../ui/button/Button'
 import { AcceptSheet, useAcceptQuestions, type AcceptAnswers, type Candidate } from '../ingredient/AcceptProduct'
 import { FindProductSheet } from '../ingredient/FindProductSheet'
-import { answerText, lacksDefault } from './answerText'
+import { answerText, needsDefault } from './answerText'
 import { suggestions, type ReviewRow } from './reviewRows'
 import { entry, isIn, moveFocus, nextOpen, reveal, rowId, usesKeyboard } from './rowFocus'
 import { Conversion, NoLongerSold, Options } from './RowOptions'
@@ -232,7 +232,7 @@ export const Row = memo(function Row({
                   {t('review.check')}
                 </Button>
               ) : null}
-              {lacksDefault(answer, row.now) ? (
+              {needsDefault(answer, row.now) ? (
                 <Link className="rev-open" to={`/ingredients/${id}`} aria-label={t('review.openOf', { name: food.name })}>
                   {t('review.open')}
                 </Link>

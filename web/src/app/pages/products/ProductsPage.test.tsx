@@ -225,6 +225,7 @@ test('replacing a product that is no longer sold: the row says so, and yes is th
   expect(yes.className).toContain('btn-primary')
   await page.user.keyboard('{Enter}')
   await waitFor(() => expect(answerOf('Onion')).toBe('Accepted'))
+  expect(within(row('Onion')).queryByRole('link', { name: 'Open Onion' })).toBeNull()
   expect(page.sent.map((s) => s.body)).toEqual([{ product_id: 1, make_default: true }])
   // The old values are no longer in use; the space of that sentence stays, so that nothing moves.
   expect(row('Onion').querySelector('.prod-warning')!.textContent).toMatch(/^Old onion is no longer sold at Mathem\. Its last/)
@@ -239,6 +240,9 @@ test('a product no longer sold that is kept as the default stays in use, and the
   await page.user.click(await screen.findByRole('button', { name: 'Keep the default' }))
   await waitFor(() => expect(answerOf('Onion')).toBe('Accepted; Old onion is still the default'))
   expect(row('Onion').querySelector('.prod-warning [data-hidden]')).toBeNull()
+  // It still counts, and only the ingredient's page can change the default now.
+  expect(counts()).toEqual(['1 to review', 'none done'])
+  expect(within(row('Onion')).getByRole('link', { name: 'Open Onion' }).getAttribute('href')).toBe('/ingredients/1')
 })
 
 test('with a number to type, Enter in it takes the replacement over too', async () => {
@@ -262,7 +266,7 @@ test('one whose product is no longer sold, not searched for yet, and one whose p
   expect(counts()).toEqual(['2 to review', '1 done'])
   const replace = screen.getByRole('region', { name: 'No longer sold' })
   expect(replace.textContent).toContain('Old saffron is no longer sold at Mathem.')
-  expect(replace.querySelector('.rev-lead')!.textContent).toBe('Find products, above, looks for a replacement, and so does Search again.')
+  expect(replace.querySelector('.rev-lead')!.textContent).toBe('Search again looks for a replacement. Find products, above, does so for those not searched for yet.')
   expect(within(replace).getByRole('button', { name: 'Search again for Saffron' })).toBeDefined()
   expect(replace.textContent).not.toContain('No match found')
   const soldOut = screen.getByRole('region', { name: 'Sold out' })
