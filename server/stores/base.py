@@ -22,6 +22,9 @@ class StoreColumn:
     unit: str
 
 
+# The key of Mathem's row in the data sources, and of its products.
+MATHEM_KEY = "mathem"
+
 # Nutrition is per 100 g or 100 ml (`ProductPage.nutrition_basis`).
 MATHEM_COLUMNS = (
     StoreColumn("price", "Price", "kr"),

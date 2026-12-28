@@ -18,7 +18,7 @@ from urllib.parse import urlencode
 
 from server import units
 
-from .base import Availability, ProductHit, ProductPage, StoreUnreadable
+from .base import MATHEM_KEY, Availability, ProductHit, ProductPage, StoreUnreadable
 
 BASE_URL = "https://www.mathem.se"
 
@@ -62,7 +62,7 @@ _NUTRIENTS = {
 
 
 class MathemStore:
-    key = "mathem"
+    key = MATHEM_KEY
 
     def __init__(self, get: Callable[[str], str]):
         self._get = get  # an address in, the page's HTML out

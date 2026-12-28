@@ -234,3 +234,81 @@ def test_the_downgrade_writes_a_blank_as_the_0_it_was_before(database_url):
     command.downgrade(config, "0016")
     assert _values(engine) == [(1, 389.123456, 389.0), (2, 0.0, None), (3, 0.0, 7.0)]
     engine.dispose()
+
+
+def _before_products(database_url):
+    """The database as it was before store products: Oats with a value linked
+    to a food of a data source, whose one column feeds Protein."""
+    config = alembic_config(database_url)
+    command.upgrade(config, "0017")
+    engine = create_engine(database_url)
+    with engine.begin() as c:
+        c.execute(text("INSERT INTO attributes (id, name, unit, decimals) VALUES (1, 'Protein', 'g', 1)"))
+        c.execute(text(
+            "INSERT INTO data_sources (id, key, name, colour, version, imported_at)"
+            " VALUES (1, 'testsource', 'TEST Source', '#1976d2', '1', '2026-01-01 12:00:00')"
+        ))
+        c.execute(text(
+            "INSERT INTO source_columns (id, source_id, key, name, unit, attribute_id)"
+            " VALUES (1, 1, 'PROT', 'TEST Protein', 'g', 1)"
+        ))
+        c.execute(text("INSERT INTO source_foods (id, source_id, key, name) VALUES (1, 1, '1', 'TEST Oats')"))
+        c.execute(text(
+            "INSERT INTO ingredients (id, name, unit, basis, source_food_id) VALUES (1, 'Oats', 'g', 100, 1)"
+        ))
+        c.execute(text(
+            "INSERT INTO ingredient_values (ingredient_id, attribute_id, value, source_value) VALUES (1, 1, 13.5, 13.5)"
+        ))
+    return config, engine
+
+
+def _rows(engine, query):
+    with engine.connect() as c:
+        return [tuple(row) for row in c.execute(text(query))]
+
+
+def test_sources_from_before_are_files_and_ingredients_are_not_searched(database_url):
+    config, engine = _before_products(database_url)
+    command.upgrade(config, "0018")
+    assert _rows(engine, "SELECT key, kind, version FROM data_sources") == [("testsource", "file", "1")]
+    assert _rows(engine, "SELECT id, attribute_id FROM source_columns") == [(1, 1)]
+    assert _rows(engine, "SELECT name, source_food_id, products_searched_at FROM ingredients") == [("Oats", 1, None)]
+    assert _rows(engine, "SELECT id FROM ingredients WHERE NOT no_product_needed") == [(1,)]
+    assert [float(v) for v, in _rows(engine, "SELECT value FROM ingredient_values")] == [13.5]
+    assert _rows(engine, "SELECT id FROM products") == _rows(engine, "SELECT id FROM product_matches") == []
+    engine.dispose()
+
+
+def test_the_downgrade_drops_products_and_stores_and_keeps_the_rest(database_url):
+    config, engine = _before_products(database_url)
+    command.upgrade(config, "0018")
+    with engine.begin() as c:
+        c.execute(text("INSERT INTO attributes (id, name, unit, decimals) VALUES (2, 'Cost', 'kr', 2)"))
+        c.execute(text(
+            "INSERT INTO data_sources (id, key, kind, name, colour, version, imported_at)"
+            " VALUES (2, 'mathem', 'store', 'Mathem', '#2e7d32', '', '2026-01-01 12:00:00')"
+        ))
+        c.execute(text(
+            "INSERT INTO source_columns (id, source_id, key, name, unit, attribute_id)"
+            " VALUES (2, 2, 'price', 'Price', 'kr', 2), (3, 2, 'fat', 'Fat', 'g', NULL)"
+        ))
+        c.execute(text(
+            "INSERT INTO products (id, store, store_id, name, brand, pack_text, price, availability, url, category,"
+            " ingredients_text) VALUES (1, 'mathem', '11', 'TEST Oats', '', '', 24, 'available', 'https://x', '', '')"
+        ))
+        c.execute(text("INSERT INTO product_values (product_id, column_id, value) VALUES (1, 3, 7)"))
+        c.execute(text("INSERT INTO product_matches (ingredient_id, product_id, status) VALUES (1, 1, 'accepted')"))
+    command.downgrade(config, "0017")
+    with engine.connect() as c:
+        after = inspect(c)
+        assert not {"products", "product_values", "product_matches"} & set(after.get_table_names())
+        assert "kind" not in {column["name"] for column in after.get_columns("data_sources")}
+        columns = {column["name"] for column in after.get_columns("ingredients")}
+        assert not {"products_searched_at", "no_product_needed"} & columns
+    assert _rows(engine, "SELECT key FROM data_sources") == [("testsource",)]
+    assert _rows(engine, "SELECT id FROM source_columns") == [(1,)]
+    assert _rows(engine, "SELECT name FROM attributes ORDER BY id") == [("Protein",), ("Cost",)]
+    assert _rows(engine, "SELECT name, source_food_id FROM ingredients") == [("Oats", 1)]
+    command.upgrade(config, "0018")
+    assert _rows(engine, "SELECT key, kind FROM data_sources") == [("testsource", "file")]
+    engine.dispose()

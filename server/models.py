@@ -4,6 +4,7 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
+    CheckConstraint,
     Column,
     ForeignKey,
     Index,
@@ -34,6 +35,7 @@ PREFERENCE_KEY_LENGTH = 50
 PREFERENCE_VALUE_LENGTH = 100
 SOURCE_KEY_LENGTH = 50  # a data source's key ("livsmedelsverket")
 SOURCE_VERSION_LENGTH = 50
+SOURCE_KIND_LENGTH = 5  # "file" or "store"
 COLOUR_LENGTH = 7  # "#rrggbb"
 # A source's column and food keys are the file's own codes; their names are
 # the file's, longer than an ingredient's (D4 shortens when it copies).
@@ -44,6 +46,10 @@ DERIVE_LENGTH = 3  # "all" or "any"
 APPLIES_TO_LENGTH = 13  # "daily_average"
 STATUS_LENGTH = 12  # "optimal", "time_ran_out", "stopped"
 FILTER_MODE_LENGTH = 5  # "only" or "never"
+STORE_ID_LENGTH = 50  # a product's id at its store
+AVAILABILITY_LENGTH = 15  # "available", "available_later" or "sold_out"
+NUTRITION_BASIS_LENGTH = 2  # "g" or "ml"
+MATCH_STATUS_LENGTH = 9  # "suggested", "accepted" or "rejected"
 # Numbers typed on forms (ingredient values, value bases, ...), stored
 # exactly as typed. 15 digits stay exact even in SQLite, which holds them as
 # floating point.
@@ -69,15 +75,19 @@ class Attribute(Base):
 
 
 class DataSource(Base):
-    """A read-only reference copy of an ingredient data file (S1, S2), loaded
-    at startup from `server/data_sources/`. `colour` is "#rrggbb", the only
-    thing the user edits. `attribution` is the text the source asks to be
-    shown. The file's `version` decides whether a load replaces the copy."""
+    """Where columns that can feed attributes come from (S1, S2). `kind` "file"
+    is a read-only reference copy of an ingredient data file, loaded at startup
+    from `server/data_sources/`; the file's `version` decides whether a load
+    replaces the copy. "store" is a food store (`store_source`): it has columns
+    but no file, so no foods, an empty `version`, and `imported_at` only says
+    when the row was made. `colour` is "#rrggbb", the only thing the user edits.
+    `attribution` is the text the source asks to be shown."""
 
     __tablename__ = "data_sources"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     key: Mapped[str] = mapped_column(String(SOURCE_KEY_LENGTH), unique=True)
+    kind: Mapped[str] = mapped_column(String(SOURCE_KIND_LENGTH), default="file", server_default="file")
     name: Mapped[str] = mapped_column(String(NAME_LENGTH))
     colour: Mapped[str] = mapped_column(String(COLOUR_LENGTH))
     version: Mapped[str] = mapped_column(String(SOURCE_VERSION_LENGTH))
@@ -152,6 +162,16 @@ class Ingredient(Base):
         passive_deletes=True,
         order_by="IngredientConversion.id",
     )
+    # The store products suggested, accepted or rejected for it.
+    product_matches: Mapped[list["ProductMatch"]] = relationship(
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        order_by="ProductMatch.id",
+    )
+    # When products were last searched for; NULL: never.
+    products_searched_at: Mapped[datetime | None]
+    # The user's mark for what is never bought, such as tap water.
+    no_product_needed: Mapped[bool] = mapped_column(default=False, server_default=false())
 
 
 class IngredientConversion(Base):
@@ -595,6 +615,97 @@ source_food_tags = Table(
 )
 
 
+class Product(Base):
+    """A product of a store, by the store's own id. Never deleted: one the
+    store no longer has gets `removed_at` and keeps its last known values. The
+    texts are the store's, and untrusted. `pack_amount` and `pack_unit` are
+    NULL when the pack's size could not be read from `pack_text`. `price` is of
+    one pack, `unit_price` of one `unit_price_unit`, both in kr."""
+
+    __tablename__ = "products"
+    __table_args__ = (UniqueConstraint("store", "store_id", name="uq_products_store_store_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    store: Mapped[str] = mapped_column(String(SOURCE_KEY_LENGTH))  # its data source's key
+    store_id: Mapped[str] = mapped_column(String(STORE_ID_LENGTH))
+    name: Mapped[str] = mapped_column(Text)
+    brand: Mapped[str] = mapped_column(Text, default="")
+    pack_text: Mapped[str] = mapped_column(Text, default="")
+    pack_amount: Mapped[Decimal | None] = mapped_column(EXACT_NUMBER)
+    pack_unit: Mapped[str | None] = mapped_column(String(UNIT_LENGTH))
+    price: Mapped[Decimal] = mapped_column(EXACT_NUMBER)
+    unit_price: Mapped[Decimal | None] = mapped_column(EXACT_NUMBER)
+    unit_price_unit: Mapped[str | None] = mapped_column(String(UNIT_LENGTH))
+    availability: Mapped[str] = mapped_column(String(AVAILABILITY_LENGTH))
+    url: Mapped[str] = mapped_column(String(SOURCE_URL_LENGTH))
+    # Only the product's own page has these; empty until it has been read.
+    category: Mapped[str] = mapped_column(Text, default="")
+    ingredients_text: Mapped[str] = mapped_column(Text, default="")
+    # The nutrition is per 100 of this; NULL when the page gives none.
+    nutrition_basis: Mapped[str | None] = mapped_column(String(NUTRITION_BASIS_LENGTH))
+    # When its page was last read; NULL: never.
+    fetched_at: Mapped[datetime | None]
+    removed_at: Mapped[datetime | None]
+    values: Mapped[list["ProductValue"]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True, order_by="ProductValue.column_id"
+    )
+
+
+class ProductValue(Base):
+    """A product's value for one column of its store's data source, per 100 of
+    the product's `nutrition_basis`, in the column's unit. A nutrient the page
+    does not list has no row: missing is not 0. The price is not here but on
+    the product."""
+
+    __tablename__ = "product_values"
+
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id", ondelete="CASCADE"), primary_key=True)
+    column_id: Mapped[int] = mapped_column(ForeignKey("source_columns.id", ondelete="CASCADE"), primary_key=True)
+    value: Mapped[Decimal] = mapped_column(EXACT_NUMBER)
+    column: Mapped[SourceColumn] = relationship()
+
+
+class ProductMatch(Base):
+    """A product for an ingredient: "suggested", "accepted" or "rejected" (kept,
+    so that it is not suggested again). At most one accepted match of an
+    ingredient is the default, whose values count. The match's own conversion,
+    "1 `conversion_unit` = `conversion_factor` of the ingredient's own unit",
+    is for this product's values only; both are NULL without one, and a
+    rejected match has none."""
+
+    __tablename__ = "product_matches"
+    __table_args__ = (
+        UniqueConstraint("ingredient_id", "product_id", name="uq_product_matches_ingredient_id_product_id"),
+        Index(
+            "product_matches_one_default",
+            "ingredient_id",
+            unique=True,
+            sqlite_where=text("is_default"),
+            postgresql_where=text("is_default"),
+        ),
+        CheckConstraint("NOT is_default OR status = 'accepted'", name="ck_product_matches_default_is_accepted"),
+        CheckConstraint(
+            "(conversion_unit IS NULL) = (conversion_factor IS NULL)", name="ck_product_matches_whole_conversion"
+        ),
+        CheckConstraint(
+            "status <> 'rejected' OR conversion_unit IS NULL", name="ck_product_matches_rejected_no_conversion"
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ingredient_id: Mapped[int] = mapped_column(ForeignKey("ingredients.id", ondelete="CASCADE"))
+    # Products are never deleted, so no cascade: deleting a matched one is refused.
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id"), index=True)
+    status: Mapped[str] = mapped_column(String(MATCH_STATUS_LENGTH))
+    # The place among an ingredient's suggestions, the best first; NULL for a
+    # product found by hand.
+    rank: Mapped[int | None]
+    is_default: Mapped[bool] = mapped_column(default=False, server_default=false())
+    conversion_unit: Mapped[str | None] = mapped_column(String(UNIT_LENGTH))
+    conversion_factor: Mapped[Decimal | None] = mapped_column(EXACT_NUMBER)
+    product: Mapped[Product] = relationship()
+
+
 class Preference(Base):
     """One row per preference that was ever set; unset ones have defaults."""
 
@@ -635,6 +746,9 @@ __all__ = [
     "PlanSkip",
     "PlanTagFilter",
     "Preference",
+    "Product",
+    "ProductMatch",
+    "ProductValue",
     "Recipe",
     "RecipeItem",
     "RecipeSection",
