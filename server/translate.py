@@ -180,6 +180,15 @@ def filter_names(plan: models.Plan, mode: str) -> frozenset[str]:
     return frozenset(f.tag.name for f in plan.tag_filters if f.mode == mode)
 
 
+def could_use(
+    plan: models.Plan, tags: Sequence[models.Tag], recipes: Sequence[models.Recipe]
+) -> list[models.Recipe]:
+    """The recipes a plan made from the setup can choose from, in order: those
+    that convert (`converts`) and pass its filters (`usable_recipes`)."""
+    rows = [row for row in recipes if converts(row)]
+    return usable_recipes(rows, tags, filter_names(plan, "only"), filter_names(plan, "never"))
+
+
 def days(plan: models.Plan) -> tuple[Day, ...]:
     """One `Day` per row of the grid, with a slot per meal in meal order:
     planned is `Slot("generated")`, skipped `Slot("absent")`. A day without

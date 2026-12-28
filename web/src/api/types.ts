@@ -39,6 +39,7 @@ export type TodayPlan = Schemas['TodayPlan']
 export type SolveOutcome = Schemas['SolveOutcome']
 export type SolveFailure = NonNullable<SolveOutcome['failure']>
 export type ClashMember = Schemas['ClashMember']
+export type Unpriced = Schemas['Unpriced']
 export type TagFilter = Schemas['TagFilter']
 export type RecipeCount = Schemas['RecipeCount']
 export type UnitCatalogue = Schemas['UnitCatalogue']
