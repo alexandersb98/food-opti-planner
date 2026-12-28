@@ -1,7 +1,7 @@
 import type { CatalogueUnit, Conversion, Ingredient, IngredientProduct, ProductHit } from './api/types'
-import { fraction, ONE, same } from './fractions'
+import { fraction, ONE, over, same, type Fraction } from './fractions'
 import { lineFactor, type Ratio } from './lineUnits'
-import { roundedText } from './totals'
+import { rounded, roundedText } from './totals'
 
 // What a store's product says and what it lacks, for the screens that show
 // one: its numbers in the app's formats, and how its price reaches the
@@ -92,6 +92,32 @@ export function priceUse(
     }
   }
   return { kind: 'unusable', unit: units[0] ?? '' }
+}
+
+/** What the product costs per one of the ingredient's own unit by its own
+ * `conversion`: the first of its prices that converts without the
+ * ingredient's conversions, as the server takes it. Null when none does. */
+export function conversionPrice({ ratio }: Pick<Units, 'ratio'>, own: string, product: Priced & Pick<ProductHit, 'price'>, conversion: Stored): Fraction | null {
+  for (const unit of priceUnits(product)) {
+    const factor = lineFactor(ratio, { unit: own, conversions: [conversion] }, unit)
+    if (!factor || factor.num === 0n) continue
+    const isPack = unit === product.pack_unit && product.pack_amount
+    const price = isPack ? over(fraction(product.price), fraction(product.pack_amount!)) : fraction(product.unit_price!)
+    return over(price, factor)
+  }
+  return null
+}
+
+/** A price that can be far below 0.01, such as per gram: two decimals, or as
+ * many as it takes to be less than a tenth wrong ("0.07", "0.0153" is "0.015"). */
+export function smallMoney(amount: Fraction): string {
+  if (amount.num === 0n) return money('0')
+  for (let decimals = 2; ; decimals++) {
+    const text = rounded(amount, decimals)
+    const { num, den } = over(fraction(text), amount)
+    const off = num > den ? num - den : den - num
+    if (off * 10n < den || decimals === 9) return decimals === 2 ? money(text) : text
+  }
 }
 
 /** How many `unit`s the pack says it holds ("10 st" is 10), or null when it

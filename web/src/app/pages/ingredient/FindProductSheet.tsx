@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import type { ProductHit } from '../../../api/types'
+import type { Ingredient } from '../../../api/types'
 import { useT } from '../../i18n/i18n'
 import { toast } from '../../shell/toast'
 import { Button } from '../../ui/button/Button'
@@ -15,6 +15,7 @@ import {
   useAcceptQuestions,
   WriteAlert,
   type AcceptAnswers,
+  type Candidate,
   type ProductFood,
 } from './AcceptProduct'
 import { ProductFacts, ProductName } from './ProductFacts'
@@ -39,44 +40,57 @@ const SLOW = 5000
  * the results' place. It closes itself (`onClose`) once a product is
  * accepted. The sheet can be left at any time: a search is then dropped, and
  * an accept on its way still reaches `onChange`.
+ *
+ * With `onSuggested` (Search again, on the Products page) AI ranks what is
+ * found: its picks come first and replace the ingredient's suggestions, which
+ * `onSuggested` gets.
  */
 export function FindProductSheet({
   open,
   onClose,
+  finalFocus,
   ...body
-}: { open: boolean; onClose: () => void; ingredient: ProductFood } & ProductHost) {
+}: { open: boolean; finalFocus?: RefObject<HTMLElement | null> } & FinderProps) {
   const t = useT()
   // A fresh search each time the sheet opens.
   const [opened, setOpened] = useState({ open, count: 0 })
   if (open !== opened.open) setOpened({ open, count: opened.count + (open ? 1 : 0) })
   const phraseRef = useRef<HTMLInputElement>(null)
   return createPortal(
-    <Sheet open={open} onClose={onClose} title={t('products.search.title')} fullScreen initialFocus={phraseRef}>
+    <Sheet open={open} onClose={onClose} title={t('products.search.title')} fullScreen initialFocus={phraseRef} finalFocus={finalFocus}>
       <Finder key={opened.count} phraseRef={phraseRef} onClose={onClose} {...body} />
     </Sheet>,
     document.body,
   )
 }
 
+type FinderProps = {
+  ingredient: ProductFood
+  onClose: () => void
+  onSuggested?: (ingredient: Ingredient) => void
+} & ProductHost
+
 function Finder({
   ingredient,
   onClose,
+  onSuggested,
   phraseRef,
   ...host
-}: { ingredient: ProductFood; onClose: () => void; phraseRef: RefObject<HTMLInputElement | null> } & ProductHost) {
+}: { phraseRef: RefObject<HTMLInputElement | null> } & FinderProps) {
   const t = useT()
   const [phrase, setPhrase] = useState(ingredient.name.slice(0, MAX_PHRASE))
   const [phraseError, setPhraseError] = useState<string>()
-  const { search, start, stop } = useStoreSearch()
+  const { search, start, stop } = useStoreSearch(onSuggested ? { ingredientId: ingredient.id, onSuggested, onDeleted: () => void host.onReread() } : null)
   const { busy, write } = useProductWrite(host)
   const questionsFor = useAcceptQuestions(ingredient)
   // The hit whose questions are shown, and the one last tried with what came of it.
-  const [asked, setAsked] = useState<ProductHit | null>(null)
-  const [tried, setTried] = useState<{ hit: ProductHit; failure: WriteFailure | null } | null>(null)
-  const listRef = useRef<HTMLUListElement>(null)
+  const [asked, setAsked] = useState<Candidate | null>(null)
+  const [tried, setTried] = useState<{ hit: Candidate; failure: WriteFailure | null } | null>(null)
+  const resultsRef = useRef<HTMLDivElement>(null)
   const backTo = useRef<string | null>(null)
   const here = useRef(true)
   const headId = useId()
+  const picksId = useId()
 
   useEffect(() => {
     here.current = true
@@ -89,7 +103,7 @@ function Finder({
   // Back from the questions: focus returns to the hit they were about.
   useEffect(() => {
     if (asked || backTo.current === null) return
-    const row = [...(listRef.current?.children ?? [])].find((li) => (li as HTMLElement).dataset.hit === backTo.current)
+    const row = [...(resultsRef.current?.querySelectorAll<HTMLElement>('[data-hit]') ?? [])].find((li) => li.dataset.hit === backTo.current)
     ;(row?.querySelector('button') ?? row?.querySelector('a'))?.focus()
     backTo.current = null
   }, [asked])
@@ -104,7 +118,7 @@ function Finder({
     void start(wanted)
   }
 
-  function choose(hit: ProductHit) {
+  function choose(hit: Candidate) {
     if (busy) return
     const { unit, current } = questionsFor(hit)
     if (!unit && !current) return void accept(hit, NO_QUESTIONS)
@@ -112,7 +126,7 @@ function Finder({
     setAsked(hit)
   }
 
-  async function accept(hit: ProductHit, answers: AcceptAnswers) {
+  async function accept(hit: Candidate, answers: AcceptAnswers) {
     if (busy) return
     setTried({ hit, failure: null })
     const failure = await write(() => acceptCall(ingredient, hit, answers), { stored: acceptStored(hit, answers) })
@@ -129,6 +143,40 @@ function Finder({
 
   const accepted = new Set(ingredient.products.filter((p) => p.status === 'accepted').map((p) => p.store_id))
   const failure = tried?.failure ?? null
+  const ranking = search.state === 'found' ? search.ranking : null
+  const picked = new Set(ranking?.picks.map((p) => p.store_id))
+  const others = search.state === 'found' ? search.hits.filter((hit) => !picked.has(hit.store_id)) : []
+
+  const row = (hit: Candidate) => {
+    const mine = tried?.hit.store_id === hit.store_id
+    return (
+      <li key={hit.store_id} className="prod-row prod-hit" data-hit={hit.store_id}>
+        <div className="prod-about">
+          <ProductName product={hit} />
+          <ProductFacts product={hit} />
+        </div>
+        {accepted.has(hit.store_id) ? (
+          <span className="prod-done">{t('products.accepted')}</span>
+        ) : (
+          <Button
+            small
+            aria-label={t('products.acceptOf', { name: hit.name })}
+            aria-busy={busy && mine}
+            aria-disabled={busy}
+            onClick={() => choose(hit)}
+          >
+            {t('products.accept')}
+          </Button>
+        )}
+        {mine && !asked ? (
+          <div className="prod-notes">
+            <Accepting busy={busy} />
+            <WriteAlert failure={failure} />
+          </div>
+        ) : null}
+      </li>
+    )
+  }
 
   return (
     <>
@@ -136,7 +184,7 @@ function Finder({
         <form role="search" className="prod-search" noValidate onSubmit={submit}>
           <Field
             label={t('products.search.label')}
-            hint={t('products.search.hint', { name: ingredient.name })}
+            hint={`${t('products.search.hint', { name: ingredient.name })}${onSuggested && ingredient.products.some((p) => p.status === 'suggested') ? ` ${t('products.search.replaces')}` : ''}`}
             error={phraseError}
             className="prod-search-field"
           >
@@ -158,13 +206,13 @@ function Finder({
               />
             )}
           </Field>
-          <Button type="submit" variant="primary">
+          <Button type="submit" variant="primary" aria-busy={search.state === 'searching' && !!onSuggested}>
             {t('products.search.submit')}
           </Button>
         </form>
 
         <div className="prod-status" role="status">
-          {search.state === 'searching' ? <Searching key={search.phrase} /> : null}
+          {search.state === 'searching' ? <Searching key={search.phrase} suggesting={!!onSuggested} /> : null}
           {search.state === 'found' ? (
             <p>
               {search.hits.length === 0
@@ -175,7 +223,7 @@ function Finder({
             </p>
           ) : null}
         </div>
-        {search.state === 'searching' ? (
+        {search.state === 'searching' && !onSuggested ? (
           <Button
             variant="text-plain"
             onClick={() => {
@@ -191,7 +239,7 @@ function Finder({
             <p className="prod-alert" role="alert">
               {t(`products.failure.${search.failure}`)}
             </p>
-            {search.failure === 'store_not_configured' ? null : (
+            {search.failure === 'store_not_configured' || search.failure === 'deleted' ? null : (
               <Button
                 onClick={() => {
                   void start(search.phrase)
@@ -204,45 +252,31 @@ function Finder({
           </div>
         ) : null}
 
-        {search.state === 'found' && search.hits.length > 0 ? (
-          <>
-            <h3 id={headId} className="visually-hidden">
-              {t('products.search.results')}
-            </h3>
-            <ul ref={listRef} className="prod-list" aria-labelledby={headId}>
-              {search.hits.map((hit) => {
-                const mine = tried?.hit.store_id === hit.store_id
-                return (
-                  <li key={hit.store_id} className="prod-row prod-hit" data-hit={hit.store_id}>
-                    <div className="prod-about">
-                      <ProductName product={hit} />
-                      <ProductFacts product={hit} />
-                    </div>
-                    {accepted.has(hit.store_id) ? (
-                      <span className="prod-done">{t('products.accepted')}</span>
-                    ) : (
-                      <Button
-                        small
-                        aria-label={t('products.acceptOf', { name: hit.name })}
-                        aria-busy={busy && mine}
-                        aria-disabled={busy}
-                        onClick={() => choose(hit)}
-                      >
-                        {t('products.accept')}
-                      </Button>
-                    )}
-                    {mine && !asked ? (
-                      <div className="prod-notes">
-                        <Accepting busy={busy} />
-                        <WriteAlert failure={failure} />
-                      </div>
-                    ) : null}
-                  </li>
-                )
-              })}
-            </ul>
-          </>
+        {ranking && search.state === 'found' && search.hits.length > 0 && ranking.picks.length === 0 ? (
+          <p className="prod-text">{t(`products.search.unranked.${ranking.reason ?? 'noPick'}`)}</p>
         ) : null}
+        <div ref={resultsRef} className="prod-results">
+          {ranking && ranking.picks.length > 0 ? (
+            <>
+              <h3 id={picksId} className="prod-suggested-title">
+                {t('products.suggested')}
+              </h3>
+              <ul className="prod-list" aria-labelledby={picksId}>
+                {ranking.picks.map(row)}
+              </ul>
+            </>
+          ) : null}
+          {others.length > 0 ? (
+            <>
+              <h3 id={headId} className={picked.size > 0 ? 'prod-suggested-title' : 'visually-hidden'}>
+                {t(picked.size > 0 ? 'products.search.others' : 'products.search.results')}
+              </h3>
+              <ul className="prod-list" aria-labelledby={headId}>
+                {others.map(row)}
+              </ul>
+            </>
+          ) : null}
+        </div>
       </div>
       {asked ? (
         <AcceptQuestions
@@ -263,12 +297,12 @@ function Finder({
 }
 
 /** "Searching Mathem…", and after a while that it can take long. */
-function Searching() {
+function Searching({ suggesting }: { suggesting: boolean }) {
   const t = useT()
   const [slow, setSlow] = useState(false)
   useEffect(() => {
     const timer = setTimeout(() => setSlow(true), SLOW)
     return () => clearTimeout(timer)
   }, [])
-  return <p className="prod-searching">{slow ? t('products.search.slow') : t('products.search.searching')}</p>
+  return <p className="prod-searching">{slow ? t(suggesting ? 'products.search.slowSuggest' : 'products.search.slow') : t('products.search.searching')}</p>
 }

@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type RefObject } from 'rea
 import { api } from '../../../api/client'
 import type { Attribute, Ingredient, IngredientProduct } from '../../../api/types'
 import { shortDay } from '../../../dates'
-import { isAccepted, packCount, priceUse, unitToAsk } from '../../../products'
+import { isAccepted, priceUse, unitToAsk } from '../../../products'
 import { useStoreConfigured } from '../../hooks/useStoreConfigured'
 import { useUnits } from '../../hooks/useUnits'
 import { useLocale, useT } from '../../i18n/i18n'
@@ -21,6 +21,7 @@ import {
 import { FindProductSheet } from './FindProductSheet'
 import { ProductConversion } from './ProductConversion'
 import { ProductFacts, ProductName } from './ProductFacts'
+import { usePieceWords } from './pieceWords'
 import { RemoveProduct } from './RemoveProduct'
 import { SectionHead } from './SectionHead'
 import { useProductWrite, type Aftermath, type ProductHost, type WriteFailure } from './useProductWrite'
@@ -348,7 +349,7 @@ function Units({
   const own = ingredient.unit
   const { conversion } = product
   const use = units.units.length > 0 ? priceUse(units, ingredient, product, conversion) : null
-  const count = use?.kind === 'piece' ? packCount(units.ratio, product, use.unit) : null
+  const pieceMeans = usePieceWords()
   return (
     <>
       {conversion ? (
@@ -364,7 +365,7 @@ function Units({
           <span>
             {use.own
               ? t('products.pieceIsOwn')
-              : `${t('products.piece', { unit: use.unit, factor: use.factor, own })} ${count !== null ? t('products.pieceCounted', { n: count }) : t('products.pieceMeans')}`}
+              : `${t('products.piece', { unit: use.unit, factor: use.factor, own })} ${pieceMeans(product, use.unit)}`}
           </span>{' '}
           {use.fix && !conversion ? (
             <Button

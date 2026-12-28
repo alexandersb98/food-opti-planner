@@ -56,7 +56,9 @@
 /* ---------- the search ---------- */
 .prod-find { display: grid; justify-items: start; gap: var(--s3); padding-bottom: var(--s5); }
 .prod-find[hidden] { display: none; }
-.prod-find > .prod-list, .prod-find > .prod-search { width: 100%; }
+.prod-find > .prod-results, .prod-find > .prod-search { width: 100%; }
+.prod-results .prod-suggested-title { margin-bottom: var(--s2); }
+.prod-results .prod-list + .prod-suggested-title { margin-top: var(--s5); }
 .prod-search { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; column-gap: var(--s3); }
 /* the button stands on the field's line, not under its hint */
 .prod-search-field { display: contents; }

@@ -9,14 +9,15 @@ test('the Contents pages in order, numbered from 1', () => {
     [4, 'recipes'],
     [5, 'archive'],
     [6, 'ingredients'],
-    [7, 'attributes'],
-    [8, 'tags'],
-    [9, 'settings'],
+    [7, 'products'],
+    [8, 'attributes'],
+    [9, 'tags'],
+    [10, 'settings'],
   ])
 })
 
 test('each page has its route and its message keys', () => {
-  expect(registry.map(({ path }) => path)).toEqual(['/', '/plan/schedule', '/plans/new', '/recipes', '/plans', '/ingredients', '/attributes', '/tags', '/settings'])
+  expect(registry.map(({ path }) => path)).toEqual(['/', '/plan/schedule', '/plans/new', '/recipes', '/plans', '/ingredients', '/products', '/attributes', '/tags', '/settings'])
   expect(registryPage('menu')).toMatchObject({
     title: 'shell.pages.menu.title',
     description: 'shell.pages.menu.description',
