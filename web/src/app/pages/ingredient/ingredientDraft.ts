@@ -8,7 +8,7 @@ import { preferencesStore, preferredUnit } from '../../stores/preferences'
 // pure functions: the draft an ingredient (or a new one) starts as, the
 // check before a save, and the server's refusal put on the fields.
 
-/** The fields as typed; values by attribute id, empty or missing when not typed. */
+/** The fields as typed; values by attribute id, empty or missing when unknown (0 is a value). */
 export interface Draft {
   name: string
   unit: string
@@ -69,7 +69,7 @@ export function checkDraft(
   if (!fields.basis || !(Number(fields.basis) > 0)) errors.basis = t('ingredients.basisInvalid')
   for (const attribute of attributes) {
     const typed = draft.values[attribute.id]?.trim() ?? ''
-    if (typed === '') continue // empty means 0
+    if (typed === '') continue // empty means unknown, which is not 0
     const value = typedNumber(typed)
     if (value === null) errors.values[attribute.id] = t('ingredients.numberInvalid')
     else fields.values.push({ attribute_id: attribute.id, value })

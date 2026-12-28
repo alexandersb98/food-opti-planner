@@ -275,15 +275,16 @@ def test_an_ordinary_ingredient_may_still_change_to_dl(client, catalog):
     assert preview(client, body, "dl")["refusal"] is None
 
 
-def test_editing_a_value_keeps_the_other_source_values_and_emptying_one_removes_its_row(data_client):
+def test_editing_a_value_keeps_the_other_source_values_and_emptying_one_leaves_it_blank(data_client):
     made_attributes = map_columns(data_client)
     made = add(data_client).json()
     energy, protein, vitamin = (made_attributes[k] for k in ("ENERC:kcal", "PROT", "VITD"))
     values = [{"attribute_id": energy, "value": "1"}, {"attribute_id": protein, "value": "13.5"}]
     assert put(data_client, made, values=values).status_code == 200
     stored = source_values(data_client, made["id"])
-    assert stored == {energy: Decimal("1627.576"), protein: Decimal("13.5")}  # vitamin D's row went with its value
-    assert vitamin not in stored
+    assert stored == {energy: Decimal("1627.576"), protein: Decimal("13.5"), vitamin: Decimal(0)}
+    answered = data_client.get(f"/api/ingredients/{made['id']}").json()
+    assert (answered["values"], answered["updated_values"]) == (sorted(values, key=lambda v: v["attribute_id"]), [])
 
 
 def test_creating_an_ordinary_ingredient_has_no_link(client):

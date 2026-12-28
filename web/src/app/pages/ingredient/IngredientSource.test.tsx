@@ -215,22 +215,21 @@ test('Accept posts once, the note goes, the fields take the new values and what 
   await waitFor(() => expect(saving.sent).toEqual([expect.objectContaining({ name: 'Typed before' })]))
 })
 
-test('Keep mine posts keep, the note goes, the fields stay and 0 goes where there was no value', async () => {
-  const { posts, route } = answerRoute({ ...linkedOats, values: [...oats.values, { attribute_id: 3, value: '0' }] })
+test('Keep mine posts keep, the note goes, the fields stay and a blank stays blank', async () => {
+  const { posts, route } = answerRoute(linkedOats)
   const saving = saveRoute()
   const page = await open(withUpdates, { ...route, ...saving.route })
   await page.user.click(screen.getByRole('button', { name: 'Keep mine' }))
   await waitFor(() => expect(banner()).toBeNull())
   expect(posts).toEqual([{ answer: 'keep' }])
-  expect([box('Protein').value, box('Fat').value]).toEqual(['16.9', '0'])
+  expect([box('Protein').value, box('Fat').value]).toEqual(['16.9', ''])
   await page.user.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(saving.sent).toHaveLength(1))
-  const [body] = saving.sent as { values: unknown[] }[]
-  expect(body.values).toContainEqual({ attribute_id: 3, value: '0' })
+  expect(saving.sent).toEqual([expect.objectContaining({ values: oats.values })])
 })
 
 test('Keep mine does not overwrite a value typed for an attribute that had none', async () => {
-  const { route } = answerRoute({ ...linkedOats, values: [...oats.values, { attribute_id: 3, value: '0' }] })
+  const { route } = answerRoute(linkedOats)
   const page = await open(withUpdates, route)
   await type(page, 'Fat', '2.5')
   await page.user.click(screen.getByRole('button', { name: 'Keep mine' }))

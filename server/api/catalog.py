@@ -63,10 +63,11 @@ class References:
         self.errors.append(FieldError(loc=["body", *loc], type=error_type, msg=msg))
 
 
-def count_by(db: Session, column: ColumnElement[int]) -> dict[int, int]:
-    """How many rows have each value of `column`, by value: given a foreign
-    key, how many rows use each row it points to. For the delete warnings."""
-    return dict(db.execute(select(column, func.count()).group_by(column)).all())
+def count_by(db: Session, column: ColumnElement[int], *where: ColumnElement[bool]) -> dict[int, int]:
+    """How many rows (that meet `where`) have each value of `column`, by value:
+    given a foreign key, how many rows use each row it points to. For the
+    delete warnings."""
+    return dict(db.execute(select(column, func.count()).where(*where).group_by(column)).all())
 
 
 def commit_named(db: Session, row: models.Base, what: str) -> None:

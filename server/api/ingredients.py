@@ -57,8 +57,8 @@ class IngredientFields(BaseModel):
     ]
     # Values are typed per this many units ("per 100 g").
     basis: Annotated[Number, Field(gt=0)]
-    # Only the values typed in, at most one per attribute; any other
-    # attribute counts as 0.
+    # Only the values typed in, at most one per attribute. An attribute left
+    # out is blank: its value is missing, which is not 0.
     values: list[IngredientValue]
     tag_ids: list[int]
 
@@ -176,7 +176,11 @@ def _response(
         name=ingredient.name,
         unit=ingredient.unit,
         basis=ingredient.basis,
-        values=[IngredientValue(attribute_id=v.attribute_id, value=v.value) for v in ingredient.values],
+        values=[
+            IngredientValue(attribute_id=v.attribute_id, value=v.value)
+            for v in ingredient.values
+            if v.value is not None
+        ],
         tag_ids=[tag.id for tag in ingredient.tags],
         recipe_count=recipe_counts.get(ingredient.id, 0),
         source=_source(ingredient),
@@ -214,20 +218,23 @@ def _fill(ingredient: models.Ingredient, body: IngredientFields, db: DbSession) 
         ingredient.name = body.name
         ingredient.unit = body.unit
         ingredient.basis = body.basis
-        by_attribute = {v.attribute_id: v for v in ingredient.values}
-        ingredient.values = [
-            _value(by_attribute.get(v.attribute_id), v)
-            for v in sorted(body.values, key=lambda v: v.attribute_id)
-        ]
+        ingredient.values = _values(ingredient.values, body.values)
         ingredient.tags = [tags[tag_id] for tag_id in sorted(set(body.tag_ids))]
 
 
-def _value(stored: models.IngredientValue | None, fields: IngredientValue) -> models.IngredientValue:
-    # A stored value is changed rather than replaced, as its primary key stays.
-    if stored is None:
-        return models.IngredientValue(attribute_id=fields.attribute_id, value=fields.value)
-    stored.value = fields.value
-    return stored
+def _values(stored: list[models.IngredientValue], typed: list[IngredientValue]) -> list[models.IngredientValue]:
+    """The rows after a save. A stored row is changed rather than replaced, as
+    its primary key stays. One left out is blanked if it remembers an answered
+    source number, so the same number is not offered again; else it goes."""
+    rows = {v.attribute_id: v for v in stored if v.source_value is not None}
+    for row in rows.values():
+        row.value = None
+    by_attribute = {v.attribute_id: v for v in stored}
+    for fields in typed:
+        row = by_attribute.get(fields.attribute_id) or models.IngredientValue(attribute_id=fields.attribute_id)
+        row.value = fields.value
+        rows[fields.attribute_id] = row
+    return [rows[attribute_id] for attribute_id in sorted(rows)]
 
 
 @router.get("")
@@ -326,10 +333,12 @@ def create_from_source(body: IngredientFromSource, db: DbSession) -> Ingredient:
 @router.post("/{ingredient_id}/unlink", responses=NOT_FOUND)
 def unlink_ingredient(ingredient_id: int, db: DbSession) -> Ingredient:
     """Cut the link to the source food and forget the source's numbers. The
-    values, tags and basis stay. An unlinked ingredient is answered as it is."""
+    values, tags and basis stay; a blank has nothing left to remember, so its
+    row goes. An unlinked ingredient is answered as it is."""
     ingredient = get_or_404(db, models.Ingredient, ingredient_id, "ingredient")
     ingredient.source_food_id = None
     ingredient.source_food = None
+    ingredient.values = [v for v in ingredient.values if v.value is not None]
     for value in ingredient.values:
         value.source_value = None
     db.commit()

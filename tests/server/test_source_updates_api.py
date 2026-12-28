@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from server import models
 from server.source_loader import load_file, read_file
 
-from .conftest import Catalog
+from .conftest import Catalog, fixed_portion_recipe, schedule
 from .data_source_files import test_source, write
 from .test_ingredients_from_source import add, food_id, map_columns, source_values
 
@@ -112,7 +112,9 @@ def test_keep_leaves_the_values_and_the_banner_returns_only_on_the_next_change(d
     assert [u["new_value"] for u in read(data_client, ingredient["id"])["updated_values"]] == ["14"]
 
 
-def test_keep_makes_a_zero_row_where_there_was_none_and_a_put_without_it_brings_the_banner_back(data_client):
+def kept_blank(data_client):
+    """TEST Oats with Energy mapped after the add and answered with Keep mine:
+    the ingredient as answered and the Protein and Energy attribute ids."""
     made = map_columns(data_client, {"PROT": ("Protein", "g")})
     ingredient = add(data_client).json()
     columns = {c["key"]: c["id"] for c in data_client.get("/api/data-sources/testsource").json()["columns"]}
@@ -122,12 +124,82 @@ def test_keep_makes_a_zero_row_where_there_was_none_and_a_put_without_it_brings_
         {"attribute_id": energy, "value": None, "new_value": "389"}
     ]
     body = answer(data_client, ingredient["id"], "keep").json()
-    assert values_of(body) == {made["PROT"]: "13.5", energy: "0"}
-    assert body["updated_values"] == []
-    kept = {**body, "values": [dict(v) for v in body["values"]]}
-    assert data_client.put(f"/api/ingredients/{ingredient['id']}", json=kept).json()["updated_values"] == []
-    without = {**kept, "values": [v for v in kept["values"] if v["attribute_id"] != energy]}
-    assert [u["attribute_id"] for u in data_client.put(f"/api/ingredients/{ingredient['id']}", json=without).json()["updated_values"]] == [energy]
+    return body, made["PROT"], energy
+
+
+def test_keep_on_a_blank_leaves_it_blank_and_saving_the_form_keeps_it_so(data_client):
+    body, protein, energy = kept_blank(data_client)
+    url = f"/api/ingredients/{body['id']}"
+    for answered in (body, data_client.put(url, json=body).json(), read(data_client, body["id"])):
+        assert values_of(answered) == {protein: "13.5"}
+        assert answered["updated_values"] == []
+    assert source_values(data_client, body["id"])[energy] == Decimal(389)
+
+
+def test_a_later_change_in_the_source_asks_again_for_a_kept_blank(data_client):
+    body, protein, energy = kept_blank(data_client)
+    change_source(data_client, "ENERC:kcal", "400")
+    assert read(data_client, body["id"])["updated_values"] == [
+        {"attribute_id": energy, "value": None, "new_value": "400"}
+    ]
+    accepted = answer(data_client, body["id"], "accept").json()
+    assert values_of(accepted) == {protein: "13.5", energy: "400"}
+    assert accepted["updated_values"] == []
+
+
+def test_a_kept_blank_can_be_typed_in_later(data_client):
+    body, protein, energy = kept_blank(data_client)
+    typed = {**body, "values": [*body["values"], {"attribute_id": energy, "value": "0"}]}
+    saved = data_client.put(f"/api/ingredients/{body['id']}", json=typed).json()
+    assert values_of(saved) == {protein: "13.5", energy: "0"}
+    assert saved["updated_values"] == []
+
+
+def test_clearing_a_copied_value_leaves_it_blank_without_an_update(data_client):
+    ingredient, made = linked(data_client)
+    cleared = {**ingredient, "values": [v for v in ingredient["values"] if v["attribute_id"] != made["PROT"]]}
+    saved = data_client.put(f"/api/ingredients/{ingredient['id']}", json=cleared).json()
+    assert values_of(saved) == {made["ENERC:kcal"]: "389"}
+    assert saved["updated_values"] == []
+
+
+def test_unlink_removes_the_kept_blanks(data_client):
+    body, protein, _ = kept_blank(data_client)
+    response = data_client.post(f"/api/ingredients/{body['id']}/unlink")
+    assert response.status_code == 200, response.text
+    assert values_of(response.json()) == {protein: "13.5"}
+    assert source_values(data_client, body["id"]) == {protein: None}
+
+
+def test_a_blank_is_not_counted_on_its_attribute(data_client):
+    _, protein, energy = kept_blank(data_client)
+    counts = {a["id"]: a["ingredient_count"] for a in data_client.get("/api/attributes").json()}
+    assert counts == {protein: 1, energy: 0}
+
+
+def test_an_attributes_unit_change_leaves_a_blank_blank_and_converts_its_source_number(data_client):
+    body, protein, energy = kept_blank(data_client)
+    preview = data_client.post(f"/api/attributes/{energy}/unit-change", json={"unit": "kJ"}).json()
+    assert preview["counts"] == {"ingredient_values": 0, "source_values": 1, "goals": 0}
+    changed = data_client.put(f"/api/attributes/{energy}", json={"name": "Energy", "unit": "kJ", "decimals": 0})
+    assert changed.status_code == 200, changed.text
+    after = read(data_client, body["id"])
+    assert values_of(after) == {protein: "13.5"}
+    assert after["updated_values"] == []
+    assert source_values(data_client, body["id"])[energy] == Decimal("1627.576")
+
+
+def test_a_blank_adds_nothing_to_a_recipes_totals_and_to_a_plan(data_client):
+    body, _, energy = kept_blank(data_client)
+    catalog = Catalog(data_client)
+    milk = catalog.ingredient("Milk", values={energy: "64"})
+    recipe = fixed_portion_recipe(catalog, "Porridge", {body["id"]: "60", milk: "200"}, "1")
+    [listed] = [r for r in data_client.get("/api/recipes").json() if r["id"] == recipe]
+    assert [t["value"] for t in listed["totals"]] == ["8", "128"]
+    schedule(data_client, days=1, meals=[{"name": "Lunch"}], skips=[], minimums=[], solve_time_limit=10)
+    outcome = data_client.post("/api/plan/solve", json={"solve_id": "s1"}).json()
+    assert outcome["failure"] is None
+    assert outcome["plan"]["day_totals"] == [["8", "128"]]
 
 
 def test_a_column_mapped_later_is_offered_and_accept_makes_the_row(data_client):

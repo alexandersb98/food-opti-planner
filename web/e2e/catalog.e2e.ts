@@ -784,8 +784,8 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   // Updated values: two ingredients from TEST Oats have no note. Mapping TEST
   // Protein afterwards (a new attribute, made from the column) gives them a
   // value they never had: the list counts them and filters them. Accept
-  // copies the number, Keep mine keeps the ingredient without it, as an
-  // explicit 0; neither note returns.
+  // copies the number, Keep mine keeps the ingredient without it;
+  // neither note returns.
   const updatedNote = page.getByRole('status', { name: 'Updated values available' })
   for (const name of ['Linked A', 'Linked B']) {
     await addFromSource()
@@ -821,12 +821,12 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   await entry('Linked B').click()
   await updatedNote.getByRole('button', { name: 'Keep mine' }).click()
   await expect(updatedNote).toHaveCount(0)
-  await expect(page.getByRole('textbox', { name: 'Protein' })).toHaveValue('0')
+  await expect(page.getByRole('textbox', { name: 'Protein' })).toHaveValue('')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(title(page)).toHaveText('Ingredients')
   await entry('Linked B').click()
   await page.reload()
-  await expect(page.getByRole('textbox', { name: 'Protein' })).toHaveValue('0')
+  await expect(page.getByRole('textbox', { name: 'Protein' })).toHaveValue('')
   await expect(updatedNote).toHaveCount(0)
   await page.getByRole('link', { name: 'Back to Ingredients' }).click()
   await expect(page.getByRole('button', { name: /Only with updated values/ })).toHaveCount(0)

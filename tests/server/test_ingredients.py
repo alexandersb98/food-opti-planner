@@ -61,6 +61,17 @@ def test_values_read_back_exactly_as_typed(client, catalog, typed, answered):
     assert stored["values"][0]["value"] == answered
 
 
+def test_a_typed_0_is_answered_and_a_blank_is_left_out(client, catalog):
+    energy, protein = catalog.attribute(), catalog.attribute("Protein", "g", 1)
+    both = [{"attribute_id": energy, "value": "0"}, {"attribute_id": protein, "value": "5"}]
+    created = create(client, values=both)
+    assert created["values"] == both
+    saved = client.put(f"/api/ingredients/{created['id']}", json={**created, "values": both[:1]}).json()
+    assert saved["values"] == both[:1]
+    counts = {a["id"]: a["ingredient_count"] for a in client.get("/api/attributes").json()}
+    assert counts == {energy: 1, protein: 0}
+
+
 @pytest.mark.parametrize("typed", ["0.000001", "1", "2.5", "100", "999999999.999999"])
 def test_the_basis_reads_back_exactly_as_typed(client, typed):
     created = create(client, basis=typed)

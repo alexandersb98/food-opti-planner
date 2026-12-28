@@ -59,13 +59,13 @@ def library_tags(tags: Sequence[models.Tag]) -> LibraryTags:
 
 def ingredient(row: models.Ingredient, names: Mapping[str, str] | None = None) -> Ingredient:
     """Values are typed per `basis` units ("per 100 g"); the library's are per
-    one unit, so each is divided by the basis. An attribute with no value is
-    left out, which the library counts as 0. Tag names go through `names`
-    (`LibraryTags.names`) when given, else stay as stored."""
+    one unit, so each is divided by the basis. An attribute whose value is
+    missing or blank is left out, which the library counts as 0. Tag names go
+    through `names` (`LibraryTags.names`) when given, else stay as stored."""
     return Ingredient(
         name=row.name,
         unit=row.unit,
-        attributes={v.attribute.name: v.value / row.basis for v in row.values},
+        attributes={v.attribute.name: v.value / row.basis for v in row.values if v.value is not None},
         tags=frozenset((names or {}).get(tag.name, tag.name) for tag in row.tags),
     )
 
