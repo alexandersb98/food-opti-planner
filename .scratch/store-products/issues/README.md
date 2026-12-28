@@ -100,6 +100,7 @@ Names that more than one ticket uses. The owning ticket creates them exactly lik
 - `search(store, phrase)`: the first 20 hits. `save_hit(db, store_key, hit) -> Product`: the hit's product, made if it is new; the hit fills it only as long as its page was never read. `apply_page(db, product, page)`: a fetched page in place of all the product had, with `fetched_at` set and `removed_at` cleared. The caller commits.
 - `write(db, change)`: runs `change()` and commits, again if a constraint refused it. `locked_ingredient(db, id)`: the ingredient with its row locked, or `NoSuchRow`. `set_conversion(ingredient, match, Conversion(unit, factor) | None)`, or `Refused`. Whoever writes a match's conversion locks the ingredient first, in the same transaction; an ingredient's unit change does too.
 - In `server/api/products.py`: `ActiveStore`, the route parameter that answers 503 when Mathem is off. The store's failures answer 502 with the type `store_unreachable`, `store_blocked` or `store_unreadable`.
+- A conversion goes with `ingredient_unit`, the ingredient's own unit when it was typed (422 without it). If the unit is another one by now, the answer is 409 `unit_changed` and nothing is stored (07).
 - `Ingredient.products` in the API: the accepted matches, the default first, then the suggested by rank (`server/api/product_answers.py`).
 
 **Value rule (06),** `server/values_in_use.py`

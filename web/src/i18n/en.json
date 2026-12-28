@@ -1083,7 +1083,7 @@
       "conversionLead": "The app can’t convert {unit} to {own}, so this product’s price can’t be used yet. How many {own} is 1 {unit}?",
       "conversionHint": "Used for this product only. Leave it empty if you don’t know: the price is then not used.",
       "suggestedHint": "The number is a suggestion: check it. It is used for this product only.",
-      "default": "{current} is the default now. Only the default’s price and nutrition count.",
+      "default": "{current} is the default now. Only the default’s price and nutrition count. Should this product take over?",
       "keep": "Keep the default",
       "switch": "Make this the default"
     },
