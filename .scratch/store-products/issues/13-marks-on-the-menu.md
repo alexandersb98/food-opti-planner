@@ -27,7 +27,7 @@ Status: done
 - The average's list is titled "Cost a day: 5 kr", so that it isn't taken for the total's.
 - **With the owner, as for recipes:** a plan made while no ingredient had a product says "all generic" on every total. The Menu adds no condition of its own: when it is said is `allGeneric` in `TotalMark.tsx`. To hide it for such a plan, `planMarks` is the place to leave the generic ones out; it would need to know whether any item of the plan has a `product`.
 - **No "0 kr" where nothing is known:** `nothingKnown` in `totals.ts` says when (something is missing, no product counts, the total is 0), for `TotalMark` and for the two places without marks. A dish's margin then prints "– kr" ("unpriced" or "missing" to a screen reader). The colophon's large figure is the first attribute that something is known of, and is left out if there is none. On a new installation Cost is the first attribute, so this is the normal case. A partly priced figure is not marked in either place.
-- **Left as it is:** an average that rounds to 0 while a small part of it is generic reads "0 kr · 1 generic". Rare.
+- **Left as it is:** an average can round to 0 while a small generic part exists. Without any product, and with something missing, the average then shows only the count ("2 unpriced"), though the total beside it has an amount. Rare.
 - **For ticket 17:** `npm run sample-data` refuses a backend started with `STORE_FAKE=true` on an empty database, as the Cost attribute made at the start counts as a catalogue row. Start without it, add the sample data, then start again with it.
 
 **Checks**
