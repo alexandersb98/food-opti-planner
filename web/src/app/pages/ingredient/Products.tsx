@@ -348,6 +348,12 @@ function Units({
   const own = ingredient.unit
   const { conversion } = product
   const use = units.units.length > 0 ? priceUse(units, ingredient, product, conversion) : null
+  // A conversion helps when the product has a unit and the ingredient's own is
+  // what it lacks. One that helps with both is offered once, after both.
+  const found = problems(ingredient, attributes, product, use).map((problem) => ({
+    ...problem,
+    unit: problem.from && problem.to === own ? unitToAsk(units, problem.from, own) : null,
+  }))
   const count = use?.kind === 'piece' ? packCount(units.ratio, product, use.unit) : null
   return (
     <>
@@ -377,26 +383,22 @@ function Units({
           ) : null}
         </p>
       ) : null}
-      {problems(ingredient, attributes, product, use).map(({ what, from, to }) => {
-        // A conversion helps when the product has a unit and the ingredient's own is what it lacks.
-        const unit = from && to === own ? unitToAsk(units, from, own) : null
-        return (
-          <div key={what} className="prod-problem">
-            <p className="prod-warning">{from ? t(`products.${what}Unused`, { from, to }) : t('products.priceNoUnit')}</p>
-            {unit === null ? null : conversion ? (
-              <p className="prod-quiet">{t('products.underConversions', { unit, own })}</p>
-            ) : (
-              <Button
-                variant="text"
-                aria-label={t('products.addConversionOf', { unit, own, name: product.name })}
-                onClick={() => onConvert(unit)}
-              >
-                {t('products.addConversion', { unit, own })}
-              </Button>
-            )}
-          </div>
-        )
-      })}
+      {found.map(({ what, from, to, unit }, i) => (
+        <div key={what} className="prod-problem">
+          <p className="prod-warning">{from ? t(`products.${what}Unused`, { from, to }) : t('products.priceNoUnit')}</p>
+          {unit === null || found.slice(i + 1).some((later) => later.unit === unit) ? null : conversion ? (
+            <p className="prod-quiet">{t('products.underConversions', { unit, own })}</p>
+          ) : (
+            <Button
+              variant="text"
+              aria-label={t('products.addConversionOf', { unit, own, name: product.name })}
+              onClick={() => onConvert(unit)}
+            >
+              {t('products.addConversion', { unit, own })}
+            </Button>
+          )}
+        </div>
+      ))}
     </>
   )
 }

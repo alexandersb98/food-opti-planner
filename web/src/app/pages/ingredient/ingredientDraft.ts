@@ -5,6 +5,7 @@ import type { Ratio } from '../../../lineUnits'
 import { typedNumber } from '../../../numbers'
 import { rounded } from '../../../totals'
 import type { Translate } from '../../../translator'
+import type { Catalogue } from '../../stores/units'
 import { preferencesStore, preferredUnit } from '../../stores/preferences'
 
 // The ingredient form's fields as typed, and what is wrong with them, as
@@ -64,8 +65,15 @@ export function startDraft(ingredient: Ingredient | null, initialName: string | 
  * needs another basis: 100 g is 0.1 once kg is stored. A unit that wasn't
  * edited goes along to the new one if it converts. If it doesn't (g, and now
  * st is stored), the draft keeps its unit, which then differs from the stored
- * one, so that saving asks about the change of unit first. */
-export function followStored(draft: Draft, before: Ingredient | null, after: Ingredient, ratio: Ratio): Draft {
+ * one, so that saving asks about the change of unit first. Without the unit
+ * catalogue (it could not be loaded) nobody can tell the basis in a new stored
+ * unit: the draft takes that unit with an empty basis, to be typed again. */
+export function followStored(
+  draft: Draft,
+  before: Ingredient | null,
+  after: Ingredient,
+  { units, ratio }: Pick<Catalogue, 'units' | 'ratio'>,
+): Draft {
   const old = startDraft(before, undefined)
   const now = startDraft(after, undefined)
   const ids = Object.keys({ ...draft.values, ...old.values, ...now.values }).map(Number)
@@ -81,6 +89,7 @@ export function followStored(draft: Draft, before: Ingredient | null, after: Ing
   if (!unitEdited && draft.basis === old.basis && !ids.some(edited)) {
     return { ...next, unit: now.unit, basis: now.basis, values }
   }
+  if (units.length === 0 && old.unit !== now.unit) return { ...next, unit: now.unit, basis: '' }
   const from = basisUnit(ratio, old.unit, draft.unit)
   const unit = !unitEdited && ratio(from, now.unit) ? now.unit : draft.unit
   if (converted(ratio, draft.basis, from, now.unit) === converted(ratio, now.basis, now.unit, now.unit)) {
