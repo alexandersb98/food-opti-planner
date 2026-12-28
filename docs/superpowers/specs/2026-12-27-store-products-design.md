@@ -152,6 +152,15 @@ unit, and its origin (`product`, `generic` or `missing`).
   The ingredient's own conversions come last because its "1 st" may be another
   piece than the store's: with "1 st = 60 g" (one onion), a bag sold as "1 st"
   for 20 kr, 20 kr/kg, must cost 4 kr for 200 g, not 66.67 kr.
+
+  "st" to "st" isn't certain either. When the price chosen above is per a counted
+  unit ("st") and the match's own conversion didn't convert it, it is compared
+  with the product's price by weight or volume: the pack's first, else the unit
+  price, by any conversion. If that exists and the two differ by more than a
+  factor of 2 either way, the one by weight or volume is used. Otherwise the
+  choice stands. So with "1 kg = 16 st", the same bag gives 1.25 kr per onion, not
+  20 kr, while a pepper at 9.90 kr each, 6 kr by weight, stays at 9.90 kr (a
+  second refinement from the review, 2026-12-28).
 - **A conversion accepted with a product belongs to that match,** and is used only
   for that product's values, where it wins over the ingredient's own. Mathem's
   "st" can be a whole bag, and must not redefine "1 st" in recipes.

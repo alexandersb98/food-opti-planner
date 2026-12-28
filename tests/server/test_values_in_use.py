@@ -211,11 +211,51 @@ def test_the_specs_examples():
     assert 200 * RULE.value(pepper, COST).per_unit == 8
 
 
-def test_a_bag_sold_by_the_piece_does_not_cost_as_much_as_one_onion():
+def test_one_onion_does_not_cost_as_much_as_a_whole_bag():
     bag = product(price="20", pack=("1", "st"), unit_price=("20", "kg"))
     assert 200 * RULE.value(ingredient(conversions=[("st", "60")], default=bag), COST).per_unit == 4
     pepper = product(price="9.90", pack=("1", "st"), unit_price=("40", "kg"))
     assert 200 * RULE.value(ingredient(conversions=[("st", "150")], default=pepper), COST).per_unit == 8
+
+
+# The ingredient's unit, the pack's price, the pack, the unit price, the
+# ingredient's conversions and the match's, and the cost of one unit.
+PIECES = {
+    "a bag, weighed": ("st", "20", ("1", "st"), ("20", "kg"), [("kg", "16")], None, "1.25"),
+    "a bag, by the pack's weight": ("st", "25", ("500", "g"), ("25", "st"), [("kg", "100")], None, "0.5"),
+    "a pepper is a piece": ("st", "9.90", ("1", "st"), ("40", "kg"), [("g", "1/150")], None, "9.9"),
+    "eggs, with no price by weight": ("st", "35", ("10", "st"), ("3.5", "st"), [("g", "1/58")], None, "3.5"),
+    "a weight that doesn't convert": ("st", "20", ("1", "st"), ("20", "kg"), [], None, "20"),
+    "exactly twice the weight price": ("st", "20", ("1", "st"), ("20", "kg"), [("kg", "2")], None, "20"),
+    "a little more than twice": ("st", "20.01", ("1", "st"), ("20", "kg"), [("kg", "2")], None, "10"),
+    "exactly half the weight price": ("st", "5", ("1", "st"), ("20", "kg"), [("kg", "2")], None, "5"),
+    "a little less than half": ("st", "4.99", ("1", "st"), ("20", "kg"), [("kg", "2")], None, "10"),
+    "a volume, for an ingredient in g": (
+        "g", "20", ("1", "st"), ("20", "l"), [("st", "60"), ("l", "1000")], None, "0.02",
+    ),
+    "the weight by the match's conversion": ("st", "20", ("1", "st"), ("20", "kg"), [], ("kg", "16"), "1.25"),
+    "the match says what a piece is": ("g", "20", ("1", "st"), ("20", "l"), [("l", "1000")], ("st", "60"), "1/3"),
+    "a free text is not a counted unit": (
+        "g", "20", ("1", "bag"), ("20", "l"), [("bag", "60"), ("l", "1000")], None, "1/3",
+    ),
+    "a piece for nothing": ("st", "0", ("1", "st"), ("20", "kg"), [("kg", "16")], None, "1.25"),
+    "both for nothing": ("st", "0", ("1", "st"), ("0", "kg"), [("kg", "16")], None, "0"),
+}
+
+
+@pytest.mark.parametrize(
+    ("unit", "price", "pack", "unit_price", "own", "match", "expected"), PIECES.values(), ids=PIECES
+)
+def test_a_price_per_piece_gives_way_to_a_very_different_one_by_weight(
+    unit, price, pack, unit_price, own, match, expected
+):
+    # A conversion is stored in 6 decimals: "1 st = 150 g" is "1 g = 0.006667 st".
+    own = [(u, str(round(Decimal(Fraction(f).numerator) / Fraction(f).denominator, 6))) for u, f in own]
+    row = ingredient(
+        unit, conversions=own, match_conversion=match or (None, None),
+        default=product(price=price, pack=pack, unit_price=unit_price),
+    )
+    assert RULE.value(row, COST) == from_product(expected)
 
 
 def test_the_attribute_a_stores_price_fills_is_a_price():

@@ -21,13 +21,19 @@ Origin = Literal["product", "generic", "missing"]
 # A product's nutrition is per this many of its `nutrition_basis`.
 NUTRITION_PER = 100
 
+# How many times a product's price per piece may be its price by weight or
+# volume, or the other way round, before the store's piece is taken for another
+# than the ingredient's. Pieces of one food differ in weight, and an estimated
+# "1 st = 150 g" is rough, but a bag is many times one onion.
+SAME_PIECE = 2
+
 
 @dataclass(frozen=True)
 class Problem:
     """The default product has a value, but nothing converts it: `from_unit` is
     the product's unit (for a price the pack's, or the unit price's when the
-    pack's size is unknown, or "" when there is neither), `to_unit` the one it doesn't
-    convert to, the ingredient's own."""
+    pack's size is unknown, or "" when there is neither), `to_unit` the one it
+    doesn't convert to, the ingredient's own."""
 
     from_unit: str
     to_unit: str
@@ -137,14 +143,15 @@ def _nutrition(
     basis = match.product.nutrition_basis
     if value is None or basis is None:
         return None
-    factor = _factor(ingredient, match, basis)
-    return Problem(basis, ingredient.unit) if factor is None else Fraction(value) / (NUTRITION_PER * factor)
+    route = _route(ingredient, match, basis)
+    return Problem(basis, ingredient.unit) if route is None else Fraction(value) / (NUTRITION_PER * route.factor)
 
 
 def _price(ingredient: models.Ingredient, match: models.ProductMatch) -> Fraction | Problem:
     """Any price that converts is used, the pack's before the unit price. But
     first both without the ingredient's own conversions: its "1 st = 60 g" is
-    one onion, and the store's "1 st" may be a whole bag."""
+    one onion, and the store's "1 st" may be a whole bag. For the same reason
+    a price per piece gives way to one by weight or volume that is far from it."""
     product = match.product
     prices = []  # each per one of a unit; a pack of unknown size has none
     if product.pack_amount and product.pack_unit:
@@ -153,17 +160,43 @@ def _price(ingredient: models.Ingredient, match: models.ProductMatch) -> Fractio
         prices.append((Fraction(product.unit_price), product.unit_price_unit))
     for own_conversions in (False, True):
         for price, unit in prices:
-            factor = _factor(ingredient, match, unit, own_conversions)
-            if factor is not None:
-                return price / factor
+            route = _route(ingredient, match, unit, own_conversions)
+            if route is None:
+                continue
+            chosen = price / route.factor
+            by_match = route.via is not None and route.via == match.conversion_unit
+            if _is_counted(unit) and not by_match:
+                measured = _measured(ingredient, match, prices)
+                if measured is not None and max(chosen, measured) > SAME_PIECE * min(chosen, measured):
+                    return measured
+            return chosen
     return Problem(prices[0][1] if prices else "", ingredient.unit)
 
 
-def _factor(
-    ingredient: models.Ingredient, match: models.ProductMatch, unit: str, own_conversions: bool = True
+def _measured(
+    ingredient: models.Ingredient, match: models.ProductMatch, prices: list[tuple[Fraction, str]]
 ) -> Fraction | None:
-    """How many of the ingredient's own unit one of the product's `unit`
-    makes, or None: by the unit catalogue, the match's conversion and, with
+    """The first of the prices that is by weight or volume and converts."""
+    for price, unit in prices:
+        parsed = units.parse(unit)
+        if parsed is not None and parsed.category in ("mass", "volume"):
+            route = _route(ingredient, match, unit)
+            if route is not None:
+                return price / route.factor
+    return None
+
+
+def _is_counted(unit: str) -> bool:
+    """Whether it is a catalogue unit for pieces, such as "st"."""
+    parsed = units.parse(unit)
+    return parsed is not None and parsed.category is None
+
+
+def _route(
+    ingredient: models.Ingredient, match: models.ProductMatch, unit: str, own_conversions: bool = True
+) -> line_units.Route | None:
+    """How one of the product's `unit` becomes the ingredient's own unit, or
+    None: by the unit catalogue, the match's conversion and, with
     `own_conversions`, the ingredient's. The match's comes before those, and
     replaces those it converts with: a product with "1 l = 900 g" must not use
     the ingredient's "1 ml = 1 g" for its nutrition per 100 ml."""
@@ -172,5 +205,4 @@ def _factor(
         matched = match.conversion_unit
         others = [c for c in conversions if units.ratio(c[0], matched) is None]
         conversions = [(matched, match.conversion_factor), *others]
-    found = line_units.route(unit, ingredient.unit, conversions)
-    return None if found is None else found.factor
+    return line_units.route(unit, ingredient.unit, conversions)

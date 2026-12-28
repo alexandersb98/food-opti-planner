@@ -101,6 +101,15 @@
       "values_in_use": [
         {"attribute_id": 1, "origin": "product", "num": "1", "den": "25", "value": "4", "problem": null}
       ]
+    },
+    {
+      "id": 11, "name": "Onion, in pieces", "unit": "st", "basis": "1",
+      "values": [],
+      "conversions": [{"unit": "kg", "factor": "16"}],
+      "product": {"price": "20", "pack_amount": "1", "pack_unit": "st", "unit_price": "20", "unit_price_unit": "kg", "nutrition_basis": "g", "nutrition": {}, "conversion": null},
+      "values_in_use": [
+        {"attribute_id": 1, "origin": "product", "num": "5", "den": "4", "value": "1.25", "problem": null}
+      ]
     }
   ],
   "recipes": [
@@ -242,6 +251,19 @@
         {"attribute_id": 2, "value": "0", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": [10]},
         {"attribute_id": 3, "value": "0", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": [10]},
         {"attribute_id": 4, "value": "0", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": [10]}
+      ]
+    },
+    {
+      "name": "onions in pieces, 16 to the kg, from a bag sold as 1 st at 20 kr/kg: 3 are 3.75 kr",
+      "servings": 1,
+      "lines": [
+        {"ingredient_id": 11, "amount": "3", "unit": ""}
+      ],
+      "totals": [
+        {"attribute_id": 1, "value": "3.75", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": []},
+        {"attribute_id": 2, "value": "0", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": [11]},
+        {"attribute_id": 3, "value": "0", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": [11]},
+        {"attribute_id": 4, "value": "0", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": [11]}
       ]
     }
   ]
