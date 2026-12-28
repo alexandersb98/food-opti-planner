@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { comingStart, dateRange, dayLabel, isoWeek, localDate } from './dates'
+import { comingStart, dateRange, dayLabel, isoWeek, localDate, shortDay } from './dates'
 
 test('days are labelled by weekday and day of the month, across a month end', () => {
   expect(dayLabel('2026-10-26', 0)).toBe('Mon 26')
@@ -41,4 +41,10 @@ test.each([
   ['2025-01-06', '2026-12-23', '2026-12-28'], // long ago
 ])('a plan start of %s, seen on %s, comes to %s', (start, today, expected) => {
   expect(comingStart(start, today)).toBe(expected)
+})
+
+test('a moment’s day has its year only when that is not this year', () => {
+  const now = new Date(2026, 11, 28)
+  expect(shortDay('2026-12-20T12:00:00Z', 'en', now)).toBe('20 Dec')
+  expect(shortDay('2025-12-20T12:00:00Z', 'en', now)).toBe('20 Dec 2025')
 })
