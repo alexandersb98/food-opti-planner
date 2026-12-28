@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { Ingredient, IngredientProduct, ProductReview, ReviewIngredient } from '../../../api/types'
-import { ingredient, product, productHit } from '../../../test-data'
+import { attribute, ingredient, product, productHit } from '../../../test-data'
 import { fakeServer, mountApp, unitRoutes, type FakeReply, type FakeServer } from '../../test-app'
 
 // The Products page: the suggestions reviewed one ingredient at a time.
@@ -28,7 +28,7 @@ function grouped(products: IngredientProduct[]) {
   const accepted = products.filter((p) => p.status === 'accepted')
   const current = accepted.find((p) => p.is_default)
   const isDone = current ? !current.removed_at : accepted.length > 0
-  return { products, products_searched: true, review_group: isDone ? 'done' : products.length > accepted.length ? 'to_review' : 'without_match' } as const
+  return { products, products_searched: true, review_group: isDone ? 'done' : current || products.length > accepted.length ? 'to_review' : 'without_match' } as const
 }
 const onion = food(1, 'Onion', [yellow, bag])
 const egg = food(2, 'Egg', [eggs])
@@ -41,7 +41,7 @@ function review(lists: Partial<Omit<ProductReview, 'counts'>>, never_searched = 
   const { to_review = [], without_match = [], no_product = [], to_replace = [], sold_out = [] } = lists
   return {
     to_review, without_match, no_product, to_replace, sold_out, accepted: { products: 0, never_read: 0, oldest: null },
-    counts: { to_review: to_review.length, without_match: without_match.length, never_searched, done: done + no_product.length },
+    counts: { to_review: to_review.length + to_replace.length, without_match: without_match.length, never_searched, done: done + no_product.length },
   }
 }
 
@@ -192,7 +192,7 @@ test.each([
 ])('with a default already, accepting asks, and an undo puts the default back: %s', async (choice, make_default, said) => {
   const old = product({ product_id: 8, name: 'Old onion', is_default: true, removed_at: '2026-12-20T12:00:00Z' })
   const had = food(1, 'Onion', [old, yellow])
-  const page = await openPage(review({ to_review: [had] }), {
+  const page = await openPage(review({ to_replace: [had] }), {
     [ACCEPT(1)]: { body: whole(had, make_default ? [accept(yellow), { ...old, is_default: false }] : [old, accept(yellow, { is_default: false })]) },
     'POST /api/ingredients/1/products/reopen': { body: whole(had) },
   })
@@ -212,7 +212,7 @@ test.each([
 test('replacing a product that is no longer sold: the row says so, and yes is the answer that is ready', async () => {
   const old = product({ product_id: 8, name: 'Old onion', is_default: true, removed_at: '2026-12-20T12:00:00Z' })
   const had = food(1, 'Onion', [old, yellow])
-  const page = await openPage(review({ to_review: [had, egg] }), {
+  const page = await openPage(review({ to_review: [egg], to_replace: [had] }), {
     [ACCEPT(1)]: { body: whole(had, [accept(yellow), { ...old, is_default: false }]) },
   })
   expect(row('Onion').querySelector('.prod-warning')!.textContent).toBe('Old onion is no longer sold at Mathem. Its last known values stay in use until another product takes over.')
@@ -234,7 +234,7 @@ test('replacing a product that is no longer sold: the row says so, and yes is th
 test('a product no longer sold that is kept as the default stays in use, and the row says so', async () => {
   const old = product({ product_id: 8, name: 'Old onion', is_default: true, removed_at: '2026-12-20T12:00:00Z' })
   const had = food(1, 'Onion', [old, yellow])
-  const page = await openPage(review({ to_review: [had] }), { [ACCEPT(1)]: { body: whole(had, [old, accept(yellow, { is_default: false })]) } })
+  const page = await openPage(review({ to_replace: [had] }), { [ACCEPT(1)]: { body: whole(had, [old, accept(yellow, { is_default: false })]) } })
   await page.user.click(button('Accept for Onion'))
   await page.user.click(await screen.findByRole('button', { name: 'Keep the default' }))
   await waitFor(() => expect(answerOf('Onion')).toBe('Accepted; Old onion is still the default'))
@@ -244,7 +244,7 @@ test('a product no longer sold that is kept as the default stays in use, and the
 test('with a number to type, Enter in it takes the replacement over too', async () => {
   const old = product({ product_id: 8, name: 'Old eggs', is_default: true, removed_at: '2026-12-20T12:00:00Z' })
   const had = food(2, 'Egg', [old, { ...eggs, conversion: null }])
-  const page = await openPage(review({ to_review: [had] }), { [ACCEPT(2)]: { body: whole(had, [accept(eggs), { ...old, is_default: false }]) } })
+  const page = await openPage(review({ to_replace: [had] }), { [ACCEPT(2)]: { body: whole(had, [accept(eggs), { ...old, is_default: false }]) } })
   await page.user.click(button('Accept for Egg'))
   const box = await screen.findByRole('textbox', { name: '1 st in g' })
   // The question comes first, so the focus is at its start and not on the answer.
@@ -257,8 +257,9 @@ test('with a number to type, Enter in it takes the replacement over too', async 
 test('one whose product is no longer sold, not searched for yet, and one whose product is sold out', async () => {
   const old = product({ product_id: 8, name: 'Old saffron', is_default: true, removed_at: '2026-12-20T12:00:00Z' })
   const out = product({ product_id: 9, name: 'Fabel Kyckling', is_default: true, availability: 'sold_out', fetched_at: '2026-12-14T12:00:00Z' })
-  const gone = food(4, 'Saffron', [old], { products_searched: false, review_group: 'never_searched' })
-  await openPage(review({ to_review: [onion], to_replace: [gone], sold_out: [food(6, 'Chicken', [out])] }, 1, 1))
+  const gone = food(4, 'Saffron', [old], { products_searched: false })
+  await openPage(review({ to_review: [onion], to_replace: [gone], sold_out: [food(6, 'Chicken', [out])] }, 0, 1))
+  expect(counts()).toEqual(['2 to review', '1 done'])
   const replace = screen.getByRole('region', { name: 'No longer sold' })
   expect(replace.textContent).toContain('Old saffron is no longer sold at Mathem.')
   expect(replace.querySelector('.rev-lead')!.textContent).toBe('Find products, above, looks for a replacement, and so does Search again.')
@@ -268,6 +269,63 @@ test('one whose product is no longer sold, not searched for yet, and one whose p
   expect(within(soldOut).getByRole('link', { name: 'Chicken' }).getAttribute('href')).toBe('/ingredients/6')
   expect(soldOut.textContent).toContain('Fabel Kyckling')
   expect(soldOut.textContent).toContain('Checked 14 Dec')
+})
+
+test('one whose product is no longer sold stays in view when nothing was found for it', async () => {
+  const old = product({ product_id: 8, name: 'Old saffron', is_default: true, removed_at: '2026-12-20T12:00:00Z' })
+  await openPage(review({ to_replace: [food(4, 'Saffron', [old])], without_match: [food(5, 'Thyme')] }))
+  const section = screen.getByRole('region', { name: 'No longer sold' })
+  expect(row('Saffron').textContent).toContain('Its last known values stay in use until another product takes over.No match found.')
+  // a search for all doesn't take it any more
+  expect(section.querySelector('.rev-lead')).toBeNull()
+  expect(screen.getByText(/^AI looks at|^Every ingredient has been searched for/).textContent).toMatch(/^Every ingredient/)
+  expect(names('Without a match')).toEqual(['Thyme'])
+  expect(counts()).toEqual(['1 to review', '1 without a match', 'none done'])
+  expect(screen.getByText('1 to review, further down.')).toBeDefined()
+})
+
+const column = (key: string, attribute_id: number | null) => ({ id: key.length, key, name: key, unit: '', withdrawn: false, attribute_id })
+const fills = () => document.querySelector('.rev-fills')
+
+test.each([
+  ['price only', 2, null, 'Prices fill What it costs. Nutrition fills no attribute yet, so it isn’t used. Choose what Mathem fills'],
+  ['both', 2, 1, 'Prices fill What it costs. Nutrition fills the attributes chosen for it. Choose what Mathem fills'],
+  ['nothing', null, null, 'Prices fill no attribute, so they aren’t used. Nutrition fills no attribute yet, so it isn’t used. Choose what Mathem fills'],
+])('what the products fill is said, with where to choose it: %s', async (_, price, protein, said) => {
+  await openPage(review({ to_review: [onion] }), {
+    'GET /api/attributes': { body: [attribute({ id: 1, name: 'Protein' }), attribute({ id: 2, name: 'What it costs', unit: 'kr' })] },
+    'GET /api/data-sources/mathem': { body: { key: 'mathem', columns: [column('price', price), column('protein', protein)] } },
+  })
+  await waitFor(() => expect(fills()?.textContent).toBe(said))
+  expect(within(fills() as HTMLElement).getByRole('link').getAttribute('href')).toBe('/settings/data-sources/mathem')
+  expect(document.querySelector('.standfirst')!.textContent).not.toMatch(/nutrition/i)
+})
+
+test('nothing is said of what the products fill before it is known', async () => {
+  await openPage(review({ to_review: [onion] }))
+  expect(fills()).toBeNull()
+})
+
+test('after accepting, Refresh prices names the number of products there are then, and the list stays', async () => {
+  let accepted = 0
+  const page = await openPage(review({ to_review: [egg, onion] }), {
+    'GET /api/products/review': () => ({ body: { ...review({ to_review: [egg, onion] }), accepted: { products: accepted, never_read: 0, oldest: accepted ? '2026-12-28T12:00:00Z' : null } } }),
+    [ACCEPT(2)]: () => {
+      accepted += 1
+      return { body: whole(egg, [accept(eggs)]) }
+    },
+    'POST /api/ingredients/2/products/reopen': () => {
+      accepted -= 1
+      return { body: whole(egg) }
+    },
+  })
+  expect(screen.queryByRole('group', { name: 'Refresh prices' })).toBeNull()
+  await page.user.click(button('Accept for Egg'))
+  const place = await screen.findByRole('group', { name: 'Refresh prices' })
+  expect(place.textContent).toContain('this reads the 1 there is now')
+  expect(answerOf('Egg')).toBe('Accepted')
+  await page.user.click(button('Undo for Egg'))
+  await waitFor(() => expect(screen.queryByRole('group', { name: 'Refresh prices' })).toBeNull())
 })
 
 test('an accept is undone: the ingredient is to review again, with the focus on it', async () => {

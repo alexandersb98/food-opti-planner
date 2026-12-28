@@ -19,6 +19,7 @@ export function RemoveProduct({
   onGone,
   finalFocus,
   product,
+  storeOff,
   ...body
 }: {
   open: boolean
@@ -29,19 +30,22 @@ export function RemoveProduct({
   finalFocus: RefObject<HTMLElement | null>
   ingredient: ProductFood
   product: IngredientProduct
+  /** Mathem is off, so the product can't be accepted again. */
+  storeOff: boolean
 } & ProductHost) {
   const t = useT()
   const textId = useId()
+  const offId = useId()
   return createPortal(
     <Sheet
       open={open}
       onClose={onClose}
       title={t('products.removal.title', { name: product.name })}
       role="alertdialog"
-      describedBy={textId}
+      describedBy={storeOff ? `${textId} ${offId}` : textId}
       finalFocus={finalFocus}
     >
-      <RemovalForm textId={textId} product={product} onClose={onClose} onRemoved={onRemoved} onGone={onGone} {...body} />
+      <RemovalForm textId={textId} offId={storeOff ? offId : null} product={product} onClose={onClose} onRemoved={onRemoved} onGone={onGone} {...body} />
     </Sheet>,
     document.body,
   )
@@ -51,6 +55,7 @@ function RemovalForm({
   ingredient,
   product,
   textId,
+  offId,
   onClose,
   onRemoved,
   onGone,
@@ -59,6 +64,8 @@ function RemovalForm({
   ingredient: ProductFood
   product: IngredientProduct
   textId: string
+  /** Of the warning that Mathem is off, if it is. */
+  offId: string | null
   onClose: () => void
   onRemoved: () => void
   onGone: () => void
@@ -118,6 +125,11 @@ function RemovalForm({
           {isDefault ? t('products.removal.only') : t('products.removal.other')}
         </p>
       )}
+      {offId ? (
+        <p id={offId} className="prod-text">
+          {t('products.removal.off')}
+        </p>
+      ) : null}
       <WriteAlert failure={failure} />
       <div className="sheet-actions">
         <Button variant="ghost" onClick={onClose}>

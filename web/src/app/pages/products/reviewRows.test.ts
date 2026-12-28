@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import type { IngredientProduct, ProductReview } from '../../../api/types'
 import { ingredient, NO_PRODUCTS, product } from '../../../test-data'
 import type { Answer, Food, Result } from '../../stores/reviewAnswers'
-import { countsNow, merged, NOTHING, withResult, type ReviewRow, type ReviewState } from './reviewRows'
+import { countsNow, isUnsearched, merged, NOTHING, withResult, type ReviewRow, type ReviewState } from './reviewRows'
 
 // The page's list as data: a fresh list from the server merged into it, and
 // the counts through it all.
@@ -20,13 +20,13 @@ const unneeded = (id: number, name: string) => food(id, name, { no_product_neede
 /** The server's list; `done` and `never` are the ingredients it only counts. */
 function review(foods: Food[], done = 0, never_searched = 0): ProductReview {
   const no_product = foods.filter((f) => f.no_product_needed)
+  const isGone = (f: Food) => f.products.some((p) => p.is_default && p.removed_at)
   const of = (group: string) => foods.filter((f) => f.review_group === group && !f.no_product_needed)
-  const [to_review, without_match] = [of('to_review'), of('without_match')]
-  // In the server's list only while its default is one that is no longer sold.
-  const to_replace = of('never_searched').filter((f) => f.products.some((p) => p.is_default && p.removed_at))
+  const waiting = of('to_review')
+  const [to_review, to_replace, without_match] = [waiting.filter((f) => !isGone(f)), waiting.filter(isGone), of('without_match')]
   return {
     to_review, without_match, no_product, to_replace, sold_out: [], accepted: { products: 0, never_read: 0, oldest: null },
-    counts: { to_review: to_review.length, without_match: without_match.length, never_searched, done: done + no_product.length },
+    counts: { to_review: waiting.length, without_match: without_match.length, never_searched, done: done + no_product.length },
   }
 }
 const names = ({ rows }: ReviewState, section = 'to_review') => rows.filter((r) => r.section === section).map((r) => r.food.name)
@@ -61,16 +61,29 @@ test('fresh ingredients go last in their section, by name, and none is there twi
 
 test('one to replace has a section of its own, and keeps its place when a replacement is suggested', () => {
   const gone = product({ ...took(lok), removed_at: '2026-12-28T12:00:00Z' })
-  const old = food(3, 'Salt', { products: [gone], products_searched: false, review_group: 'never_searched' })
-  const first = merged(NOTHING, review([onion, old], 0, 1))
-  expect([names(first), names(first, 'to_replace'), counts(first)]).toEqual([['Onion'], ['Salt'], [1, 0, 1, 0]])
-  const found = { ...old, products: [gone, lok], products_searched: true, review_group: 'to_review' as const }
+  const old = food(3, 'Salt', { products: [gone], products_searched: false })
+  const first = merged(NOTHING, review([onion, old]))
+  expect([names(first), names(first, 'to_replace'), counts(first)]).toEqual([['Onion'], ['Salt'], [2, 0, 0, 0]])
+  expect([isUnsearched(row(first, 3)), isUnsearched(row(first, 1))]).toEqual([true, false])
+  const none = merged(first, review([onion, { ...old, products_searched: true }]))
+  expect([names(none, 'to_replace'), isUnsearched(row(none, 3)), counts(none)]).toEqual([['Salt'], false, [2, 0, 0, 0]])
+  const found = { ...old, products: [gone, lok], products_searched: true }
   const next = merged(first, review([onion, found]))
   expect([names(next), names(next, 'to_replace'), counts(next)]).toEqual([['Onion'], ['Salt'], [2, 0, 0, 0]])
   // the store has it again, or it was answered in another tab: the row offers to look
   const back = merged(first, review([onion], 1))
   expect(row(back, 3).answer).toMatchObject({ kind: 'unsure', moved: true })
   expect(counts(back)).toEqual([1, 0, 0, 1])
+  // unless all ingredients were read, which say so
+  const known = merged(first, review([onion], 1), [], [{ ...old, products: [took(lok)], review_group: 'done' }])
+  expect([row(known, 3).answer, counts(known)]).toEqual([{ kind: 'settled' }, [1, 0, 0, 1]])
+})
+
+test('one to replace still counts as to review after None of these', () => {
+  const gone = product({ ...took(lok), removed_at: '2026-12-28T12:00:00Z' })
+  const old = food(3, 'Salt', { products: [gone, rodlok] })
+  const state = withResult(merged(NOTHING, review([old])), result(old, { kind: 'none' }, { products: [gone], products_searched: true, review_group: 'to_review' }))
+  expect([row(state, 3).answer, counts(state)]).toEqual([{ kind: 'none' }, [1, 0, 0, 0]])
 })
 
 test('an unanswered ingredient is updated where it is, also when it got its suggestions now', () => {

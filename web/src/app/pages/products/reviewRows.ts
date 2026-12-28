@@ -6,9 +6,10 @@ import type { Answer, Check, Food, Result } from '../../stores/reviewAnswers'
 // The Products page's list as plain data: how the server's answers change it.
 // Which group an ingredient is in is the server's to say (`review_group`).
 
-/** `to_replace`: those whose product is no longer sold, not searched for since.
+/** `to_replace`: those whose product is no longer sold. The server counts them
+ * as to review, also without a suggestion.
  * `left_over`: those never searched for that a run couldn't get, to be
- * searched for one at a time. Both stay there when they have been. */
+ * searched for one at a time. Both stay there when they have been answered. */
 export type Section = 'to_review' | 'to_replace' | 'left_over' | 'without_match' | 'no_product'
 export type Counts = ProductReview['counts']
 export type Group = keyof Counts
@@ -43,6 +44,10 @@ export interface ReviewState {
 
 /** Whether the row says that something went wrong with an answer. */
 export const isInTrouble = ({ message, answer }: ReviewRow) => message !== null || (answer?.kind === 'unsure' && !answer.moved)
+
+/** Whether a search for all takes the row's ingredient: it was never searched
+ * for, or not since its product went. */
+export const isUnsearched = ({ group, now }: ReviewRow) => group === 'never_searched' || (group === 'to_review' && !now.products_searched)
 
 export const NOTHING: ReviewState = { counts: { to_review: 0, without_match: 0, never_searched: 0, done: 0 }, rows: [] }
 
@@ -151,7 +156,7 @@ function withdrawn(row: ReviewRow, all?: ReadonlyMap<number, Food>): ReviewRow {
   const { id, food, answer } = row
   // Without all of them, one to replace is known to have changed: the server
   // lists each that still is.
-  if (row.group === 'never_searched' && (all || row.section !== 'to_replace')) {
+  if (row.group === 'never_searched' || (all && isUnsearched(row))) {
     if (!all) return { ...row, counted: row.group }
     const now = all.get(id)
     if (!now) return { ...row, answer: { kind: 'deleted' }, message: null, counted: null, group: null }

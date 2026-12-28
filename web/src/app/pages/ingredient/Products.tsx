@@ -1,8 +1,10 @@
 import { useEffect, useId, useMemo, useRef, useState, type RefObject } from 'react'
+import { Link } from 'react-router'
 import { api } from '../../../api/client'
 import type { Attribute, Ingredient, IngredientProduct } from '../../../api/types'
 import { shortDay } from '../../../dates'
 import { isAccepted, priceUse, unitToAsk } from '../../../products'
+import { MATHEM_PAGE, useMathemMapping } from '../../hooks/useMathemMapping'
 import { useStoreConfigured } from '../../hooks/useStoreConfigured'
 import { useUnits } from '../../hooks/useUnits'
 import { useLocale, useT } from '../../i18n/i18n'
@@ -48,6 +50,7 @@ export function Products({
   const headId = useId()
   const suggestedId = useId()
   const storeOn = useStoreConfigured()
+  const mapping = useMathemMapping()
   const { busy, write } = useProductWrite(host)
   const questionsFor = useAcceptQuestions(ingredient)
   // The last sheet opened stays drawn, closed, while it slides away.
@@ -211,6 +214,12 @@ export function Products({
         </ul>
       )}
 
+      {mapping?.nutrition === false && (accepted.length > 0 || storeOn) ? (
+        <p className="ingredient-note">
+          {t('products.noNutrition')} <Link to={MATHEM_PAGE}>{t('products.chooseFills')}</Link>
+        </p>
+      ) : null}
+
       {storeOn === false ? (
         <p className="ingredient-note prod-off">{t('products.off')}</p>
       ) : storeOn === null ? (
@@ -304,6 +313,7 @@ export function Products({
           finalFocus={finalFocus}
           ingredient={ingredient}
           product={opened.product}
+          storeOff={storeOn === false}
           {...host}
         />
       ) : null}

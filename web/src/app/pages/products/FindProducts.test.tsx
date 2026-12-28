@@ -224,10 +224,16 @@ test('after a later run that failed for all, what was left over gives no advice 
 })
 
 test('one that is to be replaced is listed once, also when a run couldn’t get it', async () => {
-  const gone = food(8, 'Saffron', { products_searched: false, review_group: 'never_searched' })
-  const page = await openPage({ ...review([], 2), to_replace: [gone] }, { 'GET /api/ingredients': { body: [never(8, 'Saffron'), never(9, 'Pepper')] } })
+  const removed = product({ product_id: 80, name: 'Old saffron', is_default: true, removed_at: '2026-12-28T12:00:00Z' })
+  const gone = food(8, 'Saffron', { products: [removed], products_searched: false })
+  const all = { ...ingredient({ id: 8, name: 'Saffron' }), products: [removed], products_searched: false, review_group: 'to_review' as const }
+  const list = { ...review([], 1), to_replace: [gone], counts: { to_review: 1, without_match: 0, never_searched: 1, done: 0 } }
+  const page = await openPage(list, { 'GET /api/ingredients': { body: [all, never(9, 'Pepper')] } })
+  // it is searched for too, though it counts as to review
+  expect(place().textContent).toContain('the 2 ingredients not searched for yet')
+  expect(counts()).toEqual(['1 to review', '1 not searched', 'none done'])
   await page.user.click(find())
-  await page.answer(found({ failed: [8, 9] }), { ...review([], 2), to_replace: [gone] })
+  await page.answer(found({ failed: [8, 9] }))
   await waitFor(() => expect(names(LEFT)).toEqual(['Pepper']))
   expect(names('No longer sold')).toEqual(['Saffron'])
 })

@@ -12,13 +12,15 @@ import { answered, findRun, type RunAnswer, type RunState } from '../../stores/p
 import type { Answer, Food, Writing } from '../../stores/reviewAnswers'
 import { answerText } from './answerText'
 import { FindProducts } from './FindProducts'
-import { countsNow, isInTrouble, merged, NOTHING, withResult, type Group, type ReviewRow, type ReviewState, type Section } from './reviewRows'
+import { MathemFills } from './MathemFills'
+import { countsNow, isInTrouble, isUnsearched, merged, NOTHING, withResult, type Group, type ReviewRow, type ReviewState, type Section } from './reviewRows'
 import { RefreshPrices } from './RefreshPrices'
 import { Row } from './Row'
 import { goTo, isOutOfSight } from './rowFocus'
 import { isLeft, listsRemaining } from './runEnd'
 import { SoldOut } from './SoldOut'
 import { Steady } from './Steady'
+import { useAccepted } from './useAccepted'
 import './review.css'
 
 /** How many unanswered ingredients of a section are drawn at a time. */
@@ -55,7 +57,10 @@ export function ProductsPage() {
   const { unsure: isRefreshUnsure } = useSyncExternalStore(refreshRun.subscribe, refreshRun.getSnapshot)
   const review = useReview(page.data)
   const counts = page.data ? review.counts : null
-  const looksAgain = isRefreshUnsure || (run.unsure && counts?.never_searched !== 0)
+  const accepted = useAccepted(page.data ? { accepted: page.data.review.accepted, at: page.data.at } : null)
+  // Those to replace count as to review, whether they were searched for or not.
+  const never = counts && counts.never_searched + review.rows.filter((row) => row.group === 'to_review' && isUnsearched(row)).length
+  const looksAgain = isRefreshUnsure || (run.unsure && never !== 0)
   useEffect(() => {
     if (!looksAgain) return
     let last = -Infinity
@@ -77,7 +82,7 @@ export function ProductsPage() {
   // One replaced by a product that is sold out is told of where it was.
   const soldOut = (page.data?.review.sold_out ?? []).filter((food) => !rows.some((row) => row.id === food.id))
   useEffect(() => {
-    hasUnsearched.current = rows.some((row) => row.group === 'never_searched')
+    hasUnsearched.current = rows.some(isUnsearched)
   }, [rows])
   const unsearched = rows.filter((row) => row.section === 'left_over' && row.group === 'never_searched').length
   // Until the list read after the end is there, or can't be had.
@@ -91,9 +96,10 @@ export function ProductsPage() {
           <em>{t('shell.pages.products.title')}</em>
         </h1>
         <p className="standfirst">{t('review.intro')}</p>
-        {counts || running ? <FindProducts counts={counts} left={left} off={off} /> : null}
+        <MathemFills />
+        {counts || running ? <FindProducts counts={counts} never={never} left={left} off={off} /> : null}
         <RefreshPrices
-          accepted={page.data?.review.accepted ?? null}
+          accepted={accepted}
           toReplace={idsIn('to_replace')}
           toReview={idsIn('to_review')}
           off={off === 'store'}
@@ -250,7 +256,7 @@ function Review({
 
   const toReplace = of('to_replace')
   function toReplaceLead() {
-    if (!toReplace.some((row) => row.group === 'never_searched')) return undefined
+    if (!toReplace.some(isUnsearched)) return undefined
     if (finding === 'now') return t('review.toReplace.now')
     return storeOff ? undefined : t(`review.toReplace.${finding}`)
   }

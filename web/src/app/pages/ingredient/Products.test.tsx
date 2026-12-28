@@ -770,3 +770,33 @@ test('with Mathem off the section says why and what to set, and accepted product
   expect(button('Make default: Fabel Röd Lök')).toBeDefined()
   expect(button('Remove Fabel Gul Lök')).toBeDefined()
 })
+
+const mathem = (protein: number | null): FakeServer => ({
+  'GET /api/data-sources/mathem': {
+    body: { key: 'mathem', columns: [['price', 2], ['protein', protein]].map(([key, attribute_id], id) => ({ id, key, name: key, unit: '', withdrawn: false, attribute_id })) },
+  },
+})
+
+test('while no nutrient of Mathem’s fills an attribute the section says so, and where to choose', async () => {
+  await openPage(onion([yellowIn]), mathem(null))
+  const line = await within(section()).findByText(/^Mathem’s nutrition fills no attribute yet, so none comes from a product\./)
+  expect(within(line).getByRole('link', { name: 'Choose what Mathem fills' }).getAttribute('href')).toBe('/settings/data-sources/mathem')
+})
+
+test('with a nutrient mapped it says nothing of that', async () => {
+  const page = await openPage(onion([yellowIn]), mathem(1))
+  await waitFor(() => expect(page.calls).toContain('GET /api/data-sources/mathem'))
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+  expect(section().textContent).not.toContain('fills no attribute')
+})
+
+test.each([true, false])('Remove says that the product can’t be accepted again only while Mathem is off: on is %s', async (on) => {
+  const page = await openPage(onion([yellowIn]), {}, on)
+  await page.user.click(button('Remove Fabel Gul Lök'))
+  const sheet = await screen.findByRole('alertdialog', { name: 'Remove Fabel Gul Lök?' })
+  const said = sheet.getAttribute('aria-describedby')!.split(' ').map((id) => document.getElementById(id)!.textContent)
+  expect(said).toEqual([
+    'It is the only product. Recipes and plans go back to the ingredient’s own values.',
+    ...(on ? [] : ['Mathem is turned off on the server, so this product can’t be accepted again until it is on.']),
+  ])
+})

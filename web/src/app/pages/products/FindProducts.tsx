@@ -18,11 +18,14 @@ const USUAL_LIMIT = 50
  * searched for, a few at a time, while the suggestions turn up below. */
 export function FindProducts({
   counts,
+  never: known,
   left,
   off,
 }: {
   /** Null until they are known. */
   counts: Counts | null
+  /** How many were never searched for, those to replace included. */
+  never: number | null
   /** How many of what the last run couldn't get the page lists to be searched
    * for one at a time; null until it has read that. */
   left: number | null
@@ -31,7 +34,7 @@ export function FindProducts({
   const t = useT()
   const run = useSyncExternalStore(findRun.subscribe, findRun.getSnapshot)
   const leadId = useId()
-  const never = counts?.never_searched ?? 0
+  const never = known ?? 0
   const none = !counts || Object.values(counts).every((count) => count === 0)
 
   function lead() {
@@ -60,8 +63,8 @@ export function FindProducts({
       }}
       run={run}
       onStop={findRun.stop}
-      outcome={run.end && !off ? outcomeText(t, run, counts && never, left) : null}
-      problem={isBlocker(run.end) && !isCaughtUp(run, counts && never)}
+      outcome={run.end && !off ? outcomeText(t, run, known, left) : null}
+      problem={isBlocker(run.end) && !isCaughtUp(run, known)}
     >
       {text ? (
         <p id={leadId} className={off ? 'rev-off' : 'run-lead'}>

@@ -22,15 +22,15 @@ const old = product({ product_id: 8, name: 'Old onion', is_default: true, remove
 const next = product({ product_id: 9, name: 'Fabel Gul Lök', status: 'suggested', fetched_at: null })
 const onion: ReviewIngredient = {
   id: 1, name: 'Onion', unit: 'g', conversions: [], rejected_product_ids: [], no_product_needed: false,
-  products: [old], products_searched: false, review_group: 'never_searched',
+  products: [old], products_searched: false, review_group: 'to_review',
 }
-const found: ReviewIngredient = { ...onion, products: [old, next], products_searched: true, review_group: 'to_review' }
+const found: ReviewIngredient = { ...onion, products: [old, next], products_searched: true }
 
 function review(fields: Partial<ProductReview> = {}, products = 64): ProductReview {
   const { to_review = [], to_replace = [] } = fields
   return {
     to_review, without_match: [], no_product: [], to_replace, sold_out: [], accepted: { products, never_read: 0, oldest: products ? '2026-12-14T12:00:00Z' : null },
-    counts: { to_review: to_review.length, without_match: 0, never_searched: to_replace.length, done: products - to_review.length - to_replace.length }, ...fields,
+    counts: { to_review: to_review.length + to_replace.length, without_match: 0, never_searched: 0, done: products - to_review.length - to_replace.length }, ...fields,
   }
 }
 const read = (fields: object): FakeReply => ({
@@ -147,7 +147,7 @@ test('a product no longer sold: its ingredient is listed with the warning, and r
   const section = await screen.findByRole('region', { name: 'No longer sold' })
   expect(section.textContent).toContain('Old onion is no longer sold at Mathem.')
   expect(section.querySelector('.rev-lead')!.textContent).toBe('Replacements turn up here as they are found.')
-  await page.answer({ body: { done: 1, with_suggestions: 1, failed: [], remaining: 0, stopped: null } }, review({ to_review: [found] }))
+  await page.answer({ body: { done: 1, with_suggestions: 1, failed: [], remaining: 0, stopped: null } }, review({ to_replace: [found] }))
   expect(within(section).getByRole('radio', { name: 'Fabel Gul Lök' })).toBeDefined()
   expect(screen.getByRole('button', { name: 'Accept for Onion' })).toBeDefined()
 })
