@@ -31,13 +31,15 @@ From ticket 14, the base for the growing list is there (`web/src/app/pages/produ
 What differs from the text above, or was added:
 
 - **409 in the middle of a run** is tried again every 3 seconds for about a minute, as it may be one short search (Search again, or a new ingredient in another tab). Such a try costs no AI call. At the first call it is said at once: "Products are already being searched for or refreshed…".
-- **Not searched** is a new section on the page, for what the last run couldn't get: the ingredients whose search couldn't be read, and all that remain when `ai_failed` comes with 10 or fewer. Without it there was nowhere to use Search again on them. `pages/products/runEnd.ts` says when; the names come from `GET /api/ingredients`.
+- **Left over from the search** is a new section on the page, for what the last run couldn't get: the ingredients whose search couldn't be read, and all that remain when `ai_failed` comes with 10 or fewer. Without it there was nowhere to use Search again on them. `pages/products/runEnd.ts` says when; the names come from `GET /api/ingredients`. The rows keep their place when they are found later, so the heading fits both, and the lead, the counts, the empty text and the end of the run follow what the rows are now.
+- **Every end** has the page read its list again, except a logout. After a lost connection, a server error, a 409, or Stop while waiting, the last call or another tab's may be stored later (`unsure` in the run's state): then no number is given for what remains, and the list is read once more after 30 seconds and whenever the page is looked at again. If nothing is left by then, the end says that every ingredient has been searched for.
+- **Before a run** the page gives the time (at least a second for each ingredient, in minutes) and the AI calls. No route gives the day's limit or what is used of it, so above the usual limit of 50 it says that it may take more than one day; the 50 is a constant in `FindProducts.tsx`. A server with another `AI_DAILY_LIMIT`, or calls already used today, are not taken into account.
 - "Mathem's site may have changed" is said only when nothing in the run was read, as ticket 16 asks for the refresh.
 - **Stop** lets the call on its way finish, and keeps it. Nothing warns when the tab is closed, as nothing is lost; the page says beforehand what happens.
 - The time left is the pace of the answered calls times `remaining`, so it is not shown before the first answer.
 - A run that ends while the user is elsewhere in the app is told in a toast (`shell/useRunEnd.ts`), unless they stopped it or were logged out.
 - A new ingredient waits 2 seconds for others to share its call. The server's health is asked first, so nothing is sent when AI or Mathem is off.
-- `Steady` on the Products page scrolls it by as much as a drawing adds above the ingredient in use, so that new rows don't move it. It turns off the browser's own scroll anchoring there.
+- `Steady` on the Products page scrolls it by as much as anything above the row in use grows or shrinks (new rows, a note of the run, an answer that failed). It follows the size of the page with a `ResizeObserver`, so it doesn't matter what changed. The row in use is the one last touched or focused if it is in sight, else the first in sight. At the very top of the page nothing is scrolled. The browser's own scroll anchoring is off while the page is open.
 
 For ticket 16:
 
@@ -45,6 +47,8 @@ For ticket 16:
 - Runs made with `createRun` take turns in a tab already; one that waits has the phase `waiting`.
 - For `rematch`, `findProducts(ids)` is the run shown on the page, and it answers null, doing nothing, if that run is going on.
 - `RunPlace` (`RunProgress.tsx`) draws any run: the progress and Stop, or how it ended and the button given as its children. What it says that is about finding comes as its `words`; the rest is `review.run.*`.
-- The page reloads its list after each answer of any run (`answered`).
+- The page reloads its list after each answer and each end of any run (`answered`), and once more after an `unsure` end; nothing needs to be added for the refresh. The look when the user comes back to the page is only for `findRun` (`ProductsPage.tsx`): add the refresh's run to it.
+- Don't give `remaining` as a fact when `unsure` is true.
+- What is put on the page needs nothing for `Steady`, as long as it is inside it.
 
 Not verified: a real store or AI, Safari, and a real screen reader.

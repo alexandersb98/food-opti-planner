@@ -145,6 +145,7 @@ test.each([
   await page.user.click(find())
   await page.answer(reply)
   expect(outcome()).toBe(said)
+  expect(empty()).toBe('Nothing to review.Suggestions turn up here as they are found.') // no other advice
   expect(place().querySelector('[data-problem]') === null).toBe(what === 'another tab')
 })
 

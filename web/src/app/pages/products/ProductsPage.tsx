@@ -63,7 +63,11 @@ export function ProductsPage() {
 
   const review = useReview(page.data)
   const counts = page.data ? review.counts : null
-  const unsearched = review.rows.filter((row) => row.section === 'left_over' && row.group === 'never_searched').length
+  // One that was found and accepted in another tab is in no list, but counted.
+  const unsearched = Math.min(
+    review.rows.filter((row) => row.section === 'left_over' && row.group === 'never_searched').length,
+    review.counts.never_searched,
+  )
   // Until the list read after the end is there, or can't be had.
   const isListed = page.data?.run === run
   const left = !listsRemaining(run) ? 0 : isListed ? unsearched : page.failed ? 0 : null
@@ -86,6 +90,7 @@ export function ProductsPage() {
           finding={running ? 'now' : off ? 'off' : 'ready'}
           unsearched={unsearched}
           isLast={listsRemaining(run)}
+          hasEnded={run.end !== null}
         />
       ) : (
         <LoadState of={page} message={t('review.loadFailed')} />
@@ -182,6 +187,7 @@ function Review({
   finding,
   unsearched,
   isLast,
+  hasEnded,
 }: {
   review: Reviewed
   storeOff: boolean
@@ -191,6 +197,8 @@ function Review({
   unsearched: number
   /** Whether it is the last run that left them. */
   isLast: boolean
+  /** Whether the end of a run is told above, with what to do next. */
+  hasEnded: boolean
 }) {
   const t = useT()
   const of = (section: Section) => rows.filter((row) => row.section === section)
@@ -210,7 +218,12 @@ function Review({
     }
     return parts.join(' ')
   }
-  const hint = finding !== 'now' && isLast && unsearched > 0 && unsearched === counts.never_searched ? 'emptyLeft' : emptyHint(counts, finding)
+
+  function hint() {
+    if (finding !== 'now' && isLast && unsearched > 0 && unsearched === counts.never_searched) return 'emptyLeft'
+    // Not another piece of advice beside the one the end gives.
+    return emptyHint(counts, finding === 'ready' && hasEnded && counts.never_searched > 0 ? 'now' : finding)
+  }
 
   return (
     <>
@@ -227,7 +240,7 @@ function Review({
           ) : (
             <>
               <p>{t('review.emptyTitle')}</p>
-              <p className="empty-state-hint">{t(`review.${hint}`)}</p>
+              <p className="empty-state-hint">{t(`review.${hint()}`)}</p>
             </>
           )}
         </div>

@@ -112,7 +112,7 @@ Names that more than one ticket uses. The owning ticket creates them exactly lik
 - `stores/productWrite.ts` (`carryOut`): one change of an ingredient's products and what came of it, also when its answer is lost. `stores/reviewAnswers.ts`: the Products page's answers on their way, at most 4 accepts at a time. `pages/products/reviewRows.ts` (`merged`, `withResult`, `countsNow`): the page's list as plain data.
 
 **Runs in the browser (15),** `web/src/app/stores/productRun.ts`
-- `createRun<Answer>()`: a run with `start(call)`, `stop()` and a state (`phase`, `answers`, `done`, `failed`, `remaining`, `end`). The runs of a tab take turns. `findRun` and `findProducts(ids?)` are the one on the Products page, `findNew(id)` searches for a new ingredient in the background, and `answered` changes after each answer of any run.
+- `createRun<Answer>()`: a run with `start(call)`, `stop()` and a state (`phase`, `answers`, `done`, `failed`, `remaining`, `end`, and `unsure` when the last call may still be stored). The runs of a tab take turns. `findRun` and `findProducts(ids?)` are the one on the Products page, `findNew(id)` searches for a new ingredient in the background, and `answered` changes after each answer and each end of any run.
 - `RunPlace` (`pages/products/RunProgress.tsx`) shows a run.
 
 **Value rule (06),** `server/values_in_use.py`
