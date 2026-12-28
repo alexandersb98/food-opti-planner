@@ -13,6 +13,11 @@ from sqlalchemy.orm import DeclarativeBase, Session
 MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
 
 
+# How a row is locked until the transaction ends: against changes, but not
+# against new rows that refer to it. Does nothing on SQLite.
+ROW_LOCK = {"key_share": True}
+
+
 class Base(DeclarativeBase):
     metadata = MetaData()
 

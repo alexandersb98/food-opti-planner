@@ -171,6 +171,8 @@ def test_the_lists_take_as_many_queries_however_many_products(store_client, cata
     def queries_with(n: int) -> int:
         food = catalog.ingredient(f"Food {n}")
         add_product(db, food, str(n), nutrition={column: "1"})
+        for extra in range(1, n):  # beside the default
+            add_product(db, food, f"{n}{extra}", nutrition={column: "2"}, is_default=False)
         catalog.recipe(f"Recipe {n}", {food: "1"})
         statements.clear()
         assert store_client.get(path).status_code == 200

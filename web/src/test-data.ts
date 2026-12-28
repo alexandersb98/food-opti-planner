@@ -19,7 +19,7 @@ export function tag(fields: Given<Tag, 'id' | 'name'>): Tag {
 /** An ingredient; its values are in use as they are (it has no product),
  * unless `values_in_use` is given. */
 export function ingredient(fields: Given<Ingredient, 'id' | 'name'>): Ingredient {
-  const row = { unit: 'g', basis: '100', values: [], tag_ids: [], recipe_count: 0, source: null, conversions: [], updated_values: [], ...fields }
+  const row = { unit: 'g', basis: '100', values: [], tag_ids: [], recipe_count: 0, source: null, conversions: [], updated_values: [], products: [], ...fields }
   return { values_in_use: genericValues(row.values, row.basis), ...row }
 }
 

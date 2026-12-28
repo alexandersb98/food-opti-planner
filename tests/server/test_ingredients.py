@@ -39,6 +39,7 @@ def test_a_created_ingredient_is_listed_with_its_values_tags_and_recipe_count(cl
             {"attribute_id": energy, "origin": "generic", "num": "389", "den": "100", "value": "389", "problem": None},
             {"attribute_id": protein, "origin": "generic", "num": "169", "den": "1000", "value": "16.9", "problem": None},
         ],
+        "products": [],
     }
     assert client.get("/api/ingredients").json() == [created]
     assert client.get(f"/api/ingredients/{created['id']}").json() == created

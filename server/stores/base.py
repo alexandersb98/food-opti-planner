@@ -67,8 +67,16 @@ class ProductPage:
 
 
 class Store(Protocol):
+    """`search` and `product` raise `ProductNotFound` or `StoreUnavailable`
+    (`errors`), or `StoreUnreadable`, and nothing else on purpose."""
+
     key: str
 
     def search(self, phrase: str) -> list[ProductHit]: ...
 
     def product(self, url: str) -> ProductPage: ...
+
+    def product_id(self, url: str) -> str | None:
+        """The id in the address of a product's page at this store, or None for
+        any other address. Fetches nothing."""
+        ...

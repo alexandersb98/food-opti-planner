@@ -16,6 +16,7 @@ from .catalog import References, commit_named, get_or_404, in_list
 from .conversions import Conversion
 from .conversions import answer as conversion_answer
 from .errors import NAME_IN_USE, FieldError, FieldErrors, invalid_fields
+from .product_answers import IngredientProduct, ingredient_products
 from .unit_changes import UNIT_CHANGE_REFUSED, UnitChange, UnitChangeRefusal, answer, refuse
 from .values_in_use import ValueInUse, ValuesInUse
 
@@ -124,6 +125,8 @@ class Ingredient(IngredientFields):
     # What counts in recipes and plans, by attribute id: its default product's
     # value, else its own. An attribute left out is missing.
     values_in_use: list[ValueInUse]
+    # The accepted products, the default first, then the suggested, the best first.
+    products: list[IngredientProduct]
 
 
 class RecipeUse(BaseModel):
@@ -195,11 +198,31 @@ def _response(
             for u in updates.get(ingredient.id, [])
         ],
         values_in_use=in_use.answer(ingredient),
+        products=ingredient_products(ingredient),
+    )
+
+
+def _ingredients():
+    """Ingredients with everything their answers need, in a few queries. Read
+    anew, also what the session has: a write may have changed the default."""
+    return (
+        select(models.Ingredient)
+        .options(
+            selectinload(models.Ingredient.values),
+            selectinload(models.Ingredient.tags),
+            selectinload(models.Ingredient.conversions),
+            selectinload(models.Ingredient.product_matches).selectinload(models.ProductMatch.product),
+            selectinload(models.Ingredient.source_food).selectinload(models.SourceFood.source),
+            queries.with_product(),
+        )
+        .execution_options(populate_existing=True)
     )
 
 
 def _one(db: DbSession, ingredient: models.Ingredient) -> Ingredient:
-    """The answer for one ingredient, with its updates as they stand now."""
+    """The answer for one ingredient, with its updates as they stand now.
+    After a write, only once it is committed."""
+    ingredient = db.scalars(_ingredients().where(models.Ingredient.id == ingredient.id)).one()
     return _response(
         ingredient, _recipe_counts(db), source_values.updates_for(db, [ingredient]), conversions.usage(db),
         ValuesInUse(db),
@@ -246,18 +269,7 @@ def _values(stored: list[models.IngredientValue], typed: list[IngredientValue]) 
 
 @router.get("")
 def list_ingredients(db: DbSession) -> list[Ingredient]:
-    ingredients = db.scalars(
-        select(models.Ingredient)
-        .options(
-            selectinload(models.Ingredient.values),
-            selectinload(models.Ingredient.tags),
-            selectinload(models.Ingredient.conversions),
-            selectinload(models.Ingredient.source_food).selectinload(models.SourceFood.source),
-            queries.with_product(),
-        )
-        .order_by(models.Ingredient.id)
-    )
-    ingredients = list(ingredients)
+    ingredients = db.scalars(_ingredients().order_by(models.Ingredient.id)).all()
     recipe_counts, updates = _recipe_counts(db), source_values.updates_for(db, ingredients)
     usage, in_use = conversions.usage(db), ValuesInUse(db)
     return [_response(ingredient, recipe_counts, updates, usage, in_use) for ingredient in ingredients]
@@ -384,7 +396,8 @@ def preview_unit_change(ingredient_id: int, body: IngredientUnitChange, db: DbSe
 
 @router.put("/{ingredient_id}", responses={**NOT_FOUND, **NAME_IN_USE, **UPDATE_UNPROCESSABLE})
 def update_ingredient(ingredient_id: int, body: IngredientFields, db: DbSession) -> Ingredient:
-    ingredient = get_or_404(db, models.Ingredient, ingredient_id, "ingredient")
+    # Locked, so that no product's conversion is stored in the old unit meanwhile.
+    ingredient = get_or_404(db, models.Ingredient, ingredient_id, "ingredient", lock=True)
     # Planned before anything changes (the plan reads the database, and the
     # new fields must not be flushed first). The basis converted is the
     # body's, as typed in the old unit.

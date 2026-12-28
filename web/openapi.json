@@ -1,6 +1,55 @@
 {
   "components": {
     "schemas": {
+      "AcceptProduct": {
+        "description": "Exactly one of `product_id` (a product the ingredient has a match with,\nsuch as a suggestion) and `hit`.",
+        "properties": {
+          "conversion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConversionFields"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProductHitFields"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "make_default": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Make Default"
+          },
+          "product_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Id"
+          }
+        },
+        "title": "AcceptProduct",
+        "type": "object"
+      },
       "Attribute": {
         "properties": {
           "decimals": {
@@ -351,6 +400,7 @@
           "unit": {
             "maxLength": 20,
             "minLength": 1,
+            "pattern": "^[^\\x00]*$",
             "title": "Unit",
             "type": "string"
           }
@@ -1118,11 +1168,16 @@
           "database": {
             "title": "Database",
             "type": "boolean"
+          },
+          "store_configured": {
+            "title": "Store Configured",
+            "type": "boolean"
           }
         },
         "required": [
           "database",
-          "ai_configured"
+          "ai_configured",
+          "store_configured"
         ],
         "title": "Health",
         "type": "object"
@@ -1290,6 +1345,13 @@
             "title": "Name",
             "type": "string"
           },
+          "products": {
+            "items": {
+              "$ref": "#/components/schemas/IngredientProduct"
+            },
+            "title": "Products",
+            "type": "array"
+          },
           "recipe_count": {
             "title": "Recipe Count",
             "type": "integer"
@@ -1350,7 +1412,8 @@
           "source",
           "conversions",
           "updated_values",
-          "values_in_use"
+          "values_in_use",
+          "products"
         ],
         "title": "Ingredient",
         "type": "object"
@@ -1432,6 +1495,159 @@
           "tag_ids"
         ],
         "title": "IngredientFromSource",
+        "type": "object"
+      },
+      "IngredientProduct": {
+        "description": "A product the user accepted for an ingredient, or one suggested for it.",
+        "properties": {
+          "availability": {
+            "enum": [
+              "available",
+              "available_later",
+              "sold_out"
+            ],
+            "title": "Availability",
+            "type": "string"
+          },
+          "brand": {
+            "title": "Brand",
+            "type": "string"
+          },
+          "conversion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProductConversion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fetched_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fetched At"
+          },
+          "is_default": {
+            "title": "Is Default",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pack_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pack Amount"
+          },
+          "pack_text": {
+            "title": "Pack Text",
+            "type": "string"
+          },
+          "pack_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pack Unit"
+          },
+          "price": {
+            "title": "Price",
+            "type": "string"
+          },
+          "product_id": {
+            "title": "Product Id",
+            "type": "integer"
+          },
+          "removed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Removed At"
+          },
+          "status": {
+            "enum": [
+              "suggested",
+              "accepted"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "store_id": {
+            "title": "Store Id",
+            "type": "string"
+          },
+          "unit_price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Price"
+          },
+          "unit_price_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Price Unit"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "store_id",
+          "name",
+          "brand",
+          "pack_text",
+          "pack_amount",
+          "pack_unit",
+          "price",
+          "unit_price",
+          "unit_price_unit",
+          "availability",
+          "url",
+          "product_id",
+          "status",
+          "is_default",
+          "conversion",
+          "fetched_at",
+          "removed_at"
+        ],
+        "title": "IngredientProduct",
         "type": "object"
       },
       "IngredientSource": {
@@ -2217,6 +2433,269 @@
           "value"
         ],
         "title": "PreviewValue",
+        "type": "object"
+      },
+      "ProductChange": {
+        "properties": {
+          "conversion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConversionFields"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "make_default": {
+            "default": false,
+            "title": "Make Default",
+            "type": "boolean"
+          }
+        },
+        "title": "ProductChange",
+        "type": "object"
+      },
+      "ProductConversion": {
+        "description": "\"1 `unit` = `factor` of the ingredient's own unit\", for one product.",
+        "properties": {
+          "factor": {
+            "title": "Factor",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "unit",
+          "factor"
+        ],
+        "title": "ProductConversion",
+        "type": "object"
+      },
+      "ProductHit": {
+        "description": "A product as the store's search gives it. The texts are the store's,\nnever HTML. Prices are in kr.",
+        "properties": {
+          "availability": {
+            "enum": [
+              "available",
+              "available_later",
+              "sold_out"
+            ],
+            "title": "Availability",
+            "type": "string"
+          },
+          "brand": {
+            "title": "Brand",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pack_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pack Amount"
+          },
+          "pack_text": {
+            "title": "Pack Text",
+            "type": "string"
+          },
+          "pack_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pack Unit"
+          },
+          "price": {
+            "title": "Price",
+            "type": "string"
+          },
+          "store_id": {
+            "title": "Store Id",
+            "type": "string"
+          },
+          "unit_price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Price"
+          },
+          "unit_price_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Price Unit"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "store_id",
+          "name",
+          "brand",
+          "pack_text",
+          "pack_amount",
+          "pack_unit",
+          "price",
+          "unit_price",
+          "unit_price_unit",
+          "availability",
+          "url"
+        ],
+        "title": "ProductHit",
+        "type": "object"
+      },
+      "ProductHitFields": {
+        "description": "A hit as the search answered it, sent back to accept it.",
+        "properties": {
+          "availability": {
+            "enum": [
+              "available",
+              "available_later",
+              "sold_out"
+            ],
+            "title": "Availability",
+            "type": "string"
+          },
+          "brand": {
+            "maxLength": 1000,
+            "pattern": "^[^\\x00]*$",
+            "title": "Brand",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Name",
+            "type": "string"
+          },
+          "pack_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pack Amount"
+          },
+          "pack_text": {
+            "maxLength": 1000,
+            "pattern": "^[^\\x00]*$",
+            "title": "Pack Text",
+            "type": "string"
+          },
+          "pack_unit": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "minLength": 1,
+                "pattern": "^[^\\x00]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pack Unit"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Price"
+          },
+          "store_id": {
+            "maxLength": 50,
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "unit_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Price"
+          },
+          "unit_price_unit": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "minLength": 1,
+                "pattern": "^[^\\x00]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Price Unit"
+          },
+          "url": {
+            "maxLength": 2000,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "store_id",
+          "name",
+          "brand",
+          "pack_text",
+          "pack_amount",
+          "pack_unit",
+          "price",
+          "unit_price",
+          "unit_price_unit",
+          "availability",
+          "url"
+        ],
+        "title": "ProductHitFields",
         "type": "object"
       },
       "Recipe": {
@@ -4751,6 +5230,210 @@
         ]
       }
     },
+    "/api/ingredients/{ingredient_id}/products": {
+      "post": {
+        "description": "Accept a product, then read its page for the nutrition and the price of\ntoday. A page that can't be read is no error: `fetched_at` stays as it was,\nand a product whose page was read before keeps all it had.",
+        "operationId": "accept_product_api_ingredients__ingredient_id__products_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ingredient_id",
+            "required": true,
+            "schema": {
+              "title": "Ingredient Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptProduct"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingredient"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such ingredient, or no such accepted product of it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldErrors"
+                }
+              }
+            },
+            "description": "Neither or both of the product and the hit, a product without a match, a hit that is not the store's, or a unit that can't have a conversion"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldErrors"
+                }
+              }
+            },
+            "description": "Mathem is off: the server has no contact to give it"
+          }
+        },
+        "summary": "Accept Product",
+        "tags": [
+          "products"
+        ]
+      }
+    },
+    "/api/ingredients/{ingredient_id}/products/{product_id}": {
+      "delete": {
+        "description": "Remove an accepted product. When it is the default and others are\naccepted, `new_default` says which one takes over, or \"none\".",
+        "operationId": "remove_product_api_ingredients__ingredient_id__products__product_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ingredient_id",
+            "required": true,
+            "schema": {
+              "title": "Ingredient Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "title": "Product Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "new_default",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "const": "none",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "New Default"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingredient"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such ingredient, or no such accepted product of it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldErrors"
+                }
+              }
+            },
+            "description": "The new default is missing, or is not another accepted product"
+          }
+        },
+        "summary": "Remove Product",
+        "tags": [
+          "products"
+        ]
+      },
+      "put": {
+        "description": "Make an accepted product the default, or set or clear its conversion.",
+        "operationId": "change_product_api_ingredients__ingredient_id__products__product_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ingredient_id",
+            "required": true,
+            "schema": {
+              "title": "Ingredient Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "title": "Product Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingredient"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such ingredient, or no such accepted product of it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldErrors"
+                }
+              }
+            },
+            "description": "A unit that can't have a conversion"
+          }
+        },
+        "summary": "Change Product",
+        "tags": [
+          "products"
+        ]
+      }
+    },
     "/api/ingredients/{ingredient_id}/recipes": {
       "get": {
         "description": "The recipes with a line of the ingredient, each once however many lines\nit has, in the order they were added. Only their ids and names: the page\nasks the recipe for the rest when it opens it.",
@@ -5489,6 +6172,75 @@
         "summary": "Put Preferences",
         "tags": [
           "preferences"
+        ]
+      }
+    },
+    "/api/products/search": {
+      "get": {
+        "description": "The store's first hits for a phrase, at most 20. Stores nothing.",
+        "operationId": "search_products_api_products_search_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "minLength": 1,
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProductHit"
+                  },
+                  "title": "Response Search Products Api Products Search Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldErrors"
+                }
+              }
+            },
+            "description": "The store can't be reached, refuses the app, or can't be read"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldErrors"
+                }
+              }
+            },
+            "description": "Mathem is off: the server has no contact to give it"
+          }
+        },
+        "summary": "Search Products",
+        "tags": [
+          "products"
         ]
       }
     },

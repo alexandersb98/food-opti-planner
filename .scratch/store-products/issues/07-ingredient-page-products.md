@@ -9,7 +9,10 @@ Spec: "Screens", ingredient page and the points on Accept; "Errors".
 - Accept: with a default already set, ask whether to switch. Where the units don't meet (for the price: neither the pack's nor the unit price's), offer "1 st = … g" in the same step; it is stored on the match.
 - Remove: if it is the default and others are accepted, ask which takes over, "none" included.
 - Every write answers the ingredient: hand it to the form's `setStored`, so the values in use follow. Unsaved edits in the form stay.
-- With Mathem off the section says why, and what to set. Rows already accepted stay visible.
+- With Mathem off (`store_configured` in `/api/health` is false) the section says why, and what to set. Rows already accepted stay visible.
+
+- A newly accepted product becomes the default by itself when there is none. When there is one, send the answer to the question as `make_default`, true or false.
+- **A conversion typed for another unit is refused.** The accept and the change of a match send `ingredient_unit`, the unit the page showed when the conversion was typed. If the ingredient's unit differs by then (changed in another tab), the server answers 409 and stores nothing, and the page says so and shows the ingredient as it is now. Small server change in `server/products.py` and `server/api/products.py`; found in the review of ticket 05, where "1 clove = 80" typed for g was stored for kg.
 
 Blocked by: 05, 06
 

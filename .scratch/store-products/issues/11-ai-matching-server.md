@@ -14,6 +14,8 @@ Spec: decision 12; "Finding matches", all of it.
 - If Mathem fails in the middle, rank and store what was found, then answer with `stopped`. Each ingredient's suggestions and its date are saved together. If only one search can't be read, it goes in `failed` and the batch goes on; if none could, `stopped` is `unreadable`.
 - No transaction is open during AI calls or fetches. An ingredient deleted meanwhile is ignored.
 - The fake AI answers both prompts from the prompt alone, so that tests and the end-to-end run work with `FakeStore`.
+- Hits the server has just fetched itself are newer than a product's last page read. `save_hit` skips products with a `fetched_at`, as a browser's hit may be old: give it a way to say that the hit is fresh, which updates price, availability and names and clears `removed_at`, but leaves nutrition and `fetched_at`.
+- `locked_ingredient` doesn't refresh matches the session already loaded: read them after the lock.
 
 Blocked by: 05
 
