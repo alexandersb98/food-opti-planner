@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { api } from '../../../api/client'
-import type { Attribute, Ingredient, Tag } from '../../../api/types'
+import type { Attribute, Conversion, Ingredient, Tag } from '../../../api/types'
 import { loadAll } from '../../../load'
+import { freshIngredient } from '../../freshIngredient'
 import { useLoad } from '../../hooks/useLoad'
 import { useUnits } from '../../hooks/useUnits'
 import { useT } from '../../i18n/i18n'
@@ -137,6 +138,16 @@ function IngredientEditor({
     setErrors((e) => ({ ...e, values: { ...e.values, [attributeId]: undefined } }))
   }
 
+  /** The new conversions at once, then the values in use, which may go through
+   * them; left alone if `stored` has been answered anew meanwhile. */
+  function changeConversions(list: Conversion[]) {
+    if (!stored) return
+    setStored((s) => (s ? { ...s, conversions: list } : s))
+    void freshIngredient(stored.id).then(
+      (fresh) => fresh && setStored((s) => (s?.conversions === list ? { ...s, values_in_use: fresh.values_in_use } : s)),
+    )
+  }
+
   function toggleTag(tagId: number) {
     setDraft((d) => {
       const tagIds = new Set(d.tagIds)
@@ -265,7 +276,7 @@ function IngredientEditor({
 
   // The conversions (ticket 30 lists them for a saved ingredient on this line;
   // a new one in a sheet leaves them out).
-  const conversions: ReactNode = stored ? <Conversions ingredient={stored} onChange={(list) => setStored((s) => (s ? { ...s, conversions: list } : s))} /> : inSheet ? null : <p className="ingredient-note">{t('conversions.saveFirst')}</p>
+  const conversions: ReactNode = stored ? <Conversions ingredient={stored} onChange={changeConversions} /> : inSheet ? null : <p className="ingredient-note">{t('conversions.saveFirst')}</p>
 
   const basisId = `${ids}-basis`
   const basisErrorId = `${ids}-basis-error`

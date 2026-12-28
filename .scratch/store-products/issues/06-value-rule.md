@@ -16,11 +16,35 @@ Spec: decisions 5, 6, 7 and 9; "The value rule in detail", all of it.
 
 Blocked by: 04 (tests insert products through the models, so 05 is not needed)
 
-Status: ready-for-agent
+Status: done
 
-- [ ] Rule tests, a table of cases: each origin; g, volume and piece routes; the match's conversion winning over the ingredient's; pack price and unit price; typed 0; no default; an unmapped column; no route, with its `problem`
-- [ ] The spec's example: 150 g of onion at 3.95 kr for 200 g is 2.96 kr. Eggs at 4.10 kr/st on an ingredient in g are unpriced while their protein works; with 1 st = 58 g both do
-- [ ] A pepper with pack "1 st" and unit price 40 kr/kg, on an ingredient in g with no conversion: 200 g is 8 kr, from the product, without a `problem`. The same with an unreadable pack size
-- [ ] A shared table of cases is run by both the server's totals and `totals.ts`, and they agree exactly, with a value that is a third among them
-- [ ] A solve with a cost goal picks the cheaper of two recipes that differ only in their products' prices
-- [ ] With no products anywhere, all existing totals and solve tests pass unchanged
+- [x] Rule tests, a table of cases: each origin; g, volume and piece routes; the match's conversion winning over the ingredient's; pack price and unit price; typed 0; no default; an unmapped column; no route, with its `problem`
+- [x] The spec's example: 150 g of onion at 3.95 kr for 200 g is 2.96 kr. Eggs at 4.10 kr/st on an ingredient in g are unpriced while their protein works; with 1 st = 58 g both do
+- [x] A pepper with pack "1 st" and unit price 40 kr/kg, on an ingredient in g with no conversion: 200 g is 8 kr, from the product, without a `problem`. The same with an unreadable pack size
+- [x] A shared table of cases is run by both the server's totals and `totals.ts`, and they agree exactly, with a value that is a third among them
+- [x] A solve with a cost goal picks the cheaper of two recipes that differ only in their products' prices
+- [x] With no products anywhere, all existing totals and solve tests pass unchanged
+
+## Comments
+
+**The rule**
+- A match's conversion comes first in the route, and the ingredient's own conversions that convert with its unit are left out. Otherwise the ingredient's "1 ml = 0.5 g" would win over the match's "1 l = 1000 g" for nutrition per 100 ml, as the route takes the very same unit first.
+- When the price has no unit at all (unreadable pack size, no unit price), the `problem` has an empty `from_unit`. **For ticket 07:** no conversion helps there, so offer none.
+- Withdrawn store columns are not used, as in Livsmedelsverket's.
+- The solver gets Decimals of 28 digits, made once from the exact fraction (`translate.library_values`). `translate.ingredient` and `translate.recipe` give no values unless they are passed `values`; that is enough for tags.
+- **For ticket 09:** `solve._read` has the rule at hand before the transaction ends; `ingredient.default_match.product.name` is the product's name, loaded already.
+- **For ticket 10:** unpriced is `rule.value(ingredient, attribute).origin == "missing"` for the attribute where `rule.is_price(attribute)`.
+- `is_price` follows the mapping: true for no attribute after Price is unmapped.
+
+**The API**
+- An ingredient's `values_in_use` leaves out an attribute that is missing without a `problem`, to keep the list of all ingredients small. So absent means missing.
+- `value` there is per the ingredient's basis, to at most 6 decimals, for showing. Sums use `num` and `den`.
+- `generic_ingredient_ids` holds every ingredient whose own value counts, a typed 0 too, so `generic` can be "0" while the list is not empty. **For ticket 08:** decide whether to show such a mark.
+- Ids come in line order, each once. A line whose unit doesn't convert is in neither list; the recipe's `unconvertible` tells about it.
+
+**The browser**
+- `portionTotals` and `spreadTotals` answer the API's `Total` by attribute id.
+- `web/src/test-totals.json` has the shared cases, run by `tests/server/test_recipe_totals.py` and `web/src/totals.test.ts`. The server test also checks the `values_in_use` the browser's side starts from.
+- No write needed a new line in `sharedLists.ts`: an attribute's PUT, a column's mapping, conversions and recipes invalidate the ingredients already. But a page that keeps an ingredient after a conversion is saved has old `values_in_use`, so the recipe editor and the ingredient page ask for the ingredient again (`freshIngredient`). **For ticket 07:** do the same after accepting, switching or removing a product.
+- **Known gap:** on the import review, a conversion that is accepted but not saved yet is known to the browser only. If it would make a product's value usable, or change it, the live totals show that after Save, not before.
+- In tests, `ingredient()` in `test-data.ts` fills `values_in_use` from its `values`, and `total()` makes a recipe's total.

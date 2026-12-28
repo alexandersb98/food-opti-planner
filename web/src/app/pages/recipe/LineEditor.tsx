@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import type { Conversion, Ingredient } from '../../../api/types'
 import type { PendingConversion } from '../../../importReview'
 import { newKey, plainLine, type DraftLine, type DraftSection, type RecipeDraft, type RecipeErrors } from '../../../recipeDraft'
+import { freshIngredient } from '../../freshIngredient'
 import { useUnits } from '../../hooks/useUnits'
 import { useT } from '../../i18n/i18n'
 import { toast } from '../../shell/toast'
@@ -116,6 +117,8 @@ export const LineEditor = memo(function LineEditor({
     const { ingredient, line } = unitSheet
     const conversions = [...ingredient.conversions.filter((c) => c.id !== saved.id), saved].sort((a, b) => a.id - b.id)
     onIngredientChanged({ ...ingredient, conversions })
+    // The totals may count another value now that the unit converts.
+    void freshIngredient(ingredient.id).then((fresh) => fresh && onIngredientChanged(fresh))
     edit((draft) => lines.changeLine(draft, line, { unit: saved.unit }), { unitErrors: line })
     setUnitSheet((s) => s && { ...s, open: false })
     toast(t('recipe.conversionAdded', { unit: saved.unit, factor: saved.factor, own: ingredient.unit }))

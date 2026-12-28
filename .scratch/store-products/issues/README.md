@@ -98,8 +98,8 @@ Names that more than one ticket uses. The owning ticket creates them exactly lik
 
 **Value rule (06),** `server/values_in_use.py`
 - `Origin = Literal["product", "generic", "missing"]`
-- `ValueInUse` (frozen dataclass): `per_unit: Fraction | None` (per one of the ingredient's own unit; None when missing), `origin: Origin`, `problem: Problem | None`; `Problem(from_unit: str, to_unit: str)` says why the default product's value could not be used (for the price: neither the pack's nor the unit price converts).
-- `ValueRule.load(db: Session) -> ValueRule` and `rule.value(ingredient, attribute) -> ValueInUse`. No other code reads `ingredient.values` or a product's values to add up a total.
+- `ValueInUse` (frozen dataclass): `per_unit: Fraction | None` (per one of the ingredient's own unit; None when missing), `origin: Origin`, `problem: Problem | None`; `Problem(from_unit: str, to_unit: str)` says why the default product's value could not be used (for the price: neither the pack's nor the unit price converts; `from_unit` is "" when the product has no unit at all for its price).
+- `ValueRule.load(db: Session) -> ValueRule`, `rule.value(ingredient, attribute) -> ValueInUse`, `rule.values(ingredient, attributes) -> dict[int, ValueInUse]` by attribute id (use this for more than one attribute) and `rule.is_price(attribute) -> bool`. `Ingredient.default_match` (read-only) is the match whose product counts, or None; `queries.with_product()` loads it with the product and its values, and `queries.recipes()` does so already. No other code reads `ingredient.values` or a product's values to add up a total.
 - `Attribute.is_price: bool` in the API: Mathem's `price` column is mapped to it. Its missing values are called "unpriced"; every other attribute's are "missing".
 
 **Runs (11, 12).** Both work in small calls that the browser repeats, never in a server task. Common to both: the request has `skip: list[int]` (ids that failed earlier in this run, so one bad page cannot loop forever); the answer has `done: int`, `failed: list[int]`, `remaining: int` and `stopped` (null, or why the run must end).

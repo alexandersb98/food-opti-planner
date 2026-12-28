@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
-import { attribute, conversion, ingredient, lines, recipe, tag } from '../../../test-data'
+import { attribute, conversion, ingredient, lines, recipe, tag, total } from '../../../test-data'
 import { fakeServer, mountApp, unitRoutes, type FakeServer } from '../../test-app'
 import { methodSteps, plateNumeral, portionText, sourceLink } from './spread'
 
@@ -182,7 +182,7 @@ test('without the unit catalogue the server’s totals are shown and no unit is 
     id: 9,
     name: 'Porridge',
     sections: [{ name: '', items: [{ ingredient_id: 1, amount: '1', unit: 'dl', original_text: '' }] }],
-    totals: [{ attribute_id: 1, value: '155.6' }, { attribute_id: 2, value: '6.76' }],
+    totals: [total({ attribute_id: 1, value: '155.6' }), total({ attribute_id: 2, value: '6.76' })],
   })
   await open({ 'GET /api/recipes/9': { body: stale }, 'GET /api/units': 500 })
   expect(nutrition()).toEqual([['Energy', '156 kcal'], ['Protein', '6.8 g']])

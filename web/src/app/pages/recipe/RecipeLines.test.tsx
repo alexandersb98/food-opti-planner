@@ -491,3 +491,36 @@ test('with the unit catalogue not loaded, own-unit and stored lines still save, 
   await user.click(screen.getByRole('button', { name: 'Save' }))
   await waitFor(() => expect(put.sent).toHaveLength(1))
 })
+
+test('a new conversion that makes a product’s price usable counts in the totals at once', async () => {
+  // Priced per piece: unpriced in g until a piece weighs something.
+  const cost = attribute({ id: 4, name: 'Cost', unit: 'kr', decimals: 2, is_price: true })
+  const inUse = { attribute_id: 4, num: null, den: null, value: null }
+  const egg = ingredient({
+    id: 5,
+    name: 'Egg',
+    values_in_use: [{ ...inUse, origin: 'missing', problem: { from_unit: 'st', to_unit: 'g' } }],
+  })
+  const piece = conversion({ id: 1, unit: 'st', factor: '58' })
+  const priced = {
+    ...egg,
+    conversions: [piece],
+    values_in_use: [{ attribute_id: 4, origin: 'product', num: '41', den: '580', value: '7.068966', problem: null }],
+  }
+  const { user, calls } = await edit({
+    'GET /api/attributes': { body: [cost] },
+    'GET /api/ingredients': { body: [egg] },
+    'GET /api/ingredients/5': { body: priced },
+    'GET /api/recipes/9': { body: recipe({ id: 9, name: 'Omelette', sections: lines([5, '2']) }) },
+    'POST /api/ingredients/5/conversions': { status: 201, body: piece },
+  })
+  expect(totals()).toEqual(['0 kr'])
+  await user.selectOptions(unit('Egg'), 'New unit…')
+  const sheet = await screen.findByRole('dialog', { name: 'New unit' })
+  await user.type(within(sheet).getByRole('combobox', { name: 'Unit' }), 'st')
+  await user.type(within(sheet).getByRole('textbox', { name: 'How many g one makes' }), '58')
+  await user.click(within(sheet).getByRole('button', { name: 'Save' }))
+  // 2 st of 58 g, at 41 kr for 10
+  await waitFor(() => expect(totals()).toEqual(['8.2 kr']))
+  expect(calls).toContain('GET /api/ingredients/5')
+})

@@ -1,4 +1,4 @@
-import type { Attribute, Ingredient, Recipe, Tag } from '../../../api/types'
+import type { Attribute, Ingredient, Recipe, Tag, Total } from '../../../api/types'
 import { lineFactor, type Ratio } from '../../../lineUnits'
 import { portionTotals, roundedText, type Amount } from '../../../totals'
 
@@ -69,8 +69,8 @@ export function spreadSections(
 }
 
 /**
- * One portion's totals by attribute id, as text with the attribute's
- * decimals: worked out from the lines with the pure totals module when the
+ * One portion's totals by attribute id, with their marks, as text with the
+ * attribute's decimals: worked out from the lines with the pure totals module when the
  * unit catalogue is known (lines that don't convert, or whose ingredient is
  * gone, count 0); the server's own totals otherwise.
  */
@@ -79,10 +79,17 @@ export function spreadTotals(
   attributes: readonly Attribute[],
   ingredients: ReadonlyMap<number, Ingredient>,
   ratio: Ratio | null,
-): Map<number, string> {
+): Map<number, Total> {
   if (!ratio) {
-    const sent = new Map(recipe.totals.map((total) => [total.attribute_id, total.value]))
-    return new Map(attributes.map((a) => [a.id, roundedText(sent.get(a.id) ?? '0', a.decimals)]))
+    const known = new Map(attributes.map((a) => [a.id, a.decimals]))
+    return new Map(
+      recipe.totals.flatMap((total) => {
+        const decimals = known.get(total.attribute_id)
+        if (decimals === undefined) return []
+        const [value, generic] = [roundedText(total.value, decimals), roundedText(total.generic, decimals)]
+        return [[total.attribute_id, { ...total, value, generic }]]
+      }),
+    )
   }
   const amounts: Amount[] = recipe.sections.flatMap((section) =>
     section.items.flatMap(({ ingredient_id, amount, unit }) => {

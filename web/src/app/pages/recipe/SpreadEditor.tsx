@@ -283,7 +283,7 @@ export function SpreadEditor({
               {attributes.map((attribute) => (
                 <tr key={attribute.id}>
                   <th scope="row">{attribute.name}</th>
-                  <td>{`${totals.get(attribute.id) ?? '0'} ${attribute.unit}`.trim()}</td>
+                  <td>{`${totals.get(attribute.id)?.value ?? '0'} ${attribute.unit}`.trim()}</td>
                 </tr>
               ))}
             </tbody>

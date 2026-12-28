@@ -106,6 +106,9 @@ test('Add opens the sheet, and the saved conversion joins the list', async () =>
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New unit' })).toBeNull())
   // saving a conversion does not save the ingredient around it
   expect(saves(page.calls)).toEqual(['POST /api/ingredients/3/conversions'])
+  // the ingredient is asked for again: a conversion can change its values in use
+  const after = page.calls.slice(page.calls.indexOf('POST /api/ingredients/3/conversions'))
+  expect(after).toContain('GET /api/ingredients/3')
 })
 
 test('Edit starts with the conversion, puts to it and updates the list', async () => {
