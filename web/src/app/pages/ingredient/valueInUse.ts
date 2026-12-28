@@ -1,6 +1,7 @@
 import type { Attribute, CatalogueUnit, Ingredient } from '../../../api/types'
 import { fraction, same } from '../../../fractions'
 import { typedNumber } from '../../../numbers'
+import { unitToAsk } from '../../../products'
 import { roundedText } from '../../../totals'
 import type { Translate } from '../../../translator'
 import type { Draft } from './ingredientDraft'
@@ -45,16 +46,7 @@ function problemText(
   // The product's unit is not the attribute's: no conversion of food helps.
   if (to !== stored.unit) return t('ingredients.productUnitUnusable', { from, to })
   const key = attribute.is_price ? 'ingredients.productPriceUnusable' : 'ingredients.productValueUnusable'
-  return t(key, { from, to, unit: unitToAsk(findUnit, from, to), own: to })
-}
-
-/** The unit to ask the conversion in: one a person can answer for ("1 dl = …
- * g", "1 kg = … st") that the product's converts to. */
-function unitToAsk(findUnit: FindUnit, unit: string, own: string): string {
-  const category = findUnit(unit)?.category
-  if (category === 'mass') return 'kg'
-  if (category === 'volume') return findUnit(own)?.symbol === 'g' ? 'dl' : 'l'
-  return unit
+  return t(key, { from, to, unit: unitToAsk({ findUnit }, from, to), own: to })
 }
 
 function isStoredBasis(stored: Ingredient, draft: Pick<Draft, 'unit' | 'basis'>): boolean {
