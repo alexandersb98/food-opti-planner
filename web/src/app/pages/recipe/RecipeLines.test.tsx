@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { Recipe } from '../../../api/types'
 import { attribute, conversion, ingredient, lines, recipe, tag } from '../../../test-data'
-import { fakeServer, mountApp, unitRoutes, type FakeServer } from '../../test-app'
+import { fakeServer, mountApp, printedTotal, totalAmount, unitRoutes, type FakeServer } from '../../test-app'
 
 // The line editor in the spread's edit mode (ticket 33): the parity
 // checklist is the Vue RecipeSection, LineUnitPicker and IngredientPicker
@@ -101,7 +101,14 @@ const sectionNames = () => region().queryAllByRole<HTMLInputElement>('textbox', 
 function totals() {
   return within(screen.getByRole('table', { name: 'Per portion' }))
     .getAllByRole('cell')
-    .map((cell) => cell.textContent)
+    .map(totalAmount)
+}
+
+/** The totals as printed, with their marks. */
+function marks() {
+  return within(screen.getByRole('table', { name: 'Per portion' }))
+    .getAllByRole('cell')
+    .map(printedTotal)
 }
 
 /** The text of what describes a control (its error or note). */
@@ -515,7 +522,7 @@ test('a new conversion that makes a product’s price usable counts in the total
     'GET /api/recipes/9': { body: recipe({ id: 9, name: 'Omelette', sections: lines([5, '2']) }) },
     'POST /api/ingredients/5/conversions': { status: 201, body: piece },
   })
-  expect(totals()).toEqual(['0 kr'])
+  expect(marks()).toEqual(['1 unpriced'])
   await user.selectOptions(unit('Egg'), 'New unit…')
   const sheet = await screen.findByRole('dialog', { name: 'New unit' })
   await user.type(within(sheet).getByRole('combobox', { name: 'Unit' }), 'st')
@@ -525,11 +532,37 @@ test('a new conversion that makes a product’s price usable counts in the total
   const alert = await screen.findByText('Could not update the values in use, so the numbers here may be old.')
   expect(alert.closest('[role="alert"]')).not.toBeNull()
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-  expect(totals()).toEqual(['0 kr'])
+  expect(marks()).toEqual(['1 unpriced'])
   down = false
   await user.click(screen.getByRole('button', { name: 'Try again' }))
   // 2 st of 58 g, at 41 kr for 10
-  await waitFor(() => expect(totals()).toEqual(['8.2 kr']))
+  await waitFor(() => expect(marks()).toEqual(['8.2 kr']))
   expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
   expect(calls.filter((call) => call === 'GET /api/ingredients/5')).toHaveLength(2)
+})
+
+test('the marks follow the lines as typed, and their list names the ingredients without links that would lose the edits', async () => {
+  const cost = attribute({ id: 4, name: 'Cost', unit: 'kr', decimals: 2, is_price: true })
+  const value = { attribute_id: 4, den: '50', value: null, problem: null }
+  const onion = ingredient({ id: 5, name: 'Onion', values_in_use: [{ ...value, origin: 'product', num: '1' }] })
+  const leek = ingredient({ id: 6, name: 'Leek', values_in_use: [{ ...value, origin: 'generic', num: '2' }] })
+  const saffron = ingredient({ id: 7, name: 'Saffron' })
+  const { user, calls } = await edit({
+    'GET /api/attributes': { body: [cost] },
+    'GET /api/ingredients': { body: [onion, leek, saffron] },
+    'GET /api/recipes/9': { body: recipe({ id: 9, name: 'Soup', sections: lines([5, '100'], [6, '50'], [7, '1']) }) },
+  })
+  expect(marks()).toEqual(['4 kr + 1 unpriced · 2 kr generic'])
+  await retype(user, screen.getByRole('textbox', { name: 'Amount of Leek' }), '100')
+  expect(marks()).toEqual(['6 kr + 1 unpriced · 4 kr generic'])
+  await user.click(screen.getByRole('button', { name: /behind Cost/ }))
+  const sheet = within(await screen.findByRole('dialog', { name: 'Cost: 6 kr' }))
+  expect(sheet.getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Saffron', 'Leek'])
+  expect(sheet.queryByRole('link')).toBeNull()
+  await user.click(sheet.getByRole('button', { name: 'Close' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  await user.click(screen.getByRole('button', { name: 'Remove Leek' }))
+  await user.click(screen.getByRole('button', { name: 'Remove Saffron' }))
+  expect(marks()).toEqual(['2 kr'])
+  expect(calls.some((call) => call.startsWith('PUT'))).toBe(false)
 })

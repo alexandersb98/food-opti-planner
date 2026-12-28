@@ -1,6 +1,7 @@
 import type { Attribute, Ingredient, Recipe, Tag, Total } from '../../../api/types'
+import { ONE } from '../../../fractions'
 import { lineFactor, type Ratio } from '../../../lineUnits'
-import { portionTotals, roundedText, type Amount } from '../../../totals'
+import { countedIngredients, portionTotals, roundedText, type Amount } from '../../../totals'
 
 // The recipe spread's reading of a stored recipe: pure, so the view mode and
 // the edit mode (ticket 27) show the same lines, flags, totals and steps.
@@ -91,13 +92,33 @@ export function spreadTotals(
       }),
     )
   }
-  const amounts: Amount[] = recipe.sections.flatMap((section) =>
+  return portionTotals(amountsOf(recipe, ingredients), attributes, recipe.servings, (ingredient, unit) =>
+    lineFactor(ratio, ingredient, unit),
+  )
+}
+
+/** The ingredients that count in the totals (`countedIngredients`), or null
+ * when the unit catalogue isn't known and the server says that some line
+ * doesn't convert, but not which. */
+export function spreadCounted(
+  recipe: Recipe,
+  ingredients: ReadonlyMap<number, Ingredient>,
+  ratio: Ratio | null,
+): ReadonlySet<number> | null {
+  if (!ratio && recipe.unconvertible) return null
+  return countedIngredients(amountsOf(recipe, ingredients), (ingredient, unit) =>
+    ratio ? lineFactor(ratio, ingredient, unit) : ONE,
+  )
+}
+
+/** The recipe's lines whose ingredient still exists. */
+function amountsOf(recipe: Recipe, ingredients: ReadonlyMap<number, Ingredient>): Amount[] {
+  return recipe.sections.flatMap((section) =>
     section.items.flatMap(({ ingredient_id, amount, unit }) => {
       const ingredient = ingredients.get(ingredient_id)
       return ingredient ? [{ ingredient, amount, unit }] : []
     }),
   )
-  return portionTotals(amounts, attributes, recipe.servings, (ingredient, unit) => lineFactor(ratio, ingredient, unit))
 }
 
 /** The recipe's tags in tag order, each with whether it comes from the

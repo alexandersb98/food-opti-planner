@@ -23,6 +23,7 @@ import { IngredientSource } from './IngredientSource'
 import { IngredientUse } from './IngredientUse'
 import { UpdatedValues } from './UpdatedValues'
 import { useIngredientUnitChange, type IngredientUnitChangeAnswer } from './unitChangeCheck'
+import { inUseText } from './valueInUse'
 import { ValueRow } from './ValueRow'
 
 // The form of a new ingredient (id null) or an existing one: name, the unit
@@ -96,7 +97,7 @@ function IngredientEditor({
 }: IngredientFormProps & { loaded: Loaded }) {
   const t = useT()
   const { attributes, tags } = loaded
-  const { units, basisFor: catalogueBasis } = useUnits()
+  const { units, basisFor: catalogueBasis, findUnit } = useUnits()
   const [confirm, confirmSheet] = useConfirm()
   const [checkUnitChange, unitChangeSheet] = useIngredientUnitChange()
   const { refresh, state: refreshed } = useFreshIngredient()
@@ -355,10 +356,12 @@ function IngredientEditor({
                   attribute={attribute}
                   value={draft.values[attribute.id] ?? ''}
                   error={errors.values[attribute.id]}
+                  inUse={stored ? inUseText(t, findUnit, stored, draft, attribute) : null}
                   onChange={changeValue}
                 />
               ))}
             </div>
+            {refreshed.failed ? <p className="ingredient-note">{t('ingredients.inUseOld')}</p> : null}
             <p className="ingredient-note">{t('ingredients.valuesHint')}</p>
           </>
         )}

@@ -1,0 +1,39 @@
+/* A total's mark: the amount as it always was, then what in it is not from a
+   product, as a quiet button in the italic of a margin note. Missing is in red
+   pencil, as it makes the total wrong. Class prefix: total-mark-. */
+
+.total-mark {
+  display: inline-flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; column-gap: 6px;
+  max-width: 100%; white-space: normal;
+}
+.total-mark-value { white-space: nowrap; }
+.total-mark-button {
+  display: inline-flex; flex-wrap: wrap; align-content: center; justify-content: flex-end; column-gap: 6px;
+  min-width: var(--touch); min-height: var(--touch); padding: 0; border: 0; border-radius: 0; background: none;
+  font-family: var(--serif); font-style: italic; font-size: 15px; line-height: 20px; color: var(--muted); text-align: right;
+}
+.total-mark-part { overflow-wrap: anywhere; }
+.total-mark-words {
+  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+}
+.total-mark-missing { color: var(--accent); }
+.total-mark-button:active { background: var(--press); }
+@media (hover: hover) {
+  .total-mark-button:hover .total-mark-words { text-decoration-color: currentColor; }
+}
+
+/* the list, in its sheet */
+.total-mark-group + .total-mark-group { margin-top: var(--s5); }
+.total-mark-head { font-size: 20px; line-height: 28px; font-variant-numeric: lining-nums; }
+.total-mark-note {
+  font-family: var(--serif); font-style: italic; font-size: 15px; line-height: 20px; color: var(--muted); max-width: 36em;
+}
+.total-mark-names { list-style: none; margin: var(--s2) 0 0; padding: 0; border-top: 1px solid var(--rule); }
+.total-mark-names li { border-bottom: 1px dotted var(--rule); }
+.total-mark-names :is(a, span) {
+  display: flex; align-items: center; min-height: var(--touch); padding: 8px 0;
+  font-family: var(--serif); font-size: 17px; line-height: 24px;
+}
+.total-mark-names :is(a, span) { overflow-wrap: anywhere; min-width: 0; }
+.total-mark-names a:active { background: var(--press); }

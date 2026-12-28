@@ -2,9 +2,10 @@ import { useMemo } from 'react'
 import type { Ingredient } from '../../../api/types'
 import type { Ratio } from '../../../lineUnits'
 import { useT } from '../../i18n/i18n'
+import { Nutrition } from './Nutrition'
 import type { SpreadData } from './RecipeSpread'
 import { SpreadIngredients } from './SpreadIngredients'
-import { methodSteps, portionText, sectionNumeral, sourceLink, spreadTags, spreadTotals } from './spread'
+import { methodSteps, portionText, sectionNumeral, sourceLink, spreadCounted, spreadTags, spreadTotals } from './spread'
 
 /**
  * The spread in view mode: the head (kicker, name, servings and portions),
@@ -24,6 +25,7 @@ export function SpreadView({
   const t = useT()
   const { recipe, attributes, tags } = data
   const totals = useMemo(() => spreadTotals(recipe, attributes, ingredients, ratio), [recipe, attributes, ingredients, ratio])
+  const counted = useMemo(() => spreadCounted(recipe, ingredients, ratio), [recipe, ingredients, ratio])
   const tagged = useMemo(() => spreadTags(recipe, tags), [recipe, tags])
   const steps = useMemo(() => methodSteps(recipe.instructions), [recipe.instructions])
   const derived = tagged.filter(({ derived }) => derived).map(({ tag }) => tag.name)
@@ -91,21 +93,7 @@ export function SpreadView({
           </div>
         ) : null}
 
-        {attributes.length > 0 ? (
-          <table className="spread-nutri">
-            <caption>{t('recipe.perPortion')}</caption>
-            <tbody>
-              {attributes.map((attribute) => (
-                <tr key={attribute.id}>
-                  <th scope="row">{attribute.name}</th>
-                  <td>{`${totals.get(attribute.id)?.value ?? '0'} ${attribute.unit}`.trim()}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : (
-          <p className="spread-none">{t('ingredients.noAttributes')}</p>
-        )}
+        <Nutrition attributes={attributes} totals={totals} counted={counted} ingredients={ingredients} linked />
 
         {source ? (
           <p className="spread-source">

@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { Ingredient } from '../../../api/types'
-import { attribute, tag } from '../../../test-data'
+import { attribute, ingredient, tag } from '../../../test-data'
 import { I18nProvider } from '../../i18n/i18n'
 import { preferencesStore } from '../../stores/preferences'
 import { unitsStore } from '../../stores/units'
@@ -67,7 +67,7 @@ async function mountSheet(server: FakeServer = {}, initialName?: string) {
 
 test('a new ingredient starts with the initial name, and saving reports the stored ingredient', async () => {
   const sent: unknown[] = []
-  const stored = { id: 9, name: 'Kale', unit: 'g', basis: '100', values: [], tag_ids: [1], recipe_count: 0, source: null, conversions: [], updated_values: [] }
+  const stored = ingredient({ id: 9, name: 'Kale', tag_ids: [1] })
   const { user, sheet, saved } = await mountSheet(
     {
       'POST /api/ingredients': (body) => {

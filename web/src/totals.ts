@@ -79,6 +79,12 @@ export function portionTotals(
   return totals
 }
 
+/** The ingredients whose lines count in the totals: those that convert. One of
+ * them that a total marks neither generic nor missing has a product's value. */
+export function countedIngredients(items: readonly Amount[], factorOf: FactorOf): ReadonlySet<number> {
+  return new Set(items.flatMap(({ ingredient, unit = '' }) => (factorOf(ingredient, unit) ? [ingredient.id] : [])))
+}
+
 /** A plain decimal number rounded to at most `decimals` places, half away
  * from zero, without trailing zeros: "270.004" to 2 places is "270". */
 export function roundedText(text: string, decimals: number): string {

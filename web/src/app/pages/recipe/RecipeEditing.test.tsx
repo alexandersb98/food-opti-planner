@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { attribute, ingredient, lines, recipe, tag } from '../../../test-data'
-import { fakeServer, mountApp, unitRoutes, type FakeServer } from '../../test-app'
+import { fakeServer, mountApp, totalAmount, unitRoutes, type FakeServer } from '../../test-app'
 
 // The spread's edit mode (ticket 27): the parity checklist is the field,
 // save, cancel, delete and new-recipe scenarios of the Vue RecipePage tests.
@@ -296,7 +296,7 @@ test('the totals per portion follow the servings as typed', async () => {
   const totals = () =>
     within(screen.getByRole('table', { name: 'Per portion' }))
       .getAllByRole('cell')
-      .map((cell) => cell.textContent)
+      .map(totalAmount)
   expect(totals()).toEqual(['361 kcal', '10.1 g'])
   await retype(user, 'Serves', '2')
   expect(totals()).toEqual(['181 kcal', '5.1 g'])
