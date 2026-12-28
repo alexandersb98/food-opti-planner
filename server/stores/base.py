@@ -37,6 +37,7 @@ MATHEM_COLUMNS = (
     StoreColumn("saturated_fat", "Saturated fat", "g"),
     StoreColumn("carbohydrates", "Carbohydrates", "g"),
     StoreColumn("sugars", "Sugars", "g"),
+    StoreColumn("fibre", "Fibre", "g"),
     StoreColumn("protein", "Protein", "g"),
     StoreColumn("salt", "Salt", "g"),
 )
