@@ -106,6 +106,29 @@ test('Add opens the sheet, and the saved conversion joins the list', async () =>
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New unit' })).toBeNull())
   // saving a conversion does not save the ingredient around it
   expect(saves(page.calls)).toEqual(['POST /api/ingredients/3/conversions'])
+  // the ingredient is asked for again: a conversion can change its values in use
+  const after = page.calls.slice(page.calls.indexOf('POST /api/ingredients/3/conversions'))
+  expect(after).toContain('GET /api/ingredients/3')
+})
+
+test('when the ingredient can’t be read again after a save, the page says so until it can', async () => {
+  let down = false
+  const page = await openPage([dl, pinch], {
+    'GET /api/ingredients/3': () => (down ? 500 : { body: ingredient({ id: 3, name: 'Oats', unit: 'g', conversions: [dl, pinch] }) }),
+    'PUT /api/ingredients/3/conversions/1': { body: { ...dl, factor: '110' } },
+  })
+  const sheet = await openSheet(page, 'Edit the conversion for dl', 'Edit conversion')
+  await fill(page, factorBox(sheet), '110')
+  down = true
+  await page.user.click(within(sheet).getByRole('button', { name: 'Save' }))
+  const text = 'Could not update the values in use, so the numbers here may be old.'
+  expect(await screen.findByText(text)).toBeDefined()
+  // the conversion itself was saved
+  expect(rowTexts()).toEqual(['1 dl = 110 g', '1 pinch = 0.3 g'])
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  down = false
+  await page.user.click(screen.getByRole('button', { name: 'Try again' }))
+  await waitFor(() => expect(screen.queryByText(text)).toBeNull())
 })
 
 test('Edit starts with the conversion, puts to it and updates the list', async () => {

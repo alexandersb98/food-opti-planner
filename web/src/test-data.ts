@@ -1,4 +1,5 @@
-import type { Attribute, Conversion, ImportedLine, ImportedRecipe, DataSource, DataSourceSummary, FoodPreview, FoodSummary, IngredientSource, SourceColumn, Goal, Ingredient, Plan, PlanResult, PlanResultSummary, Preferences, Recipe, ResultGoal, ResultMeal, ResultMiss, Tag, UnitCatalogue, UnitChange, UnitChangeRefusal } from './api/types'
+import type { Attribute, Conversion, ImportedLine, ImportedRecipe, DataSource, DataSourceSummary, FoodPreview, FoodSummary, IngredientSource, SourceColumn, Goal, Ingredient, Plan, PlanResult, PlanResultSummary, Preferences, Recipe, ResultGoal, ResultMeal, ResultMiss, Tag, Total, UnitCatalogue, UnitChange, UnitChangeRefusal, ValueInUse } from './api/types'
+import { fraction, over } from './fractions'
 import unitFixture from './test-units.json'
 
 // Rows as the server answers them, for tests: give what the test is about,
@@ -8,15 +9,26 @@ import unitFixture from './test-units.json'
 type Given<T, Required extends keyof T> = Pick<T, Required> & Partial<T>
 
 export function attribute(fields: Given<Attribute, 'id' | 'name'>): Attribute {
-  return { unit: '', decimals: 0, ingredient_count: 0, goal_count: 0, mapping_count: 0, ...fields }
+  return { unit: '', decimals: 0, ingredient_count: 0, goal_count: 0, mapping_count: 0, is_price: false, ...fields }
 }
 
 export function tag(fields: Given<Tag, 'id' | 'name'>): Tag {
   return { derive: 'all', source: null, group: [], ingredient_count: 0, recipe_count: 0, filter_count: 0, ...fields }
 }
 
+/** An ingredient; its values are in use as they are (it has no product),
+ * unless `values_in_use` is given. */
 export function ingredient(fields: Given<Ingredient, 'id' | 'name'>): Ingredient {
-  return { unit: 'g', basis: '100', values: [], tag_ids: [], recipe_count: 0, source: null, conversions: [], updated_values: [], products: [], ...fields }
+  const row = { unit: 'g', basis: '100', values: [], tag_ids: [], recipe_count: 0, source: null, conversions: [], updated_values: [], products: [], ...fields }
+  return { values_in_use: genericValues(row.values, row.basis), ...row }
+}
+
+/** An ingredient's own values as the server answers them in use: generic. */
+export function genericValues(values: Ingredient['values'], basis: string): ValueInUse[] {
+  return values.map(({ attribute_id, value }) => {
+    const { num, den } = over(fraction(value), fraction(basis))
+    return { attribute_id, origin: 'generic', num: `${num}`, den: `${den}`, value, problem: null }
+  })
 }
 
 /** A conversion of an ingredient: "1 dl = 40 g", made by the user. */
@@ -41,6 +53,11 @@ export function recipe(fields: Given<Recipe, 'id' | 'name'>): Recipe {
     totals: [],
     ...fields,
   }
+}
+
+/** A total of a recipe, by default all of it from products. */
+export function total(fields: Given<Total, 'attribute_id' | 'value'>): Total {
+  return { generic: '0', generic_ingredient_ids: [], missing_ingredient_ids: [], ...fields }
 }
 
 /** A line of an imported recipe the server answered: 100 g of oats, matched. */

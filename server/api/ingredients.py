@@ -9,7 +9,7 @@ from sqlalchemy import distinct, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
-from .. import conversions, models, source_values, unit_change, units
+from .. import conversions, models, queries, source_values, unit_change, units
 from ..db import DbSession
 from ..fields import Name, Number
 from .catalog import References, commit_named, get_or_404, in_list
@@ -18,6 +18,7 @@ from .conversions import answer as conversion_answer
 from .errors import NAME_IN_USE, FieldError, FieldErrors, invalid_fields
 from .product_answers import IngredientProduct, ingredient_products
 from .unit_changes import UNIT_CHANGE_REFUSED, UnitChange, UnitChangeRefusal, answer, refuse
+from .values_in_use import ValueInUse, ValuesInUse
 
 router = APIRouter(prefix="/ingredients", tags=["ingredients"])
 
@@ -121,6 +122,9 @@ class Ingredient(IngredientFields):
     # The values of its source that differ from what it last copied or
     # answered, by attribute id; empty for an ingredient with no link.
     updated_values: list[UpdatedValue]
+    # What counts in recipes and plans, by attribute id: its default product's
+    # value, else its own. An attribute left out is missing.
+    values_in_use: list[ValueInUse]
     # The accepted products, the default first, then the suggested, the best first.
     products: list[IngredientProduct]
 
@@ -173,6 +177,7 @@ def _response(
     recipe_counts: dict[int, int],
     updates: dict[int, list[source_values.Update]],
     conversion_usage: dict[int, int],
+    in_use: ValuesInUse,
 ) -> Ingredient:
     return Ingredient(
         id=ingredient.id,
@@ -192,14 +197,35 @@ def _response(
             UpdatedValue(attribute_id=u.attribute_id, value=u.current, new_value=u.proposed)
             for u in updates.get(ingredient.id, [])
         ],
+        values_in_use=in_use.answer(ingredient),
         products=ingredient_products(ingredient),
     )
 
 
+def _ingredients():
+    """Ingredients with everything their answers need, in a few queries. Read
+    anew, also what the session has: a write may have changed the default."""
+    return (
+        select(models.Ingredient)
+        .options(
+            selectinload(models.Ingredient.values),
+            selectinload(models.Ingredient.tags),
+            selectinload(models.Ingredient.conversions),
+            selectinload(models.Ingredient.product_matches).selectinload(models.ProductMatch.product),
+            selectinload(models.Ingredient.source_food).selectinload(models.SourceFood.source),
+            queries.with_product(),
+        )
+        .execution_options(populate_existing=True)
+    )
+
+
 def _one(db: DbSession, ingredient: models.Ingredient) -> Ingredient:
-    """The answer for one ingredient, with its updates as they stand now."""
+    """The answer for one ingredient, with its updates as they stand now.
+    After a write, only once it is committed."""
+    ingredient = db.scalars(_ingredients().where(models.Ingredient.id == ingredient.id)).one()
     return _response(
-        ingredient, _recipe_counts(db), source_values.updates_for(db, [ingredient]), conversions.usage(db)
+        ingredient, _recipe_counts(db), source_values.updates_for(db, [ingredient]), conversions.usage(db),
+        ValuesInUse(db),
     )
 
 
@@ -243,21 +269,10 @@ def _values(stored: list[models.IngredientValue], typed: list[IngredientValue]) 
 
 @router.get("")
 def list_ingredients(db: DbSession) -> list[Ingredient]:
-    ingredients = db.scalars(
-        select(models.Ingredient)
-        .options(
-            selectinload(models.Ingredient.values),
-            selectinload(models.Ingredient.tags),
-            selectinload(models.Ingredient.conversions),
-            selectinload(models.Ingredient.product_matches).selectinload(models.ProductMatch.product),
-            selectinload(models.Ingredient.source_food).selectinload(models.SourceFood.source),
-        )
-        .order_by(models.Ingredient.id)
-    )
-    ingredients = list(ingredients)
+    ingredients = db.scalars(_ingredients().order_by(models.Ingredient.id)).all()
     recipe_counts, updates = _recipe_counts(db), source_values.updates_for(db, ingredients)
-    usage = conversions.usage(db)
-    return [_response(ingredient, recipe_counts, updates, usage) for ingredient in ingredients]
+    usage, in_use = conversions.usage(db), ValuesInUse(db)
+    return [_response(ingredient, recipe_counts, updates, usage, in_use) for ingredient in ingredients]
 
 
 @router.get("/{ingredient_id}", responses=NOT_FOUND)

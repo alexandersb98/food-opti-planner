@@ -104,8 +104,8 @@ Names that more than one ticket uses. The owning ticket creates them exactly lik
 
 **Value rule (06),** `server/values_in_use.py`
 - `Origin = Literal["product", "generic", "missing"]`
-- `ValueInUse` (frozen dataclass): `per_unit: Fraction | None` (per one of the ingredient's own unit; None when missing), `origin: Origin`, `problem: Problem | None`; `Problem(from_unit: str, to_unit: str)` says why the default product's value could not be used (for the price: neither the pack's nor the unit price converts).
-- `ValueRule.load(db: Session) -> ValueRule` and `rule.value(ingredient, attribute) -> ValueInUse`. No other code reads `ingredient.values` or a product's values to add up a total.
+- `ValueInUse` (frozen dataclass): `per_unit: Fraction | None` (per one of the ingredient's own unit; None when missing), `origin: Origin`, `problem: Problem | None`; `Problem(from_unit: str, to_unit: str)` says why the default product's value could not be used (for the price: neither the pack's nor the unit price converts, in the order the spec gives; `from_unit` is the pack's unit, or the unit price's when the pack's size is unknown, or "" when there is neither price per a unit).
+- `ValueRule.load(db: Session) -> ValueRule`, `rule.value(ingredient, attribute) -> ValueInUse`, `rule.values(ingredient, attributes) -> dict[int, ValueInUse]` by attribute id (use this for more than one attribute) and `rule.is_price(attribute) -> bool`. `Ingredient.default_match` (read-only) is the match whose product counts, or None; `queries.with_product()` loads it with the product and its values, and `queries.recipes()` does so already. No other code reads `ingredient.values` or a product's values to add up a total.
 - `Attribute.is_price: bool` in the API: Mathem's `price` column is mapped to it. Its missing values are called "unpriced"; every other attribute's are "missing".
 
 **Runs (11, 12).** Both work in small calls that the browser repeats, never in a server task. Common to both: the request has `skip: list[int]` (ids that failed earlier in this run, so one bad page cannot loop forever); the answer has `done: int`, `failed: list[int]`, `remaining: int` and `stopped` (null, or why the run must end). `remaining` leaves out what failed or was skipped, so a run is over at 0.
@@ -150,6 +150,6 @@ Small calls made while splitting the work. Say so if one is wrong.
 ## Answered by the owner (2026-12-28)
 
 1. **"Search again" uses AI:** it ranks the hits for the phrase the user types, one call each time. Without an AI key or calls left, the hits are listed unranked. (11, 14)
-2. **Any price that converts is used:** the pack's price and size first, else the unit price. A pepper sold as "1 st" at 40 kr/kg costs 8 kr for 200 g. (06)
+2. **Any price that converts is used:** the pack's price and size first, else the unit price. A pepper sold as "1 st" at 40 kr/kg costs 8 kr for 200 g. (06) The order was refined on 2026-12-28, after the review of ticket 06 and not by the owner: both prices are first tried without the ingredient's own conversions, then with them. Otherwise an ingredient's "1 st = 60 g" (one onion) made one onion cost as much as a whole bag sold as "1 st". A second refinement from the same review, also not the owner's answer: a price per "st" that the match's own conversion didn't convert gives way to the product's price by weight or volume, if that converts and the two differ by more than a factor of 2.
 3. **Every value that does not come from a product is marked generic,** also for attributes that Mathem has no column for. This is a starting point; it may be narrowed after use. (06)
 4. **A data source's 0 is offered for a blank value,** in the "updated values" note, so that a known 0 isn't shown as missing. (01)

@@ -70,6 +70,10 @@
             "title": "Ingredient Count",
             "type": "integer"
           },
+          "is_price": {
+            "title": "Is Price",
+            "type": "boolean"
+          },
           "mapping_count": {
             "title": "Mapping Count",
             "type": "integer"
@@ -93,7 +97,8 @@
           "id",
           "ingredient_count",
           "goal_count",
-          "mapping_count"
+          "mapping_count",
+          "is_price"
         ],
         "title": "Attribute",
         "type": "object"
@@ -1387,6 +1392,13 @@
             },
             "title": "Values",
             "type": "array"
+          },
+          "values_in_use": {
+            "items": {
+              "$ref": "#/components/schemas/ValueInUse"
+            },
+            "title": "Values In Use",
+            "type": "array"
           }
         },
         "required": [
@@ -1400,6 +1412,7 @@
           "source",
           "conversions",
           "updated_values",
+          "values_in_use",
           "products"
         ],
         "title": "Ingredient",
@@ -3853,6 +3866,24 @@
             "title": "Attribute Id",
             "type": "integer"
           },
+          "generic": {
+            "title": "Generic",
+            "type": "string"
+          },
+          "generic_ingredient_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Generic Ingredient Ids",
+            "type": "array"
+          },
+          "missing_ingredient_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Missing Ingredient Ids",
+            "type": "array"
+          },
           "value": {
             "title": "Value",
             "type": "string"
@@ -3860,7 +3891,10 @@
         },
         "required": [
           "attribute_id",
-          "value"
+          "value",
+          "generic",
+          "generic_ingredient_ids",
+          "missing_ingredient_ids"
         ],
         "title": "Total",
         "type": "object"
@@ -4164,6 +4198,95 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "ValueInUse": {
+        "properties": {
+          "attribute_id": {
+            "title": "Attribute Id",
+            "type": "integer"
+          },
+          "den": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Den"
+          },
+          "num": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Num"
+          },
+          "origin": {
+            "enum": [
+              "product",
+              "generic",
+              "missing"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ValueProblem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "attribute_id",
+          "origin",
+          "num",
+          "den",
+          "value",
+          "problem"
+        ],
+        "title": "ValueInUse",
+        "type": "object"
+      },
+      "ValueProblem": {
+        "description": "Why the default product's value can't be used: nothing converts\n`from_unit` to `to_unit`. An empty `from_unit`: the product has a price,\nbut no unit it is for could be read.",
+        "properties": {
+          "from_unit": {
+            "title": "From Unit",
+            "type": "string"
+          },
+          "to_unit": {
+            "title": "To Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from_unit",
+          "to_unit"
+        ],
+        "title": "ValueProblem",
         "type": "object"
       }
     }

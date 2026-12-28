@@ -61,7 +61,12 @@ def test_a_created_recipe_is_listed_with_its_tags_and_totals(client, catalog):
         "serving_cap_weight": "1",
         "derived_tag_ids": [vegan],
         "unconvertible": False,
-        "totals": [{"attribute_id": energy, "value": "233"}, {"attribute_id": protein, "value": "10.1"}],
+        "totals": [
+            {"attribute_id": energy, "value": "233", "generic": "233",
+             "generic_ingredient_ids": [oats], "missing_ingredient_ids": [water]},
+            {"attribute_id": protein, "value": "10.1", "generic": "10.1",
+             "generic_ingredient_ids": [oats], "missing_ingredient_ids": [water]},
+        ],
     }
     assert client.get("/api/recipes").json() == [created]
     assert client.get(f"/api/recipes/{created['id']}").json() == created

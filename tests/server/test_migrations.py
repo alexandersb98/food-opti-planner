@@ -5,13 +5,14 @@ from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 from alembic.script import ScriptDirectory
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import create_engine, inspect, select, text
 from sqlalchemy.orm import Session
 
 from meal_planner import IngredientAmount, Recipe
-from server import queries, translate
+from server import models, queries, translate
 from server.db import alembic_config, migrate
 from server.models import Base
+from server.values_in_use import ValueRule
 
 
 def test_migrations_build_the_tables_the_models_describe(database_url):
@@ -67,15 +68,16 @@ def test_a_recipe_from_before_gives_the_same_library_recipe(database_url):
         assert [(i.ingredient.name, i.amount, i.original_text) for i in section.items] == [
             ("Oats", 60, ""), ("Milk", 200, ""),
         ]
-        oats = translate.ingredient(row.lines[0].ingredient)
-        milk = translate.ingredient(row.lines[1].ingredient)
+        values = translate.library_values(db.scalars(select(models.Attribute)).all(), ValueRule.load(db))
+        oats = translate.ingredient(row.lines[0].ingredient, values=values)
+        milk = translate.ingredient(row.lines[1].ingredient, values=values)
         expected = Recipe(
             name="Porridge",
             items=(IngredientAmount(oats, 60), IngredientAmount(milk, 200)),
             extra_tags=frozenset({"quick"}),
             min_multiplier=0.5, max_multiplier=2, serving_cap_weight=1,
         )
-        assert translate.recipe(row) == expected
+        assert translate.recipe(row, values=values) == expected
         assert oats.attributes == {"Energy": Decimal("3.89")} and oats.tags == frozenset({"vegan"})
     engine.dispose()
 
