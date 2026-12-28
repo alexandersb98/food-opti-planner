@@ -638,6 +638,10 @@
       "more": "More time",
       "note": "If time runs out, you still get the best plan found so far."
     },
+    "unpriced": {
+      "text": "{n} ingredient the plan could use has no price, so {attribute} counts it as free. | {n} ingredients the plan could use have no price, so {attribute} counts them as free.",
+      "more": "and {n} more"
+    },
     "compose": {
       "button": "Compose the week",
       "sub": "Make plan",
