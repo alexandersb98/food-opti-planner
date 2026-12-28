@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
-from server import models, product_matching, products
+from server import models, product_matching, product_refresh, products, store_run
 from server.ai.chat import Completion
 from server.ai.errors import AIServiceError
 from server.ai.prompts import PHRASES_SYSTEM
@@ -389,6 +389,28 @@ def test_a_slow_store_leaves_the_rest_for_the_next_call(client, catalog, chat, s
     assert find(client) == found(done=1, with_suggestions=1)
 
 
+def test_the_wait_for_another_run_is_taken_from_the_time_to_search(client, catalog, chat, store, db, monkeypatch):
+    for name in ("Onion", "Red onion", "Eggs"):
+        catalog.ingredient(name)
+    clock = [0.0]
+    monkeypatch.setattr(product_matching, "monotonic", lambda: clock[0])
+
+    def search_takes_95_seconds():
+        clock[0] += 95
+
+    store.on_search = search_takes_95_seconds
+    matcher = client.app.state.ai.matcher(chat)
+    answer = product_matching.find(db, store, matcher, None, (), waited=store_run.WAIT)
+    assert (answer.done, answer.remaining) == (2, 1)  # the third would begin at 190 s, 210 with the wait
+
+
+def test_a_call_ends_well_before_cloud_run_stops_it():
+    fetch, ranking, spare = 50, 90, 20
+    assert product_matching.SEARCH_SECONDS + fetch + ranking + spare <= 360  # the wait is part of the first
+    assert store_run.WAIT + fetch + ranking + spare <= 360  # Search again
+    assert product_refresh.MAX_SECONDS + fetch + spare <= 360
+
+
 def test_time_that_runs_out_never_stops_a_run(client, catalog, chat, store, monkeypatch):
     onion, red = catalog.ingredient("Onion"), catalog.ingredient("Red onion")
     clock = iter(range(0, 10_000, 300))  # every look at it is 300 seconds later
@@ -450,7 +472,8 @@ def test_no_transaction_is_open_while_the_ai_or_the_store_is_asked(client, catal
 # --- one run at a time
 
 
-def test_two_runs_at_once(client, catalog, chat, store):
+def test_two_runs_at_once(client, catalog, chat, store, monkeypatch):
+    monkeypatch.setattr(store_run, "WAIT", 0.05)
     onion = catalog.ingredient("Onion")
     inside, go_on, answers = threading.Event(), threading.Event(), []
 
@@ -471,6 +494,56 @@ def test_two_runs_at_once(client, catalog, chat, store):
     assert answers == [found(done=1, with_suggestions=1)]
     assert chat.calls == ["phrases", "ranking"]
     assert find(client) == found()
+
+
+def test_find_products_counts_its_wait(client, catalog, chat, monkeypatch):
+    catalog.ingredient("Onion")
+    waits, really_find, lock = [], product_matching.find, client.app.state.store_run
+
+    def spy(*args, waited, **kwargs):
+        waits.append(waited)
+        return really_find(*args, waited=waited, **kwargs)
+
+    monkeypatch.setattr(product_matching, "find", spy)
+    lock.acquire()
+    timer = threading.Timer(0.3, lock.release)
+    timer.start()
+    find(client)
+    timer.join()
+    assert 0 < waits[0] < 5
+
+
+def test_find_products_and_search_again_wait_for_a_short_run_without_a_connection(client, catalog, chat, monkeypatch):
+    onion, app = catalog.ingredient("Onion"), client.app
+    for call in (lambda: find(client), lambda: suggest(client, onion)):
+        lock, waited, answers = threading.Lock(), threading.Event(), []
+
+        class Watched:
+            def acquire(self, blocking=True, timeout=-1):
+                if timeout > 0:
+                    answers.append((timeout, app.state.engine.pool.checkedout()))
+                    waited.set()
+                return lock.acquire(blocking, timeout)
+
+            def release(self):
+                lock.release()
+
+        with monkeypatch.context() as patch:
+            patch.setattr(app.state, "store_run", Watched())
+            assert lock.acquire(blocking=False)
+            thread = threading.Thread(target=lambda: answers.append(call()))
+            thread.start()
+            try:
+                assert waited.wait(timeout=10)
+                assert app.state.engine.pool.checkedout() == 0
+                # The rest of the app answers meanwhile.
+                assert client.get("/api/products/review").status_code == 200
+            finally:
+                lock.release()
+                thread.join()
+        assert answers[0] == (store_run.WAIT, 0)
+        assert answers[1] == found(done=1, with_suggestions=1) or answers[1].status_code == 200
+        assert not lock.locked()
 
 
 @pytest.mark.parametrize("error", [RuntimeError("a bug"), OperationalError("x", {}, Exception("connection lost"))])

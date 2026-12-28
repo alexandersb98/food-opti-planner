@@ -11,7 +11,7 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
-from server import models, product_refresh, products
+from server import models, product_refresh, products, store_run
 from server.stores.base import StoreUnreadable
 from server.stores.errors import ProductNotFound, StoreUnavailable
 from server.stores.fake import FakeStore
@@ -412,6 +412,20 @@ def test_no_page_is_started_after_the_time_a_call_may_take(client, catalog, stor
     assert (answer.done, answer.remaining, answer.stopped) == (5, 0, None)
 
 
+def test_the_wait_for_another_run_is_taken_from_the_time_a_call_may_take(client, catalog, store, db):
+    onion, now = catalog.ingredient(), [1000.0]
+    for n in range(1, 11):
+        accepted(db, onion, str(n))
+
+    def slow():
+        now[0] += 48
+
+    store.on_fetch = slow
+    # Without the wait the fifth would begin, at 192 s.
+    answer = product_refresh.refresh(db, store, clock=lambda: now[0], waited=50)
+    assert (answer.done, answer.remaining, answer.stopped) == (4, 6, None)
+
+
 def test_removals_are_stored_when_the_time_is_up(client, catalog, store, db):
     onion, now = catalog.ingredient(), [0.0]
     for n in range(1, 7):
@@ -585,16 +599,53 @@ def test_removing_the_default_and_a_refresh_lock_in_the_same_order(client, catal
 # --- one run at a time
 
 
-def test_a_second_run_is_refused(client, catalog, store, db):
+def test_a_second_run_is_refused_at_once(client, catalog, store, db):
     accepted(db, catalog.ingredient())
     seen = []
     store.on_fetch = lambda: seen.append(client.post("/api/products/refresh", json={}))
+    start = time.monotonic()
     assert outcome(refresh(client)) == result(done=1)
+    assert time.monotonic() - start < 5  # unlike Find products, it doesn't wait
     [second] = seen
     assert second.status_code == 409
     assert [(e["loc"], e["type"]) for e in second.json()["detail"]] == [(["store"], "already_running")]
     assert store.fetched == ["1"]
     refresh(client)  # the first has let go
+
+
+def test_the_run_of_the_button_waits_for_a_short_one_without_a_connection(client, catalog, store, db, monkeypatch):
+    accepted(db, catalog.ingredient())
+    lock, waits, answers, waiting = threading.Lock(), [], [], threading.Event()
+    app, really_refresh = client.app, product_refresh.refresh
+
+    class Watched:
+        def acquire(self, blocking=True, timeout=-1):
+            if timeout > 0:
+                answers.append((timeout, app.state.engine.pool.checkedout()))
+                waiting.set()
+            return lock.acquire(blocking, timeout)
+
+        def release(self):
+            lock.release()
+
+    def spy(*args, waited, **kwargs):
+        waits.append(waited)
+        return really_refresh(*args, waited=waited, **kwargs)
+
+    monkeypatch.setattr(app.state, "store_run", Watched())
+    monkeypatch.setattr(product_refresh, "refresh", spy)
+    db.rollback()
+    lock.acquire()
+    thread = threading.Thread(target=lambda: answers.append(refresh(client, force=True)["done"]))
+    thread.start()
+    try:
+        assert waiting.wait(timeout=10)
+        assert client.post("/api/products/refresh", json={}).status_code == 409  # the quiet one doesn't wait
+    finally:
+        lock.release()
+        thread.join()
+    assert answers == [(store_run.WAIT, 0), 1]
+    assert 0 < waits[0] < 10
 
 
 def test_a_run_that_crashes_lets_go_and_keeps_what_it_did(client, catalog, store, db, monkeypatch):

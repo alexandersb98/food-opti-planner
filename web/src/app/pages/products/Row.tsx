@@ -1,6 +1,7 @@
 import { memo, useEffect, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from 'react'
 import { Link } from 'react-router'
 import type { IngredientProduct } from '../../../api/types'
+import { defaultProduct } from '../../../products'
 import { useT } from '../../i18n/i18n'
 import * as answers from '../../stores/reviewAnswers'
 import type { Writing } from '../../stores/reviewAnswers'
@@ -10,7 +11,7 @@ import { FindProductSheet } from '../ingredient/FindProductSheet'
 import { answerText, lacksDefault } from './answerText'
 import { suggestions, type ReviewRow } from './reviewRows'
 import { entry, isIn, moveFocus, nextOpen, reveal, rowId, usesKeyboard } from './rowFocus'
-import { Conversion, Options } from './RowOptions'
+import { Conversion, NoLongerSold, Options } from './RowOptions'
 import { acceptWrite, canUndo, noneWrite, noProductWrite, undoWrite } from './rowWrites'
 
 type Opened = { sheet: 'find' } | { sheet: 'accept'; product: IngredientProduct }
@@ -51,6 +52,9 @@ export const Row = memo(function Row({
   const food = pending && writing ? writing.write.food : row.food
   const isOpen = answer === null && !writing
   const options = suggestions(food)
+  const current = defaultProduct(food)
+  // What the row last knew is then out of date.
+  const isMoved = answer?.kind === 'unsure' && answer.moved === true
   const chosen = options.find((product) => product.product_id === chosenId) ?? options[0]
   const agreed = chosen !== undefined && !unticked.has(chosen.product_id)
   const mark = answer?.kind === 'noProduct' && answer.earlier === true
@@ -156,6 +160,7 @@ export const Row = memo(function Row({
             {food.unit}
           </span>
         </div>
+        {!mark && !isMoved && current?.removed_at ? <NoLongerSold product={current} inUse={defaultProduct(row.now)?.product_id === current.product_id} /> : null}
         {mark ? null : chosen ? (
           <>
             <Options food={food} options={options} chosen={chosen} disabled={!isOpen} onChoose={setChosenId} />

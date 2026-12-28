@@ -8,6 +8,7 @@ import * as planSetup from './stores/planSetup'
 import * as solve from './stores/solve'
 import { importDraftStore } from './stores/importDraft'
 import * as reviewAnswers from './stores/reviewAnswers'
+import * as productRefresh from './stores/productRefresh'
 import * as productRun from './stores/productRun'
 import { preferencesStore } from './stores/preferences'
 import { unitChangeQuestion } from './stores/unitChangeQuestion'
@@ -32,6 +33,7 @@ const resetStores: Array<() => void> = [
   importDraftStore.reset,
   reviewAnswers.reset,
   productRun.reset,
+  productRefresh.reset,
   editionStore.reset,
   toastStore.reset,
 ]

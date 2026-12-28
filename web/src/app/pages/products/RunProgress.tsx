@@ -15,6 +15,12 @@ export interface RunWords {
   progress: (so: { done: number; total: number }) => string
   /** What to expect, until there is a time left to give. */
   first: string
+  /** When a call takes long. */
+  slow: string
+  /** What the user can do meanwhile, and what closing the tab does. */
+  leave: string
+  /** After Stop, what becomes of the call on its way. */
+  stopping: string
 }
 
 /**
@@ -51,7 +57,7 @@ export function RunPlace({
     if (hadFocus.current && (!focused || focused === document.body)) place.current?.focus({ preventScroll: true })
   }, [active])
 
-  const said = milestone(run.answers)
+  const said = milestone(run.answers, run.before.reduce((sum, answer) => sum + answer.done, 0))
   return (
     <div
       ref={place}
@@ -88,9 +94,9 @@ function Progress({ name, words, run, onStop }: { name: string; words: RunWords;
     phase === 'waiting' ? t('review.run.waiting') : total === null ? words.starting : words.progress({ done, total })
 
   function note() {
-    if (phase === 'stopping') return t('review.run.stoppingNote')
-    const pace = slow && phase === 'running' ? t('review.run.slow') : left === null ? words.first : leftText(left)
-    return `${pace} ${t('review.run.leave')}`
+    if (phase === 'stopping') return words.stopping
+    const pace = slow && phase === 'running' ? words.slow : left === null ? words.first : leftText(left)
+    return `${pace} ${words.leave}`
   }
   function leftText(seconds: number) {
     const minutes = Math.ceil(seconds / 60)

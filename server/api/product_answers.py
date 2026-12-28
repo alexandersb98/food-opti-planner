@@ -98,10 +98,10 @@ def _product(match: models.ProductMatch) -> IngredientProduct:
         status=match.status,  # type: ignore[arg-type]
         is_default=match.is_default,
         conversion=conversion,
-        fetched_at=_utc(product.fetched_at),
-        removed_at=_utc(product.removed_at),
+        fetched_at=as_utc(product.fetched_at),
+        removed_at=as_utc(product.removed_at),
     )
 
 
-def _utc(time: datetime | None) -> datetime | None:
+def as_utc(time: datetime | None) -> datetime | None:
     return None if time is None else time.replace(tzinfo=UTC)

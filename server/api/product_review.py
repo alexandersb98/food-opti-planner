@@ -2,6 +2,7 @@
 suggestions other than Accept (`products.py`): none of them, no product needed,
 and taking an answer back. None of these asks the store."""
 
+from datetime import datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, status
@@ -11,7 +12,7 @@ from .. import models, product_review, products
 from ..db import DbSession
 from .conversions import ConversionFields
 from .ingredients import Ingredient, get_ingredient
-from .product_answers import ProductConversion, ProductState, product_state
+from .product_answers import ProductConversion, ProductState, as_utc, product_state
 
 router = APIRouter(tags=["products"])
 
@@ -36,12 +37,23 @@ class ReviewCounts(BaseModel):
     done: int  # those that need no product included
 
 
+class AcceptedProducts(BaseModel):
+    products: int  # different ones, those the store no longer has included
+    never_read: int  # those of them whose page was never read
+    oldest: datetime | None  # when the one read longest ago was read, in UTC; null: none was
+
+
 class ProductReview(BaseModel):
     """The lists are by name."""
 
     to_review: list[ReviewIngredient]
     without_match: list[ReviewIngredient]
     no_product: list[ReviewIngredient]
+    # Among those never searched for: the store no longer has the default, and
+    # replacements have not been looked for yet.
+    to_replace: list[ReviewIngredient]
+    sold_out: list[ReviewIngredient]  # the default is sold out, and stays in use; among the done
+    accepted: AcceptedProducts
     counts: ReviewCounts
 
 
@@ -105,12 +117,18 @@ def _review_ingredient(ingredient: models.Ingredient, group: product_review.Grou
 @router.get("/products/review")
 def product_review_page(db: DbSession) -> ProductReview:
     """What is left to review. The done ones are only counted, apart from
-    those marked No product needed, so that a mistake can be undone."""
+    those marked No product needed, so that a mistake can be undone, and
+    those whose product is sold out."""
     found = product_review.review(db)
     return ProductReview(
         to_review=[_review_ingredient(row, "to_review") for row in found.to_review],
         without_match=[_review_ingredient(row, "without_match") for row in found.without_match],
         no_product=[_review_ingredient(row, "done") for row in found.no_product],
+        to_replace=[_review_ingredient(row, "never_searched") for row in found.to_replace],
+        sold_out=[_review_ingredient(row, "done") for row in found.sold_out],
+        accepted=AcceptedProducts(
+            products=found.accepted_products, never_read=found.never_read, oldest=as_utc(found.oldest_check)
+        ),
         counts=ReviewCounts(
             to_review=len(found.to_review),
             without_match=len(found.without_match),

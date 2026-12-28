@@ -20,18 +20,21 @@ const unmatched = Array.from({ length: 8 }, (_, i) => food(100 + i, `Plain ${i}`
 
 /** The page with `count` suggestions and eight ingredients without a match.
  * A run is going on; `answer` answers its call, with so many suggestions then,
- * and ends it if nothing remains. */
-async function open(page: Page, count: number) {
+ * and ends it if nothing remains. `first` is the ingredient at the top. */
+async function open(page: Page, count: number, [first] = suggested(1, 2)) {
   let shown = count
   let answer!: (to: { count: number; remaining: number }) => void
   const review = () => {
-    const to_review = suggested(1, shown + 1)
-    return { to_review, without_match: unmatched, no_product: [], counts: { to_review: shown, without_match: 8, never_searched: 20, done: 0 } }
+    const to_review = suggested(1, shown + 1).map((found) => (found.id === 1 ? first : found))
+    return {
+      to_review, without_match: unmatched, no_product: [], to_replace: [], sold_out: [], accepted: { products: 0, never_read: 0, oldest: null },
+      counts: { to_review: shown, without_match: 8, never_searched: 20, done: 0 },
+    }
   }
   const replies: Record<string, () => unknown> = {
     'GET /api/health': () => ({ database: true, ai_configured: true, store_configured: true }),
     'GET /api/products/review': review,
-    'GET /api/ingredients/1': () => suggested(1, 2)[0],
+    'GET /api/ingredients/1': () => first,
     'POST /api/products/find': async (): Promise<FoundProducts> => {
       const { count: next, remaining } = await new Promise<{ count: number; remaining: number }>((resolve) => (answer = resolve))
       const done = next - shown + 1
@@ -152,3 +155,22 @@ for (const [what, width, seen, stays] of [
     })
   })
 }
+
+test('a row keeps its height when its product is replaced, though it warns of less', async ({ page }) => {
+  const old: IngredientProduct = { ...suggestion(50), name: 'Old', status: 'accepted', is_default: true, removed_at: '2026-12-20T12:00:00Z' }
+  await open(page, 3, [{ ...food(1, 'Found 1', [old, suggestion(1)]), review_group: 'to_review' }])
+  await page.route('**/api/ingredients/1/products', (route) => {
+    const products = [{ ...suggestion(1), status: 'accepted', is_default: true }, { ...old, is_default: false }]
+    return route.fulfill({ json: { ...food(1, 'Found 1'), products, review_group: 'done' } })
+  })
+  const replaced = row(page, 'Found 1')
+  const inUse = replaced.getByText('Its last known values stay in use')
+  await expect(inUse).toBeVisible()
+  const height = await heightOf(replaced)
+  await replaced.getByRole('button', { name: /^Accept/ }).click()
+  await page.getByRole('button', { name: 'Make this the default' }).click()
+  await expect(replaced.locator('.rev-answer')).toHaveText('Accepted')
+  await expect(inUse).toBeHidden()
+  await expect(replaced.getByText('is no longer sold at Mathem')).toBeVisible()
+  expect(await heightOf(replaced)).toBe(height)
+})

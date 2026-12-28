@@ -817,7 +817,8 @@ export interface paths {
         /**
          * Product Review Page
          * @description What is left to review. The done ones are only counted, apart from
-         *     those marked No product needed, so that a mistake can be undone.
+         *     those marked No product needed, so that a mistake can be undone, and
+         *     those whose product is sold out.
          */
         get: operations["product_review_page_api_products_review_get"];
         put?: never;
@@ -1039,6 +1040,15 @@ export interface components {
             make_default?: boolean | null;
             /** Product Id */
             product_id?: number | null;
+        };
+        /** AcceptedProducts */
+        AcceptedProducts: {
+            /** Never Read */
+            never_read: number;
+            /** Oldest */
+            oldest: string | null;
+            /** Products */
+            products: number;
         };
         /** Attribute */
         Attribute: {
@@ -1996,9 +2006,14 @@ export interface components {
          * @description The lists are by name.
          */
         ProductReview: {
+            accepted: components["schemas"]["AcceptedProducts"];
             counts: components["schemas"]["ReviewCounts"];
             /** No Product */
             no_product: components["schemas"]["ReviewIngredient"][];
+            /** Sold Out */
+            sold_out: components["schemas"]["ReviewIngredient"][];
+            /** To Replace */
+            to_replace: components["schemas"]["ReviewIngredient"][];
             /** To Review */
             to_review: components["schemas"]["ReviewIngredient"][];
             /** Without Match */

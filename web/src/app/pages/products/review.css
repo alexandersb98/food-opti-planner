@@ -83,3 +83,9 @@
 .rev-options[inert] input { accent-color: var(--muted); }
 
 .rev .btn-text[aria-busy="true"] { opacity: .6; cursor: progress; }
+
+/* ---------- products that are gone ---------- */
+.rev-gone { padding: var(--s1) 0; }
+.rev-gone [data-hidden] { visibility: hidden; }
+/* sold out: nothing to answer, so one short entry each */
+.rev-out { display: grid; gap: 2px; padding: var(--s3) 0; border-bottom: 1px solid var(--rule); }

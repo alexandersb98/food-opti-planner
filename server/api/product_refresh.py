@@ -7,9 +7,8 @@ from typing import Annotated
 from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import AfterValidator, AwareDatetime, BaseModel
 
-from .. import product_refresh
+from .. import product_refresh, store_run
 from ..db import DbSession
-from ..store_run import AlreadyRunning, only_run
 from .errors import FieldError, FieldErrors
 from .products import NOT_CONFIGURED, ActiveStore
 
@@ -26,10 +25,12 @@ def _to_utc(time: datetime) -> datetime:
 
 
 class RefreshProducts(BaseModel):
-    # Read all products again, not only those last read over 7 days ago.
+    # Read all products again, not only those last read over 7 days ago. The user
+    # asked for that, so the call waits for a short run at the store. One that
+    # nobody asked for gives up at once.
     force: bool = False
     # From the run's first answer, sent back in its later calls: only products
-    # last read before it are due. Null in the first call; else `force` has no effect.
+    # last read before it are due. Null in the first call; else `force` has no other effect.
     cutoff: Annotated[AwareDatetime, AfterValidator(_to_utc)] | None = None
     # The products that failed earlier in this run.
     skip: list[int] = []
@@ -60,9 +61,11 @@ def refresh_products(body: RefreshProducts, request: Request, store: ActiveStore
     price, availability and nutrition. Saved plans keep their numbers."""
     cutoff = None if body.cutoff is None else body.cutoff.replace(tzinfo=None)
     try:
-        with only_run(request.app.state.store_run):
-            answer = product_refresh.refresh(db, store, force=body.force, cutoff=cutoff, skip=body.skip)
-    except AlreadyRunning:
+        with store_run.only_run(request.app.state.store_run, wait=store_run.WAIT if body.force else 0) as waited:
+            answer = product_refresh.refresh(
+                db, store, force=body.force, cutoff=cutoff, skip=body.skip, waited=waited
+            )
+    except store_run.AlreadyRunning:
         error = FieldError(loc=["store"], type="already_running", msg="Another run is going on already.")
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=[error.model_dump()]) from None
     return ProductsRefreshed(

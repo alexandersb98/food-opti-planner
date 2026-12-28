@@ -1106,6 +1106,7 @@
       "submit": "Search",
       "empty": "Type what to search for.",
       "searching": "Searching Mathem…",
+      "waiting": "Waiting for another search or refresh…",
       "slow": "Still searching: Mathem can be slow. You can stop, or close this.",
       "stop": "Stop",
       "none": "Nothing at Mathem matches “{phrase}”. Try fewer or other words.",
@@ -1137,6 +1138,7 @@
       "optionalHint": "Used for this product only. You can leave it empty.",
       "suggestedHint": "The number is a suggestion: check it. It is used for this product only.",
       "default": "{current} is the default now. Only the default’s price and nutrition count. Should this product take over?",
+      "defaultGone": "{current} is the default now, but Mathem no longer sells it. Should this product take over?",
       "keep": "Keep the default",
       "switch": "Make this the default"
     },
@@ -1166,7 +1168,7 @@
       "store_unreadable": "Mathem’s answer couldn’t be read. The site may have changed.",
       "store_not_configured": "Mathem is turned off on the server, so it can’t be searched.",
       "search": "Could not search. Try again.",
-      "already_running": "Products are being searched for. Try again when that is done.",
+      "already_running": "Products are being searched for or refreshed. Try again when that is done.",
       "deleted": "The ingredient was deleted somewhere else."
     }
   },
@@ -1182,6 +1184,9 @@
       "starting": "Searching Mathem…",
       "progress": "{done} of {total} searched",
       "first": "They are searched for up to 10 at a time, and suggestions turn up below after each round.",
+      "slow": "Still searching: Mathem can be slow.",
+      "leave": "You can review meanwhile, or use the rest of the app. If you close this tab the search stops, and what it has found is kept.",
+      "stopping": "Those being searched for now are finished first, and kept.",
       "allSearched": "Every ingredient has been searched for. A new one is searched for when you add it.",
       "noIngredients": "There are no ingredients yet. Once you have added some, their products are found here.",
       "aiOff": "Finding products for all ingredients in one go needs an AI key, and the server has none. You can still open an ingredient and find its product yourself.",
@@ -1212,15 +1217,48 @@
       "elsewhere": "The search for products is done. See Products.",
       "elsewhereStopped": "The search for products stopped. See Products."
     },
+    "refresh": {
+      "title": "Refresh prices",
+      "oldest": "The oldest price was checked on {date}.",
+      "unread": "No product’s page has been read yet.",
+      "neverRead": "The page of 1 product has not been read yet. | The pages of {n} products have not been read yet.",
+      "lead": "Those over 7 days old are refreshed when you open the app; this reads the 1 there is now. | Those over 7 days old are refreshed when you open the app; this reads all {n} now, in {time}, or more if Mathem is slow.",
+      "off": "Prices stay as they were last read, as Mathem is turned off.",
+      "starting": "Reading prices at Mathem…",
+      "progress": "{done} of {total} checked",
+      "first": "They are read up to 10 at a time, for the price, the nutrition and whether they are in stock.",
+      "slow": "Still reading: Mathem can be slow.",
+      "leave": "You can review meanwhile, or use the rest of the app. If you close this tab the refresh stops, and what it has read is kept.",
+      "stopping": "Those being read now are finished first, and kept.",
+      "checked": "1 product checked. | {n} products checked.",
+      "removed": "1 is no longer sold. | {n} are no longer sold.",
+      "listed": "See No longer sold, below.",
+      "listedToReview": "See To review, below.",
+      "listedBoth": "See No longer sold and To review, below.",
+      "unread_pages": "1 page couldn’t be read, so that product keeps the values it had. | {n} pages couldn’t be read, so those products keep the values they had.",
+      "remaining": "1 remains: Refresh prices goes on with it. | {n} remain: Refresh prices goes on with them.",
+      "nothing": "There was nothing to refresh.",
+      "end": {
+        "stopped": "Stopped.",
+        "unreachable": "The refresh stopped, as Mathem can’t be reached. Try again later.",
+        "blocked": "The refresh stopped, as Mathem refuses the app for now. Wait a while before you try again.",
+        "unreadable": "The refresh stopped, as Mathem’s pages couldn’t be read. Mathem’s site may have changed. Every product keeps the values it had.",
+        "unreadable_some": "The refresh stopped, as Mathem’s last pages couldn’t be read. Try again later.",
+        "already_running": "Products are already being searched for or refreshed, in another tab or when the app was opened there. What that reads is kept. Try again in a few minutes.",
+        "store_not_configured": "The refresh stopped, as Mathem was turned off on the server.",
+        "signed_out": "The refresh stopped, as you were logged out.",
+        "lost": "The refresh stopped, as the connection was lost. The prices it was reading may still turn up in a while.",
+        "error": "The refresh stopped, as something went wrong on the server. The prices it was reading may still turn up in a while."
+      },
+      "elsewhere": "The prices have been checked. See Products.",
+      "elsewhereStopped": "The refresh of prices stopped. See Products."
+    },
     "run": {
-      "waiting": "Waiting for another search to end…",
-      "slow": "Still searching: Mathem can be slow.",
+      "waiting": "Waiting for another search or refresh…",
       "leftLittle": "Less than a minute left.",
       "left": "About 1 minute left. | About {n} minutes left.",
-      "leave": "You can review meanwhile, or use the rest of the app. If you close this tab the search stops, and what it has found is kept.",
       "stop": "Stop",
-      "stopping": "Stopping…",
-      "stoppingNote": "Those being searched for now are finished first, and kept."
+      "stopping": "Stopping…"
     },
     "count": {
       "to_review": "nothing to review | 1 to review | {n} to review",
@@ -1229,6 +1267,18 @@
       "done": "none done | 1 done | {n} done"
     },
     "toReview": "To review",
+    "toReplace": {
+      "title": "No longer sold",
+      "warning": "{name} is no longer sold at Mathem.",
+      "inUse": "Its last known values stay in use until another product takes over.",
+      "now": "Replacements turn up here as they are found.",
+      "ready": "Find products, above, looks for a replacement, and so does Search again.",
+      "off": "Use Search again to find a replacement."
+    },
+    "soldOut": {
+      "title": "Sold out",
+      "lead": "These stay in use, at their last price. To use another product, open the ingredient."
+    },
     "leftOver": {
       "title": "Left over from the search",
       "lead": "An earlier search couldn’t get this one. | An earlier search couldn’t get these.",

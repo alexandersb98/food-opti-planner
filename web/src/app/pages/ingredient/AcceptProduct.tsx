@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { api } from '../../../api/client'
 import type { Conversion, Ingredient, IngredientProduct, ProductHit } from '../../../api/types'
@@ -107,10 +107,16 @@ export function AcceptQuestions({
   const [error, setError] = useState<string>()
   const numberRef = useRef<HTMLInputElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
+  const switchRef = useRef<HTMLButtonElement>(null)
+  const askedId = useId()
   const own = ingredient.unit
+  // A default that is no longer sold: that this one takes over is then the
+  // answer that is ready, for Enter too.
+  const isReplacing = !!current?.removed_at
+  const startsAtSwitch = useRef(isReplacing && !unit)
 
   useEffect(() => {
-    headingRef.current?.focus()
+    ;(startsAtSwitch.current ? switchRef : headingRef).current?.focus()
   }, [])
   useEffect(() => {
     if (failure === 'number') numberRef.current?.focus()
@@ -130,7 +136,7 @@ export function AcceptQuestions({
   function submit(event: FormEvent) {
     event.preventDefault()
     event.stopPropagation() // React passes it on to the ingredient's form
-    answer(current ? false : null)
+    answer(current ? isReplacing : null)
   }
 
   return (
@@ -159,18 +165,34 @@ export function AcceptQuestions({
           />
         </div>
       ) : null}
-      {current ? <p className="prod-text">{t('products.question.default', { current: current.name })}</p> : null}
+      {current ? (
+        <p id={askedId} className="prod-text">
+          {t(isReplacing ? 'products.question.defaultGone' : 'products.question.default', { current: current.name })}
+        </p>
+      ) : null}
       <WriteAlert failure={failure === 'number' ? null : number.failureNow(failure)} unitChangedTo={number.unitChanged ? own : null} />
       <Accepting busy={busy} />
       <div className="sheet-actions">
         <Button variant="ghost" onClick={onBack}>
           {backLabel}
         </Button>
-        <Button type="submit" variant={current ? 'outline' : 'primary'} aria-busy={busy}>
+        <Button
+          type={isReplacing ? 'button' : 'submit'}
+          variant={current ? 'outline' : 'primary'}
+          aria-busy={busy}
+          onClick={isReplacing ? () => answer(false) : undefined}
+        >
           {current ? t('products.question.keep') : t('products.accept')}
         </Button>
         {current ? (
-          <Button variant="primary" aria-busy={busy} onClick={() => answer(true)}>
+          <Button
+            ref={switchRef}
+            type={isReplacing ? 'submit' : 'button'}
+            variant="primary"
+            aria-busy={busy}
+            aria-describedby={isReplacing ? askedId : undefined}
+            onClick={isReplacing ? undefined : () => answer(true)}
+          >
             {t('products.question.switch')}
           </Button>
         ) : null}

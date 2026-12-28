@@ -6,13 +6,14 @@ import type { Answer, Check, Food, Result } from '../../stores/reviewAnswers'
 // The Products page's list as plain data: how the server's answers change it.
 // Which group an ingredient is in is the server's to say (`review_group`).
 
-/** `left_over`: those never searched for that a run couldn't get, to be
- * searched for one at a time. They stay there when they have been. */
-export type Section = 'to_review' | 'left_over' | 'without_match' | 'no_product'
+/** `to_replace`: those whose product is no longer sold, not searched for since.
+ * `left_over`: those never searched for that a run couldn't get, to be
+ * searched for one at a time. Both stay there when they have been. */
+export type Section = 'to_review' | 'to_replace' | 'left_over' | 'without_match' | 'no_product'
 export type Counts = ProductReview['counts']
 export type Group = keyof Counts
 
-const SECTIONS: readonly Section[] = ['to_review', 'left_over', 'without_match', 'no_product']
+const SECTIONS: readonly Section[] = ['to_review', 'to_replace', 'left_over', 'without_match', 'no_product']
 
 /** One ingredient on the page. It keeps its place for as long as the page is
  * open, answered or not, so that nothing moves under the finger. */
@@ -148,7 +149,9 @@ function stands(answer: Answer, now: Food): boolean {
 /** A row that is not in the server's lists. */
 function withdrawn(row: ReviewRow, all?: ReadonlyMap<number, Food>): ReviewRow {
   const { id, food, answer } = row
-  if (row.group === 'never_searched') {
+  // Without all of them, one to replace is known to have changed: the server
+  // lists each that still is.
+  if (row.group === 'never_searched' && (all || row.section !== 'to_replace')) {
     if (!all) return { ...row, counted: row.group }
     const now = all.get(id)
     if (!now) return { ...row, answer: { kind: 'deleted' }, message: null, counted: null, group: null }

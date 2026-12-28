@@ -7,14 +7,17 @@ import { toast } from '../../shell/toast'
 import { Button } from '../../ui/button/Button'
 import { LoadState } from '../../ui/loadState/LoadState'
 import * as answers from '../../stores/reviewAnswers'
+import { refreshRun } from '../../stores/productRefresh'
 import { answered, findRun, type RunAnswer, type RunState } from '../../stores/productRun'
 import type { Answer, Food, Writing } from '../../stores/reviewAnswers'
 import { answerText } from './answerText'
 import { FindProducts } from './FindProducts'
 import { countsNow, isInTrouble, merged, NOTHING, withResult, type Group, type ReviewRow, type ReviewState, type Section } from './reviewRows'
+import { RefreshPrices } from './RefreshPrices'
 import { Row } from './Row'
 import { goTo, isOutOfSight } from './rowFocus'
 import { isLeft, listsRemaining } from './runEnd'
+import { SoldOut } from './SoldOut'
 import { Steady } from './Steady'
 import './review.css'
 
@@ -49,9 +52,10 @@ export function ProductsPage() {
 
   // What the last call or another tab's run found may be stored only later:
   // the user is likely to come back to see.
+  const { unsure: isRefreshUnsure } = useSyncExternalStore(refreshRun.subscribe, refreshRun.getSnapshot)
   const review = useReview(page.data)
   const counts = page.data ? review.counts : null
-  const looksAgain = run.unsure && counts?.never_searched !== 0
+  const looksAgain = isRefreshUnsure || (run.unsure && counts?.never_searched !== 0)
   useEffect(() => {
     if (!looksAgain) return
     let last = -Infinity
@@ -69,6 +73,9 @@ export function ProductsPage() {
   }, [looksAgain, reload])
 
   const { rows } = review
+  const idsIn = (section: Section) => rows.filter((row) => row.section === section).map((row) => row.id)
+  // One replaced by a product that is sold out is told of where it was.
+  const soldOut = (page.data?.review.sold_out ?? []).filter((food) => !rows.some((row) => row.id === food.id))
   useEffect(() => {
     hasUnsearched.current = rows.some((row) => row.group === 'never_searched')
   }, [rows])
@@ -85,7 +92,12 @@ export function ProductsPage() {
         </h1>
         <p className="standfirst">{t('review.intro')}</p>
         {counts || running ? <FindProducts counts={counts} left={left} off={off} /> : null}
-        {/* ticket 16: Refresh prices */}
+        <RefreshPrices
+          accepted={page.data?.review.accepted ?? null}
+          toReplace={idsIn('to_replace')}
+          toReview={idsIn('to_review')}
+          off={off === 'store'}
+        />
       </div>
       {counts && page.failed ? <LoadState of={page} message={t('review.reloadFailed')} /> : null}
       {counts ? (
@@ -96,6 +108,7 @@ export function ProductsPage() {
           unsearched={unsearched}
           isLast={listsRemaining(run)}
           hasEnded={run.end !== null}
+          soldOut={soldOut}
         />
       ) : (
         <LoadState of={page} message={t('review.loadFailed')} />
@@ -127,7 +140,7 @@ async function load(signal: AbortSignal, hasUnsearched: boolean): Promise<{ data
   // Not the list the app keeps, which may be from before another tab's change.
   const { data: foods } = await api.GET('/api/ingredients', { signal })
   if (!foods) return { data: isNeeded ? undefined : { review, leftOver: [], run, at } }
-  const listed = new Set([review.to_review, review.without_match, review.no_product].flat().map((food) => food.id))
+  const listed = new Set([review.to_review, review.to_replace, review.without_match, review.no_product].flat().map((food) => food.id))
   const leftOver = foods.filter((food) => food.review_group === 'never_searched' && !listed.has(food.id) && isLeft(run, food))
   return { data: { review, leftOver, foods, run, at } }
 }
@@ -201,6 +214,7 @@ function Review({
   unsearched,
   isLast,
   hasEnded,
+  soldOut,
 }: {
   review: Reviewed
   storeOff: boolean
@@ -212,6 +226,7 @@ function Review({
   isLast: boolean
   /** Whether the end of a run is told above, with what to do next. */
   hasEnded: boolean
+  soldOut: readonly Food[]
 }) {
   const t = useT()
   const of = (section: Section) => rows.filter((row) => row.section === section)
@@ -231,6 +246,13 @@ function Review({
       else if (isLast) parts.push(t('review.leftOver.one', unsearched))
     }
     return parts.join(' ')
+  }
+
+  const toReplace = of('to_replace')
+  function toReplaceLead() {
+    if (!toReplace.some((row) => row.group === 'never_searched')) return undefined
+    if (finding === 'now') return t('review.toReplace.now')
+    return storeOff ? undefined : t(`review.toReplace.${finding}`)
   }
 
   function hint() {
@@ -259,6 +281,8 @@ function Review({
           )}
         </div>
       )}
+      <RowList {...shared} rows={toReplace} title={t('review.toReplace.title')} lead={toReplaceLead()} />
+      <SoldOut foods={soldOut} />
       <RowList {...shared} rows={leftOver} title={t('review.leftOver.title')} lead={leftOverLead()} />
       <RowList {...shared} rows={of('without_match')} title={t('review.withoutMatch')} />
       <RowList {...shared} rows={of('no_product')} title={t('review.noProduct')} lead={t('review.noProductLead')} />
