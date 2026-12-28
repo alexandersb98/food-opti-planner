@@ -177,8 +177,8 @@ def updates_for(db: Session, ingredients: Sequence[models.Ingredient]) -> dict[i
 def apply_answer(ingredient: models.Ingredient, updates: Sequence[Update], answer: Literal["accept", "keep"]) -> None:
     """Record the user's answer to `updates`: Accept gives the ingredient the
     proposed values, Keep mine leaves them (a blank stays blank: a row without
-    a value). Either way the source's number is remembered as answered. Changes the session's rows,
-    never commits."""
+    a value). Either way the source's number is remembered as answered. Changes
+    the session's rows, never commits."""
     rows = {v.attribute_id: v for v in ingredient.values}
     for update in updates:
         row = rows.get(update.attribute_id)
