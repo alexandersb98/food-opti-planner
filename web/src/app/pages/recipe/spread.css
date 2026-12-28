@@ -113,6 +113,8 @@
 .spread-nutri th, .spread-nutri td { padding: 6px 0; line-height: 20px; border-bottom: 1px solid var(--rule); font-weight: 400; text-align: left; }
 .spread-nutri th { font-family: var(--serif); font-size: 17px; }
 .spread-nutri td { text-align: right; white-space: nowrap; }
+/* a mark's button brings its own room */
+.spread-nutri td:has(.total-mark) { padding-block: 0; }
 .spread-nutri tr:first-child th, .spread-nutri tr:first-child td { border-top: 2px solid var(--rule-strong); }
 .spread-none { margin-top: var(--s5); font-family: var(--serif); font-style: italic; color: var(--muted); }
 
