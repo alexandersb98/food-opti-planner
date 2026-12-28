@@ -9,7 +9,6 @@ import { LoadState } from '../../ui/loadState/LoadState'
 import * as answers from '../../stores/reviewAnswers'
 import { answered, findRun, type RunAnswer, type RunState } from '../../stores/productRun'
 import type { Answer, Food, Writing } from '../../stores/reviewAnswers'
-import { ingredientsList } from '../../stores/sharedLists'
 import { answerText } from './answerText'
 import { FindProducts } from './FindProducts'
 import { countsNow, isInTrouble, merged, NOTHING, withResult, type Group, type ReviewRow, type ReviewState, type Section } from './reviewRows'
@@ -21,12 +20,15 @@ import './review.css'
 
 /** How many unanswered ingredients of a section are drawn at a time. */
 const BATCH = 20
+/** ms between two looks at the server because the user came back to the page. */
+const LOOK_AGAIN = 5000
 
 /** The Products page: the suggestions from the store, reviewed one
  * ingredient at a time, while a run finds more of them. */
 export function ProductsPage() {
   const t = useT()
-  const page = useLoad(load)
+  const hasUnsearched = useRef(false)
+  const page = useLoad((signal) => load(signal, hasUnsearched.current))
   const run = useSyncExternalStore(findRun.subscribe, findRun.getSnapshot)
   const { reload } = page
 
@@ -47,11 +49,16 @@ export function ProductsPage() {
 
   // What the last call or another tab's run found may be stored only later:
   // the user is likely to come back to see.
-  const { unsure } = run
+  const review = useReview(page.data)
+  const counts = page.data ? review.counts : null
+  const looksAgain = run.unsure && counts?.never_searched !== 0
   useEffect(() => {
-    if (!unsure) return
+    if (!looksAgain) return
+    let last = -Infinity
     const look = () => {
-      if (document.visibilityState === 'visible') reload()
+      if (document.visibilityState !== 'visible' || Date.now() - last < LOOK_AGAIN) return
+      last = Date.now()
+      reload()
     }
     document.addEventListener('visibilitychange', look)
     window.addEventListener('focus', look)
@@ -59,15 +66,13 @@ export function ProductsPage() {
       document.removeEventListener('visibilitychange', look)
       window.removeEventListener('focus', look)
     }
-  }, [unsure, reload])
+  }, [looksAgain, reload])
 
-  const review = useReview(page.data)
-  const counts = page.data ? review.counts : null
-  // One that was found and accepted in another tab is in no list, but counted.
-  const unsearched = Math.min(
-    review.rows.filter((row) => row.section === 'left_over' && row.group === 'never_searched').length,
-    review.counts.never_searched,
-  )
+  const { rows } = review
+  useEffect(() => {
+    hasUnsearched.current = rows.some((row) => row.group === 'never_searched')
+  }, [rows])
+  const unsearched = rows.filter((row) => row.section === 'left_over' && row.group === 'never_searched').length
   // Until the list read after the end is there, or can't be had.
   const isListed = page.data?.run === run
   const left = !listsRemaining(run) ? 0 : isListed ? unsearched : page.failed ? 0 : null
@@ -104,23 +109,31 @@ export function ProductsPage() {
 interface Loaded {
   review: ProductReview
   leftOver: readonly Food[]
+  /** All ingredients, if they were read. */
+  foods?: readonly Food[]
   run: RunState<RunAnswer>
   at: number
 }
 
-async function load(signal: AbortSignal): Promise<{ data?: Loaded }> {
+/** `hasUnsearched`: whether the page lists any never searched for, of which
+ * the review doesn't say what became. */
+async function load(signal: AbortSignal, hasUnsearched: boolean): Promise<{ data?: Loaded }> {
   const at = answers.mark()
   const run = findRun.getSnapshot()
   const { data: review } = await api.GET('/api/products/review', { signal })
-  if (!review || !listsRemaining(run)) return { data: review && { review, leftOver: [], run, at } }
-  const { data: foods } = await ingredientsList.loadCall()
+  if (!review) return {}
+  const isNeeded = listsRemaining(run)
+  if (!isNeeded && !hasUnsearched) return { data: { review, leftOver: [], run, at } }
+  // Not the list the app keeps, which may be from before another tab's change.
+  const { data: foods } = await api.GET('/api/ingredients', { signal })
+  if (!foods) return { data: isNeeded ? undefined : { review, leftOver: [], run, at } }
   const listed = new Set([review.to_review, review.without_match, review.no_product].flat().map((food) => food.id))
-  const leftOver = foods?.filter((food) => food.review_group === 'never_searched' && !listed.has(food.id) && isLeft(run, food))
-  return { data: leftOver && { review, leftOver, run, at } }
+  const leftOver = foods.filter((food) => food.review_group === 'never_searched' && !listed.has(food.id) && isLeft(run, food))
+  return { data: { review, leftOver, foods, run, at } }
 }
 
-const opened = (state: ReviewState, { review, leftOver, at }: Loaded) =>
-  answers.since(at).reduce(withResult, merged(state, review, leftOver))
+const opened = (state: ReviewState, { review, leftOver, foods, at }: Loaded) =>
+  answers.since(at).reduce(withResult, merged(state, review, leftOver, foods))
 
 interface Reviewed {
   rows: readonly ReviewRow[]
@@ -206,11 +219,12 @@ function Review({
   const toReview = of('to_review')
   const leftOver = of('left_over')
   // Found after they were put in another section, where they stay.
-  const further = rows.filter((row) => row.section !== 'to_review' && row.group === 'to_review' && row.answer === null).length
+  const further = rows.filter((row) => row.section !== 'to_review' && row.group === 'to_review').length
 
   function leftOverLead() {
     const parts = [t('review.leftOver.lead', leftOver.length)]
-    if (unsearched === 0) parts.push(t('review.leftOver.none', leftOver.length))
+    if (leftOver.every((row) => row.answer?.kind === 'deleted')) parts.push(t('review.leftOver.gone', leftOver.length))
+    else if (unsearched === 0) parts.push(t('review.leftOver.none', leftOver.length))
     else {
       if (unsearched < leftOver.length) parts.push(t('review.leftOver.some', unsearched))
       if (finding === 'now') parts.push(t('review.leftOver.now'))
@@ -220,7 +234,7 @@ function Review({
   }
 
   function hint() {
-    if (finding !== 'now' && isLast && unsearched > 0 && unsearched === counts.never_searched) return 'emptyLeft'
+    if (isLast && unsearched > 0) return 'emptyLeft'
     // Not another piece of advice beside the one the end gives.
     return emptyHint(counts, finding === 'ready' && hasEnded && counts.never_searched > 0 ? 'now' : finding)
   }

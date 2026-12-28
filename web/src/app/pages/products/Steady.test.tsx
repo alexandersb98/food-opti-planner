@@ -8,6 +8,8 @@ import { Steady } from './Steady'
 const HEIGHT = 100
 let tops: Record<string, number>
 let resized: () => void
+/** The height of the page. */
+let height: number
 const scrollBy = vi.fn()
 
 beforeEach(() => {
@@ -20,10 +22,14 @@ beforeEach(() => {
   })
   vi.stubGlobal('scrollBy', scrollBy.mockReset())
   vi.stubGlobal('innerHeight', 800)
+  height = 5000
+  vi.spyOn(document.documentElement, 'scrollHeight', 'get').mockImplementation(() => height)
   vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
     return tops[this.id] ?? 0
   })
-  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(HEIGHT)
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
+    return this.tagName === 'ARTICLE' ? height : HEIGHT
+  })
 })
 afterEach(() => {
   cleanup()
@@ -49,6 +55,11 @@ function open(scrollY: number) {
   )
   resized()
   return view
+}
+/** As the browser does it, or the user. */
+function scrollTo(y: number) {
+  vi.stubGlobal('scrollY', y)
+  window.dispatchEvent(new Event('scroll'))
 }
 const scrolled = () => scrollBy.mock.calls.map(([to]) => (to as ScrollToOptions).top)
 
@@ -94,6 +105,44 @@ test('with the head of the page in sight the rows still stay, but not at the ver
   tops = { a: 500, b: 600, c: 700 }
   resized()
   expect(scrolled()).toEqual([2900])
+})
+
+test('at the very top the row in use is kept all the same', () => {
+  open(0)
+  tops = { a: 100, b: 200, c: 300 }
+  resized()
+  act(() => screen.getByRole('button', { name: 'b' }).focus())
+  tops = { a: 100, b: 3000, c: 3100 }
+  resized()
+  expect(scrolled()).toEqual([2800])
+})
+
+test('at the bottom the browser has scrolled for part of what went, and only the rest is', () => {
+  open(1150)
+  height = 1950
+  tops = { a: 900, b: 1000, c: 1100 } // 100 less above
+  height = 1910 // of which 60 came below
+  vi.stubGlobal('scrollY', 1110)
+  resized()
+  expect(scrolled()).toEqual([-60])
+})
+
+test('the same when the browser tells of its scroll first', () => {
+  open(1150)
+  tops = { a: 900, b: 1000, c: 1100 }
+  height = 1850
+  scrollTo(1050)
+  resized()
+  expect(scrolled()).toEqual([])
+})
+
+test('a scroll of the user’s own doesn’t count as a move', () => {
+  open(1150)
+  scrollTo(1050)
+  vi.stubGlobal('scrollY', 1000) // not told yet
+  tops = { a: 1032, b: 1132, c: 1232 }
+  resized()
+  expect(scrolled()).toEqual([32])
 })
 
 test('after an answer the focus goes to the next row, which moves up to it', () => {

@@ -28,6 +28,7 @@ planner.db
 # Frontend
 node_modules/
 web/dist/
+*.tsbuildinfo
 web/screenshots/
 
 # Playwright end-to-end runs

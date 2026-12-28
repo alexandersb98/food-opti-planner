@@ -1190,7 +1190,7 @@
       "suggested": "No product was suggested. | 1 got suggestions. | {n} got suggestions.",
       "unread": "Mathem’s answer couldn’t be read for 1 more. | Mathem’s answers couldn’t be read for {n} more.",
       "unreadLeft": "1 is still to be searched for: use Search again, under Left over from the search. | {n} are still to be searched for: use Search again on them one at a time, under Left over from the search.",
-      "unreadSince": "That has been done since.",
+      "unreadSince": "Nothing is left to search for now.",
       "caughtUp": "Every ingredient has been searched for by now.",
       "remaining": "1 remains: Find products goes on with it. | {n} remain: Find products goes on with them.",
       "end": {
@@ -1233,6 +1233,7 @@
       "title": "Left over from the search",
       "lead": "An earlier search couldn’t get this one. | An earlier search couldn’t get these.",
       "none": "It has been searched for since. | None of them is left to search for.",
+      "gone": "It was deleted somewhere else. | They were deleted somewhere else.",
       "some": "1 is still to be searched for. | {n} are still to be searched for.",
       "now": "This search tries again.",
       "one": "Use Search again on it. | Search for them one at a time."

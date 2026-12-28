@@ -68,15 +68,22 @@ export function countsNow({ counts, rows }: ReviewState): Counts {
  *   its answer no longer stands. An answer that stands keeps its Undo.
  * - One that the fresh list lacks is done, if it was accepted. Else it was
  *   answered or deleted somewhere else, and the row offers to look. But one
- *   never searched for is not in the server's lists, so it stays as it is.
+ *   never searched for is not in the server's lists, so it stays as it is,
+ *   unless `foods`, all ingredients, says what became of it.
  */
-export function merged({ rows }: ReviewState, review: ProductReview, leftOver: readonly Food[] = []): ReviewState {
+export function merged(
+  { rows }: ReviewState,
+  review: ProductReview,
+  leftOver: readonly Food[] = [],
+  foods?: readonly Food[],
+): ReviewState {
   const lists = { ...review, left_over: leftOver }
   const fresh = new Map(SECTIONS.flatMap((section) => lists[section].map((food) => [food.id, { section, food }] as const)))
+  const all = foods && new Map(foods.map((food) => [food.id, food]))
   const known = new Set(rows.map((row) => row.id))
   const kept = rows.map((row) => {
     const food = fresh.get(row.id)?.food
-    return food ? stood({ ...row, counted: food.review_group }, row.answer, row.food, food) : withdrawn(row)
+    return food ? stood({ ...row, counted: food.review_group }, row.answer, row.food, food) : withdrawn(row, all)
   })
   const added = SECTIONS.flatMap((section) =>
     sortByName(lists[section])
@@ -138,9 +145,16 @@ function stands(answer: Answer, now: Food): boolean {
   }
 }
 
-function withdrawn(row: ReviewRow): ReviewRow {
+/** A row that is not in the server's lists. */
+function withdrawn(row: ReviewRow, all?: ReadonlyMap<number, Food>): ReviewRow {
   const { id, food, answer } = row
-  if (row.group === 'never_searched') return { ...row, counted: row.group }
+  if (row.group === 'never_searched') {
+    if (!all) return { ...row, counted: row.group }
+    const now = all.get(id)
+    if (!now) return { ...row, answer: { kind: 'deleted' }, message: null, counted: null, group: null }
+    // Found since the lists were read, if it isn't done.
+    return stood({ ...row, counted: now.review_group === 'done' ? 'done' : 'never_searched' }, answer, food, now)
+  }
   if (answer?.kind === 'accepted' || answer?.kind === 'settled') return { ...row, counted: 'done', group: 'done' }
   const unknown = { ...row, message: null, counted: null, group: null }
   if (answer?.kind === 'deleted') return unknown
