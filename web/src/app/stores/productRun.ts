@@ -1,0 +1,251 @@
+import { api } from '../../api/client'
+import { errorType } from '../../api/errors'
+import type { FoundProducts } from '../../api/types'
+import { createState, type Readable } from './state'
+
+// Runs that ask the store about many products: small calls after each other,
+// each of which the server stores before it answers. They live outside any
+// page, so that they go on while the user moves about the app; closing the
+// tab ends one after the call on its way. What a call sends is a parameter,
+// as Find products and Refresh prices differ only in that.
+//
+// The server lets one call at a time ask the store, so the runs of this tab
+// take turns, and one that meets another tab's gives way.
+
+/** What every call of a run answers. */
+export interface RunAnswer {
+  done: number
+  /** What couldn't be read, to be skipped from now on. */
+  failed: number[]
+  /** Without what failed or was skipped: at 0 the run is over. */
+  remaining: number
+  /** Why the run must end, or null. */
+  stopped: string | null
+}
+
+/** One call: without what failed so far, and after the `last` answer. */
+export type RunCall<A extends RunAnswer> = (skip: number[], last: A | null) => Promise<{ data?: A; error?: unknown; response: Response }>
+
+/** How a run ended. `stopped`: by the user. */
+export type RunEnd =
+  | 'finished'
+  | 'stopped'
+  | 'ai_limit'
+  | 'ai_failed'
+  | 'unreachable'
+  | 'blocked'
+  | 'unreadable'
+  | 'already_running'
+  | 'store_not_configured'
+  | 'ai_not_configured'
+  | 'signed_out'
+  | 'lost'
+  | 'error'
+
+const STOPS: readonly string[] = ['ai_limit', 'ai_failed', 'unreachable', 'blocked', 'unreadable']
+const REFUSALS: readonly string[] = ['already_running', 'store_not_configured', 'ai_not_configured']
+
+export interface RunState<A extends RunAnswer> {
+  /** `waiting`: for another search to end, with no call on its way.
+   * `stopping`: the call on its way is the last. */
+  phase: 'idle' | 'waiting' | 'running' | 'stopping'
+  answers: readonly A[]
+  done: number
+  failed: readonly number[]
+  /** Null until the first answer. */
+  remaining: number | null
+  /** Milliseconds the answered calls took. */
+  worked: number
+  /** How the last run ended, kept until the next one. */
+  end: RunEnd | null
+}
+
+export interface Run<A extends RunAnswer> extends Readable<RunState<A>> {
+  /** Gives how it ended, or null when it was running already. */
+  start: (call: RunCall<A>) => Promise<RunEnd | null>
+  /** Ends it after the call on its way, which can't be taken back. */
+  stop: () => void
+  /** For tests. */
+  reset: () => void
+}
+
+/** ms between tries while another tab, or a Search again, holds the server.
+ * Such a try costs nothing. */
+export const BUSY_WAIT = 3000
+/** After about a minute it is another run, not one short search. */
+const BUSY_TRIES = 20
+/** Calls in a row that may come to nothing, as when what they took was
+ * answered by hand meanwhile. */
+const EMPTY_CALLS = 1
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+
+/** How many calls were answered so far, in any run: what they stored can be read. */
+const answers = createState(0)
+export const answered: Readable<number> = answers
+
+/** The runs of this tab that are going on or waiting, and the last one's end. */
+let line = { length: 0, last: Promise.resolve() as Promise<unknown> }
+
+/** Does `work` when the runs before it in this tab are over. */
+function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  const joined = line
+  joined.length += 1
+  const mine = (joined.length > 1 ? joined.last.then(work) : work()).finally(() => {
+    joined.length -= 1
+  })
+  joined.last = mine.catch(() => {})
+  return mine
+}
+
+export function createRun<A extends RunAnswer>(): Run<A> {
+  const empty: RunState<A> = { phase: 'idle', answers: [], done: 0, failed: [], remaining: null, worked: 0, end: null }
+  const state = createState(empty)
+  // Names the run, so that one that was ended or forgotten changes nothing.
+  let current = 0
+  const now = state.getSnapshot
+
+  function finish(end: RunEnd): RunEnd {
+    current += 1
+    state.update({ phase: 'idle', end })
+    return end
+  }
+
+  async function go(call: RunCall<A>, mine: number): Promise<RunEnd | null> {
+    const isMine = () => mine === current
+    let last: A | null = null
+    let busy = 0
+    let empties = 0
+    while (isMine()) {
+      state.update({ phase: 'running' })
+      const { answer, took, end }: Sent<A> = await send(call, [...now().failed], last)
+      if (!isMine()) return null
+      if (end !== null) {
+        if (end !== 'already_running' || !last || ++busy > BUSY_TRIES) return finish(end)
+        if (now().phase === 'stopping') return finish('stopped')
+        state.update({ phase: 'waiting' })
+        await sleep(BUSY_WAIT)
+        continue
+      }
+      busy = 0
+      empties = answer.done + answer.failed.length > 0 ? 0 : empties + 1
+      last = answer
+      state.update({
+        answers: [...now().answers, answer],
+        done: now().done + answer.done,
+        failed: [...now().failed, ...answer.failed],
+        remaining: answer.remaining,
+        worked: now().worked + took,
+      })
+      const over = endOf(answer) ?? (now().phase === 'stopping' ? 'stopped' : empties > EMPTY_CALLS ? 'error' : null)
+      if (over) finish(over)
+      answers.set(answers.getSnapshot() + 1)
+      if (over) return over
+    }
+    return null
+  }
+
+  return {
+    subscribe: state.subscribe,
+    getSnapshot: now,
+    async start(call) {
+      if (now().phase !== 'idle') return null
+      const mine = ++current
+      state.set({ ...empty, phase: line.length > 0 ? 'waiting' : 'running' })
+      const end = await inTurn(() => go(call, mine))
+      // Null: `stop` ended it while it waited.
+      return end ?? (mine + 1 === current ? now().end : null)
+    },
+    stop() {
+      if (now().phase === 'waiting') finish('stopped')
+      else if (now().phase === 'running') state.update({ phase: 'stopping' })
+    },
+    reset() {
+      current += 1
+      state.set(empty)
+    },
+  }
+}
+
+function endOf({ stopped, remaining }: RunAnswer): RunEnd | null {
+  if (stopped) return STOPS.includes(stopped) ? (stopped as RunEnd) : 'error'
+  return remaining === 0 ? 'finished' : null
+}
+
+type Sent<A> = { answer: A; took: number; end: null } | { answer: null; took: 0; end: RunEnd }
+
+async function send<A extends RunAnswer>(call: RunCall<A>, skip: number[], last: A | null): Promise<Sent<A>> {
+  const sentAt = Date.now()
+  try {
+    const { data, error, response } = await call(skip, last)
+    if (data) return { answer: data, took: Date.now() - sentAt, end: null }
+    const type = errorType(error)
+    const refusal = type && REFUSALS.includes(type) ? (type as RunEnd) : null
+    return { answer: null, took: 0, end: response.status === 401 ? 'signed_out' : (refusal ?? 'error') }
+  } catch {
+    // The server may have got it all the same, and then finishes and stores it.
+    return { answer: null, took: 0, end: 'lost' }
+  }
+}
+
+/** How long the rest takes at the pace so far, or null when that isn't known. */
+export function secondsLeft({ worked, done, failed, remaining }: RunState<RunAnswer>): number | null {
+  const taken = done + failed.length
+  return remaining === null || taken === 0 ? null : (worked / 1000 / taken) * remaining
+}
+
+// --- Find products --------------------------------------------------------------
+
+const find = (ingredient_ids: number[] | null): RunCall<FoundProducts> => (skip) => api.POST('/api/products/find', { body: { ingredient_ids, skip } })
+
+/** The run the user starts and sees on the Products page. */
+export const findRun = createRun<FoundProducts>()
+
+/** Searches for every ingredient that was never searched for, or for some. */
+export const findProducts = (ids: number[] | null = null) => findRun.start(find(ids))
+
+/** ms a new ingredient waits for others to share its call with. */
+export const NEW_WAIT = 2000
+const newRun = createRun<FoundProducts>()
+let news: number[] = []
+let newTimer: ReturnType<typeof setTimeout> | undefined
+let sending = false
+
+/** Searches for an ingredient that was just made, in the background. Nothing
+ * is said if that fails: the next run takes the ingredient. */
+export function findNew(id: number) {
+  news.push(id)
+  clearTimeout(newTimer)
+  newTimer = setTimeout(() => void sendNew(), NEW_WAIT)
+}
+
+async function sendNew() {
+  if (sending) return // those that came meanwhile are taken below
+  sending = true
+  while (news.length > 0) {
+    const ids = news
+    news = []
+    if (await canFind()) await newRun.start(find(ids))
+  }
+  sending = false
+}
+
+/** Whether the server has both AI and the store. */
+async function canFind(): Promise<boolean> {
+  try {
+    const { data } = await api.GET('/api/health')
+    return data?.ai_configured === true && data.store_configured === true
+  } catch {
+    return false
+  }
+}
+
+/** For tests: nothing running, nothing waiting. */
+export function reset() {
+  clearTimeout(newTimer)
+  news = []
+  sending = false
+  line = { length: 0, last: Promise.resolve() }
+  findRun.reset()
+  newRun.reset()
+}
