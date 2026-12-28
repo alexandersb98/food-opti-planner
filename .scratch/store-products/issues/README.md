@@ -83,7 +83,7 @@ Names that more than one ticket uses. The owning ticket creates them exactly lik
 **Fetching (02),** `server/stores/errors.py` and `server/stores/polite.py`
 - `ProductNotFound(Exception)`: the page answered 404 or 410.
 - `StoreUnavailable(Exception)` with `reason: Literal["unreachable", "blocked"]`.
-- `PoliteFetcher.get(url: str) -> FetchedPage`.
+- `PoliteFetcher(contact: str)`, `.get(url: str) -> FetchedPage` and `.close()`. Besides the two errors above, `get` raises `PageUnreadable` (`server/page_fetch.py`) when only that page is the problem, e.g. not HTML, too large or redirected off the site.
 
 **Store (03),** `server/stores/base.py`
 - `StoreUnreadable(Exception)`: the page came, but is not in the shape we know.
