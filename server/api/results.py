@@ -35,14 +35,32 @@ class ResultAttribute(BaseModel):
     name: str
     unit: str
     decimals: int
+    # Whether a store's price filled it: its missing values are "unpriced".
+    is_price: bool
+
+
+class ResultMark(BaseModel):
+    """A value of an item that did not come from a product when the plan was
+    made: generic, with what it added to the meal (to 6 decimals), or missing,
+    with None, which counted as 0. `attribute` is an index into the plan's
+    `attributes`."""
+
+    attribute: int
+    origin: Literal["generic", "missing"]
+    contribution: str | None
 
 
 class ResultItem(BaseModel):
-    """An ingredient scaled to the meal's portion, in its unit."""
+    """An ingredient scaled to the meal's portion, in its unit. `product` is
+    the name of the product it was, None without one. A plan from before
+    products has neither `product` nor `marks` on any item."""
 
     ingredient: str
     unit: str
     amount: str
+    product: str | None
+    # In `attributes`' order.
+    marks: list[ResultMark]
 
 
 class ResultMeal(BaseModel):
@@ -132,6 +150,19 @@ def response(row: models.PlanResult) -> PlanResult:
             key = ("plan",)
         totals[key][position[total.attribute_id]] = total.value
 
+    def item(i: models.PlanResultMealItem) -> ResultItem:
+        marks = sorted((position[m.attribute_id], m.origin, m.contribution) for m in i.marks)
+        return ResultItem(
+            ingredient=i.ingredient,
+            unit=i.unit,
+            amount=plain(i.amount),
+            product=i.product,
+            marks=[
+                ResultMark(attribute=a, origin=origin, contribution=None if value is None else plain(value))
+                for a, origin, value in marks
+            ],
+        )
+
     def answered(key) -> list[str]:
         return [plain(value) for value in totals[key]]
 
@@ -144,7 +175,7 @@ def response(row: models.PlanResult) -> PlanResult:
                 recipe=meal.recipe,
                 portion=None if meal.portion is None else plain(meal.portion),
                 totals=answered(("meal", meal.id)) if meal.planned else [],
-                items=[ResultItem(ingredient=i.ingredient, unit=i.unit, amount=plain(i.amount)) for i in meal.items],
+                items=[item(i) for i in meal.items],
             )
         )
     misses = [
@@ -162,7 +193,9 @@ def response(row: models.PlanResult) -> PlanResult:
     ]
     return PlanResult(
         **summary(row).model_dump(),
-        attributes=[ResultAttribute(name=a.name, unit=a.unit, decimals=a.decimals) for a in row.attributes],
+        attributes=[
+            ResultAttribute(name=a.name, unit=a.unit, decimals=a.decimals, is_price=a.is_price) for a in row.attributes
+        ],
         totals=answered(("plan",)),
         averages=[
             plain(freeze.average(total, row.days, a.decimals))
