@@ -105,6 +105,15 @@ test('in the middle a busy server may be one short search: the run waits for it,
   expect(bodies.length).toBeLessThan(40)
 })
 
+test('how long the server was busy counts anew after each answer', async () => {
+  const busy = () => Array<FakeReply>(15).fill(BUSY) // 45 s of tries
+  answering(found({ done: 5, remaining: 10 }), ...busy(), found({ done: 5, remaining: 5 }), ...busy(), found({ done: 5 }))
+  const ended = runs.findProducts()
+  await pass(40 * runs.BUSY_WAIT)
+  expect(await ended).toBe('finished')
+  expect(state().done).toBe(15)
+})
+
 test('a second start while running does nothing', async () => {
   const first = later()
   const bodies = answering(first.reply)

@@ -76,8 +76,8 @@ def find_products(body: FindProducts, request: Request, store: ActiveStore, db: 
         error = FieldError(loc=["ai"], type="ai_not_configured", msg="Needs an AI key.")
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=[error.model_dump()])
     try:
-        with store_run.only_run(request.app.state.store_run, wait=store_run.WAIT):
-            found = product_matching.find(db, store, matcher, body.ingredient_ids, body.skip)
+        with store_run.only_run(request.app.state.store_run, wait=store_run.WAIT) as waited:
+            found = product_matching.find(db, store, matcher, body.ingredient_ids, body.skip, waited=waited)
     except store_run.AlreadyRunning:
         raise _already_running() from None
     return FoundProducts.model_validate(found, from_attributes=True)

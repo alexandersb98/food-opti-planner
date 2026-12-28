@@ -162,12 +162,24 @@ test('a product the search finds to be sold after all: its row warns no more', a
   expect(document.querySelector('.rev-row .prod-warning')).toBeNull()
 })
 
-test('the closing line points to the list only for what this run found', async () => {
+test('the closing line points to the lists only for what this run found', async () => {
   const other = { ...onion, id: 2, name: 'Leek' }
   const page = await openPage(review({ to_replace: [other] }))
   await page.user.click(refresh())
   // found and searched for before the page read the list again
   await page.answer(read({ done: 64, removed: 1, rematch: [1] }), review({ to_replace: [other], to_review: [found] }))
+  expect(outcome()).toBe('64 products checked. 1 is no longer sold. See To review, below.')
+})
+
+test('it points to both lists, or to none', async () => {
+  const leek = { ...onion, id: 2, name: 'Leek' }
+  const page = await openPage(review({ to_review: [found] }))
+  await page.user.click(refresh())
+  await page.answer(read({ done: 64, removed: 2, rematch: [1, 2] }), review({ to_replace: [leek], to_review: [found] }))
+  expect(outcome()).toBe('64 products checked. 2 are no longer sold. See No longer sold and To review, below.')
+  await page.answer({ body: { done: 0, with_suggestions: 0, failed: [], remaining: 0, stopped: null } })
+  await page.user.click(refresh())
+  await page.answer(read({ done: 64, removed: 1 })) // the default of none
   expect(outcome()).toBe('64 products checked. 1 is no longer sold.')
 })
 

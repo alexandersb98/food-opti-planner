@@ -26,7 +26,8 @@ logger = logging.getLogger("uvicorn.error")  # as in source_loader
 BATCH = 10
 MAX_AGE = timedelta(days=7)
 # No page is started after this long in a call. One fetch can take 50 seconds,
-# and Cloud Run stops a request after 360.
+# and Cloud Run stops a request after 360. The wait for another run is part of it
+# (the sum is at `store_run.WAIT`).
 MAX_SECONDS = 240
 # So many pages gone or unreadable, and none that reads: the site has changed its
 # addresses, rather than stopped selling them all.
@@ -69,11 +70,13 @@ def refresh(
     force: bool = False,
     cutoff: datetime | None = None,
     skip: Collection[int] = (),
+    waited: float = 0,
     clock: Callable[[], float] = time.monotonic,
 ) -> Refreshed:
     """Read the pages of up to `BATCH` accepted products last read before the
     cutoff. A run gives the first answer's cutoff back in its later calls, so
-    that it ends. `cutoff` is UTC without a zone; `skip` are the run's failed.
+    that it ends. `cutoff` is UTC without a zone; `skip` are the run's failed;
+    `waited` is how many seconds of its time the call has used already.
 
     A product is marked as removed once another page of the call was read, or at
     the end if fewer than `ALL_GONE` pages were gone or unreadable. Else none is:
@@ -85,7 +88,7 @@ def refresh(
     answer = Refreshed(cutoff=min(cutoff, now))
     left_out = set(skip)
     due = _due(db, store, answer.cutoff, left_out)
-    started = clock()
+    started = clock() - waited
     gone: list[_Gone] = []  # not marked as removed yet
     readable = False  # whether a page of this call was read
     # In random order: ten pages that never read, or one that always times out,

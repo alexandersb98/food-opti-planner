@@ -373,6 +373,36 @@ test.each(['blocked', 'unreachable', 'unreadable'])('after a search that ended %
   expect(sent).toHaveLength(1)
 })
 
+test('after a search of which only the last page couldn’t be read the quiet refresh goes on', async () => {
+  const first = later()
+  const { sent } = answering([first.reply, read({ done: 5 })], {}, [found({ done: 9, failed: [3], stopped: 'unreadable' })])
+  await open()
+  const ended = runs.findProducts()
+  first.release(read({ done: 9, remaining: 5 }))
+  await ended
+  await pass()
+  expect(sent).toHaveLength(2)
+  refresh.forget()
+  await pass(60_000)
+  await open()
+  expect(sent).toHaveLength(3) // and there is no pause
+})
+
+test('what the quiet refresh owed is searched for, once, when Refresh prices comes while it waits for a busy server', async () => {
+  const { sent, searched } = answering([
+    read({ done: 9, removed: 1, remaining: 15, rematch: [4] }), refusal(409, 'already_running'), read({ done: 15, cutoff: NOW }),
+  ])
+  await open()
+  expect(sent).toHaveLength(2)
+  await refresh.refreshPrices()
+  await pass()
+  expect(searched).toEqual([[4]])
+  await pass(10 * runs.BUSY_WAIT)
+  await refresh.refreshPrices()
+  await pass()
+  expect(searched).toEqual([[4]])
+})
+
 test('Refresh prices takes over from a quiet one that waits for its next turn', async () => {
   const first = later()
   const search = later()

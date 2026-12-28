@@ -132,7 +132,7 @@ export function createRun<A extends RunAnswer>({ callByCall = false } = {}): Run
 
   function finish(end: RunEnd, unsure = false): RunEnd {
     current += 1
-    if (STORE_TROUBLE.includes(end)) trouble = { end }
+    if (STORE_TROUBLE.includes(end) && !isDone({ ...now(), end })) trouble = { end }
     state.update({ phase: 'idle', end, unsure })
     if (end !== 'signed_out') heard()
     if (unsure) later = setTimeout(heard, LATER)

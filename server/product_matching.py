@@ -33,7 +33,8 @@ logger = logging.getLogger("uvicorn.error")  # as in source_loader
 BATCH = 10  # ingredients per call
 # No search starts later than this in a call. Cloud Run stops a request at 360 s,
 # and after this there must be room for a last search of about 50 s, a ranking of
-# up to 90 s (`HttpxTransport`) and storing what was found.
+# up to 90 s (`HttpxTransport`) and storing what was found. The wait for another
+# run is part of it (the sum is at `store_run.WAIT`).
 SEARCH_SECONDS = 200.0
 MAX_SUGGESTIONS = 3  # per ingredient and search
 MAX_PHRASE = 100
@@ -85,12 +86,14 @@ def find(
     matcher: ProductMatcher,
     ingredient_ids: Collection[int] | None,
     skip: Collection[int],
+    waited: float = 0,
 ) -> Found:
     """Suggest products for up to `BATCH` ingredients that are due, among
     `ingredient_ids` if given: at most two AI calls. What stops it is in the
     answer, with what was stored before that. When the searches take too long,
-    the rest of the batch is left for the next call."""
-    search_until = monotonic() + SEARCH_SECONDS
+    the rest of the batch is left for the next call. `waited`: how many seconds
+    of its time the call has used already."""
+    search_until = monotonic() + SEARCH_SECONDS - waited
     wanted = None if ingredient_ids is None else set(ingredient_ids)
     skipped = set(skip)
     due = _due(db, wanted, skipped)
