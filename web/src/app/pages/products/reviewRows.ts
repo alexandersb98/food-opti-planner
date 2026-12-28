@@ -6,13 +6,13 @@ import type { Answer, Check, Food, Result } from '../../stores/reviewAnswers'
 // The Products page's list as plain data: how the server's answers change it.
 // Which group an ingredient is in is the server's to say (`review_group`).
 
-/** `not_searched`: only those the last run couldn't get, to be searched for
- * one at a time. */
-export type Section = 'to_review' | 'not_searched' | 'without_match' | 'no_product'
+/** `left_over`: those never searched for that a run couldn't get, to be
+ * searched for one at a time. They stay there when they have been. */
+export type Section = 'to_review' | 'left_over' | 'without_match' | 'no_product'
 export type Counts = ProductReview['counts']
 export type Group = keyof Counts
 
-const SECTIONS: readonly Section[] = ['to_review', 'not_searched', 'without_match', 'no_product']
+const SECTIONS: readonly Section[] = ['to_review', 'left_over', 'without_match', 'no_product']
 
 /** One ingredient on the page. It keeps its place for as long as the page is
  * open, answered or not, so that nothing moves under the finger. */
@@ -70,8 +70,8 @@ export function countsNow({ counts, rows }: ReviewState): Counts {
  *   answered or deleted somewhere else, and the row offers to look. But one
  *   never searched for is not in the server's lists, so it stays as it is.
  */
-export function merged({ rows }: ReviewState, review: ProductReview, notSearched: readonly Food[] = []): ReviewState {
-  const lists = { ...review, not_searched: notSearched }
+export function merged({ rows }: ReviewState, review: ProductReview, leftOver: readonly Food[] = []): ReviewState {
+  const lists = { ...review, left_over: leftOver }
   const fresh = new Map(SECTIONS.flatMap((section) => lists[section].map((food) => [food.id, { section, food }] as const)))
   const known = new Set(rows.map((row) => row.id))
   const kept = rows.map((row) => {

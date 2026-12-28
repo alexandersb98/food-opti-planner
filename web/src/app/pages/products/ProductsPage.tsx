@@ -7,7 +7,7 @@ import { toast } from '../../shell/toast'
 import { Button } from '../../ui/button/Button'
 import { LoadState } from '../../ui/loadState/LoadState'
 import * as answers from '../../stores/reviewAnswers'
-import { answered, findRun } from '../../stores/productRun'
+import { answered, findRun, type RunAnswer, type RunState } from '../../stores/productRun'
 import type { Answer, Food, Writing } from '../../stores/reviewAnswers'
 import { ingredientsList } from '../../stores/sharedLists'
 import { answerText } from './answerText'
@@ -45,6 +45,29 @@ export function ProductsPage() {
   const off = health?.store_configured === false ? 'store' : health?.ai_configured === false ? 'ai' : null
   const running = run.phase !== 'idle'
 
+  // What the last call or another tab's run found may be stored only later:
+  // the user is likely to come back to see.
+  const { unsure } = run
+  useEffect(() => {
+    if (!unsure) return
+    const look = () => {
+      if (document.visibilityState === 'visible') reload()
+    }
+    document.addEventListener('visibilitychange', look)
+    window.addEventListener('focus', look)
+    return () => {
+      document.removeEventListener('visibilitychange', look)
+      window.removeEventListener('focus', look)
+    }
+  }, [unsure, reload])
+
+  const review = useReview(page.data)
+  const counts = page.data ? review.counts : null
+  const unsearched = review.rows.filter((row) => row.section === 'left_over' && row.group === 'never_searched').length
+  // Until the list read after the end is there, or can't be had.
+  const isListed = page.data?.run === run
+  const left = !listsRemaining(run) ? 0 : isListed ? unsearched : page.failed ? 0 : null
+
   return (
     <Steady>
       <div className="cover rev-cover">
@@ -52,74 +75,89 @@ export function ProductsPage() {
           <em>{t('shell.pages.products.title')}</em>
         </h1>
         <p className="standfirst">{t('review.intro')}</p>
-        {page.data || running ? <FindProducts counts={page.data?.review.counts ?? NOTHING.counts} off={off} /> : null}
+        {counts || running ? <FindProducts counts={counts} left={left} off={off} /> : null}
         {/* ticket 16: Refresh prices */}
       </div>
-      {page.data && page.failed ? <LoadState of={page} message={t('review.reloadFailed')} /> : null}
-      {page.data ? <Review loaded={page.data} storeOff={off === 'store'} finding={running ? 'now' : off ? 'off' : 'ready'} /> : <LoadState of={page} message={t('review.loadFailed')} />}
+      {counts && page.failed ? <LoadState of={page} message={t('review.reloadFailed')} /> : null}
+      {counts ? (
+        <Review
+          review={review}
+          storeOff={off === 'store'}
+          finding={running ? 'now' : off ? 'off' : 'ready'}
+          unsearched={unsearched}
+          isLast={listsRemaining(run)}
+        />
+      ) : (
+        <LoadState of={page} message={t('review.loadFailed')} />
+      )}
     </Steady>
   )
 }
 
 /** The server's list, asked for `at` a mark: answers since then may not be in
- * it. `notSearched`: those the last run couldn't get, which it only counts. */
+ * it. `leftOver`: those the `run` couldn't get, which it only counts. */
 interface Loaded {
   review: ProductReview
-  notSearched: readonly Food[]
+  leftOver: readonly Food[]
+  run: RunState<RunAnswer>
   at: number
 }
 
 async function load(signal: AbortSignal): Promise<{ data?: Loaded }> {
   const at = answers.mark()
-  const { data: review } = await api.GET('/api/products/review', { signal })
   const run = findRun.getSnapshot()
-  if (!review || !listsRemaining(run)) return { data: review && { review, notSearched: [], at } }
+  const { data: review } = await api.GET('/api/products/review', { signal })
+  if (!review || !listsRemaining(run)) return { data: review && { review, leftOver: [], run, at } }
   const { data: foods } = await ingredientsList.loadCall()
   const listed = new Set([review.to_review, review.without_match, review.no_product].flat().map((food) => food.id))
-  const notSearched = foods?.filter((food) => food.review_group === 'never_searched' && !listed.has(food.id) && isLeft(run, food))
-  return { data: notSearched && { review, notSearched, at } }
+  const leftOver = foods?.filter((food) => food.review_group === 'never_searched' && !listed.has(food.id) && isLeft(run, food))
+  return { data: leftOver && { review, leftOver, run, at } }
 }
 
-const opened = (state: ReviewState, { review, notSearched, at }: Loaded) =>
-  answers.since(at).reduce(withResult, merged(state, review, notSearched))
+const opened = (state: ReviewState, { review, leftOver, at }: Loaded) =>
+  answers.since(at).reduce(withResult, merged(state, review, leftOver))
 
-/** The list. When `page` is loaded again it is merged into what is there. */
-function Review({
-  loaded,
-  storeOff,
-  finding,
-}: {
-  loaded: Loaded
-  storeOff: boolean
-  /** Whether products are being searched for, can be, or can't. */
-  finding: 'now' | 'ready' | 'off'
-}) {
+interface Reviewed {
+  rows: readonly ReviewRow[]
+  counts: ProductReview['counts']
+  writing: ReadonlyMap<number, Writing>
+  /** The last answer, for those who listen. */
+  said: { name: string; answer: string } | null
+}
+
+/** The list with the user's answers in it. One that is loaded again is merged
+ * into what is there. */
+function useReview(loaded: Loaded | undefined): Reviewed {
   const t = useT()
-  const [shown, setShown] = useState(() => ({ loaded, state: opened(NOTHING, loaded), writing: answers.getSnapshot().writing }))
-  if (shown.loaded !== loaded) setShown({ ...shown, loaded, state: opened(shown.state, loaded) })
+  const [shown, setShown] = useState(() => ({
+    loaded,
+    state: loaded ? opened(NOTHING, loaded) : NOTHING,
+    writing: answers.getSnapshot().writing,
+  }))
+  if (loaded && shown.loaded !== loaded) setShown({ loaded, state: opened(shown.state, loaded), writing: answers.getSnapshot().writing })
   const { state, writing } = shown
   const { rows } = state
-  const [said, setSaid] = useState<{ name: string; answer: string } | null>(null)
+  const [said, setSaid] = useState<Reviewed['said']>(null)
   const counts = useMemo(() => countsNow(state), [state])
 
+  const isOpen = loaded !== undefined
   const answered = useRef(new Set<number>())
   // A layout effect, so that no answer comes between the drawing and this.
-  useLayoutEffect(
-    () =>
-      answers.attend((result) => {
-        // In one go, so that a row is never drawn between its answer being
-        // on its way and being there.
-        setShown((last) => ({ ...last, writing: answers.getSnapshot().writing, state: result ? withResult(last.state, result) : last.state }))
-        if (!result) return
-        if (result.write) answered.current.add(result.id)
-        const { write, outcome, unsure, now, deleted } = result
-        if (deleted && write) setSaid({ name: write.food.name, answer: t('review.answered.deleted') })
-        else if (write?.meant && now && outcome === null && !unsure) {
-          setSaid({ name: write.food.name, answer: answerText(t, write.meant, write.food, now) })
-        }
-      }),
-    [t],
-  )
+  useLayoutEffect(() => {
+    if (!isOpen) return
+    return answers.attend((result) => {
+      // In one go, so that a row is never drawn between its answer being
+      // on its way and being there.
+      setShown((last) => ({ ...last, writing: answers.getSnapshot().writing, state: result ? withResult(last.state, result) : last.state }))
+      if (!result) return
+      if (result.write) answered.current.add(result.id)
+      const { write, outcome, unsure, now, deleted } = result
+      if (deleted && write) setSaid({ name: write.food.name, answer: t('review.answered.deleted') })
+      else if (write?.meant && now && outcome === null && !unsure) {
+        setSaid({ name: write.food.name, answer: answerText(t, write.meant, write.food, now) })
+      }
+    })
+  }, [t, isOpen])
 
   // Trouble is told on its row; if that is out of sight, in a toast as well,
   // together with any other that is.
@@ -135,9 +173,44 @@ function Review({
     toast(t(`review.failure.${key}`, { name: food.name, n: told.length }, told.length), { label: t('review.failure.show'), run: () => goTo(id) })
   }, [rows, writing, t])
 
+  return { rows, counts, writing, said }
+}
+
+function Review({
+  review: { rows, counts, writing, said },
+  storeOff,
+  finding,
+  unsearched,
+  isLast,
+}: {
+  review: Reviewed
+  storeOff: boolean
+  /** Whether products are being searched for, can be, or can't. */
+  finding: 'now' | 'ready' | 'off'
+  /** How many of those left over still are to be searched for. */
+  unsearched: number
+  /** Whether it is the last run that left them. */
+  isLast: boolean
+}) {
+  const t = useT()
   const of = (section: Section) => rows.filter((row) => row.section === section)
   const shared = { storeOff, writing }
   const toReview = of('to_review')
+  const leftOver = of('left_over')
+  // Found after they were put in another section, where they stay.
+  const further = rows.filter((row) => row.section !== 'to_review' && row.group === 'to_review' && row.answer === null).length
+
+  function leftOverLead() {
+    const parts = [t('review.leftOver.lead', leftOver.length)]
+    if (unsearched === 0) parts.push(t('review.leftOver.none', leftOver.length))
+    else {
+      if (unsearched < leftOver.length) parts.push(t('review.leftOver.some', unsearched))
+      if (finding === 'now') parts.push(t('review.leftOver.now'))
+      else if (isLast) parts.push(t('review.leftOver.one', unsearched))
+    }
+    return parts.join(' ')
+  }
+  const hint = finding !== 'now' && isLast && unsearched > 0 && unsearched === counts.never_searched ? 'emptyLeft' : emptyHint(counts, finding)
 
   return (
     <>
@@ -146,16 +219,20 @@ function Review({
         {said ? t('review.said', { ...said, left: t('review.count.to_review', counts.to_review) }) : ''}
       </p>
       {toReview.length > 0 ? (
-        <RowList {...shared} rows={toReview} title={t('review.toReview')} end={t('review.allDone')} />
+        <RowList {...shared} rows={toReview} title={t('review.toReview')} end={further > 0 ? t('review.further', further) : t('review.allDone')} />
       ) : (
         <div className="empty-state">
-          <p>{t('review.emptyTitle')}</p>
-          <p className="empty-state-hint">
-            {t(`review.${emptyHint(counts, finding)}`)}
-          </p>
+          {further > 0 ? (
+            <p>{t('review.further', further)}</p>
+          ) : (
+            <>
+              <p>{t('review.emptyTitle')}</p>
+              <p className="empty-state-hint">{t(`review.${hint}`)}</p>
+            </>
+          )}
         </div>
       )}
-      <RowList {...shared} rows={of('not_searched')} title={t('review.notSearched')} lead={t('review.notSearchedLead')} />
+      <RowList {...shared} rows={leftOver} title={t('review.leftOver.title')} lead={leftOverLead()} />
       <RowList {...shared} rows={of('without_match')} title={t('review.withoutMatch')} />
       <RowList {...shared} rows={of('no_product')} title={t('review.noProduct')} lead={t('review.noProductLead')} />
     </>

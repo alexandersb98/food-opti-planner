@@ -114,12 +114,12 @@ test('counts go by the server’s group, whoever answered', () => {
 test('those the last run could not get have a section, until a later run finds them where they are', () => {
   const never = food(7, 'Saffron', { products: [], products_searched: false, review_group: 'never_searched' })
   const first = merged(NOTHING, review([onion], 0, 3), [never])
-  expect([names(first, 'not_searched'), counts(first)]).toEqual([['Saffron'], [1, 0, 3, 0]])
+  expect([names(first, 'left_over'), counts(first)]).toEqual([['Saffron'], [1, 0, 3, 0]])
   // a new run is going on, and the server only counts them
   const during = merged(first, review([onion, egg], 0, 2))
   expect([row(during, 7).answer, counts(during)]).toEqual([null, [2, 0, 2, 0]])
   const after = merged(during, review([onion, egg, food(7, 'Saffron')]))
-  expect([row(after, 7).section, row(after, 7).food.products, counts(after)]).toEqual(['not_searched', [lok], [3, 0, 0, 0]])
+  expect([row(after, 7).section, row(after, 7).food.products, counts(after)]).toEqual(['left_over', [lok], [3, 0, 0, 0]])
 })
 
 test('one that was never searched for is only counted by the server, so its row stays as it is', () => {

@@ -1176,7 +1176,9 @@
     "reloadFailed": "Could not load the newest suggestions.",
     "find": {
       "title": "Find products",
-      "lead": "AI looks at Mathem for the 1 ingredient not searched for yet, and suggests up to 3 products to choose from. That takes some seconds, and {calls} of the day’s AI calls. | AI looks at Mathem for the {n} ingredients not searched for yet, and suggests up to 3 products for each. That takes a second or more per ingredient, and about {calls} of the day’s AI calls.",
+      "lead": "AI looks at Mathem for the 1 ingredient not searched for yet, and suggests up to 3 products to choose from. That takes some seconds, and {calls} of the day’s AI calls. | AI looks at Mathem for the {n} ingredients not searched for yet, and suggests up to 3 products for each. That takes {time}, or more if Mathem is slow, and about {calls} of the day’s AI calls.",
+      "time": "about a minute | about {n} minutes",
+      "days": "The server allows {limit} a day unless it is set otherwise, so this may take more than one day. What is found is kept.",
       "starting": "Searching Mathem…",
       "progress": "{done} of {total} searched",
       "first": "They are searched for up to 10 at a time, and suggestions turn up below after each round.",
@@ -1186,13 +1188,16 @@
       "nothing": "There was nothing left to search for.",
       "searched": "1 ingredient was searched for. | {n} ingredients were searched for.",
       "suggested": "No product was suggested. | 1 got suggestions. | {n} got suggestions.",
-      "unread": "Mathem’s answer couldn’t be read for 1 more, which is under Not searched. | Mathem’s answers couldn’t be read for {n} more, which are under Not searched.",
+      "unread": "Mathem’s answer couldn’t be read for 1 more. | Mathem’s answers couldn’t be read for {n} more.",
+      "unreadLeft": "1 is still to be searched for: use Search again, under Left over from the search. | {n} are still to be searched for: use Search again on them one at a time, under Left over from the search.",
+      "unreadSince": "That has been done since.",
+      "caughtUp": "Every ingredient has been searched for by now.",
       "remaining": "1 remains: Find products goes on with it. | {n} remain: Find products goes on with them.",
       "end": {
         "stopped": "Stopped.",
         "ai_limit": "Today’s AI calls are used up, so go on another day.",
         "ai_failed": "The search stopped, as the AI’s answer couldn’t be used. Try again.",
-        "ai_failed_few": "The search stopped, as the AI’s answer couldn’t be used. Use Search again on the 1 that remains, under Not searched. | The search stopped, as the AI’s answer couldn’t be used. One of the {n} that remain may be the cause: use Search again on them one at a time, under Not searched.",
+        "ai_failed_few": "The search stopped, as the AI’s answer couldn’t be used. Use Search again on the 1 that remains, under Left over from the search. | The search stopped, as the AI’s answer couldn’t be used. One of the {n} that remain may be the cause: use Search again on them one at a time, under Left over from the search.",
         "unreachable": "The search stopped, as Mathem can’t be reached. Try again later.",
         "blocked": "The search stopped, as Mathem refuses the app for now. Wait a while before you try again.",
         "unreadable": "The search stopped, as Mathem’s answers couldn’t be read. Mathem’s site may have changed.",
@@ -1201,8 +1206,8 @@
         "store_not_configured": "The search stopped, as Mathem was turned off on the server.",
         "ai_not_configured": "The search stopped, as the server has no AI key any more.",
         "signed_out": "The search stopped, as you were logged out.",
-        "lost": "The search stopped, as the connection was lost. What it had found is kept.",
-        "error": "The search stopped, as something went wrong on the server. Try again."
+        "lost": "The search stopped, as the connection was lost. What it had found is kept, and what was being searched for may still turn up in a while.",
+        "error": "The search stopped, as something went wrong on the server. What was being searched for may still turn up in a while. Try again after that."
       },
       "elsewhere": "The search for products is done. See Products.",
       "elsewhereStopped": "The search for products stopped. See Products."
@@ -1224,8 +1229,16 @@
       "done": "none done | 1 done | {n} done"
     },
     "toReview": "To review",
-    "notSearched": "Not searched",
-    "notSearchedLead": "The last search couldn’t get these. Search for them one at a time.",
+    "leftOver": {
+      "title": "Left over from the search",
+      "lead": "An earlier search couldn’t get this one. | An earlier search couldn’t get these.",
+      "none": "It has been searched for since. | None of them is left to search for.",
+      "some": "1 is still to be searched for. | {n} are still to be searched for.",
+      "now": "This search tries again.",
+      "one": "Use Search again on it. | Search for them one at a time."
+    },
+    "further": "1 to review, further down. | {n} to review, further down.",
+    "emptyLeft": "What the search couldn’t get is below, to be searched for one at a time.",
     "withoutMatch": "Without a match",
     "noProduct": "No product needed",
     "noProductLead": "Marked by you, as for tap water. Undo a mark to find a product after all.",
