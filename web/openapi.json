@@ -2715,6 +2715,10 @@
             "title": "Rematch",
             "type": "array"
           },
+          "removed": {
+            "title": "Removed",
+            "type": "integer"
+          },
           "stopped": {
             "anyOf": [
               {
@@ -2734,6 +2738,7 @@
         },
         "required": [
           "done",
+          "removed",
           "failed",
           "remaining",
           "stopped",

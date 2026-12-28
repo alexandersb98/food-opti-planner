@@ -1813,6 +1813,8 @@ export interface components {
             remaining: number;
             /** Rematch */
             rematch: number[];
+            /** Removed */
+            removed: number;
             /** Stopped */
             stopped: ("unreachable" | "blocked" | "unreadable") | null;
         };

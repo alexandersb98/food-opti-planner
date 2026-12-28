@@ -94,11 +94,20 @@ def run(client, **body):
 
 
 def outcome(answer):
-    return {key: answer[key] for key in ("done", "failed", "remaining", "stopped", "rematch")}
+    return {key: answer[key] for key in ("done", "removed", "failed", "remaining", "stopped", "rematch")}
 
 
-def result(done=0, failed=(), remaining=0, stopped=None, rematch=()):
-    return {"done": done, "failed": list(failed), "remaining": remaining, "stopped": stopped, "rematch": list(rematch)}
+def result(done=0, removed=0, failed=(), remaining=0, stopped=None, rematch=()):
+    return {
+        "done": done, "removed": removed, "failed": list(failed), "remaining": remaining, "stopped": stopped,
+        "rematch": list(rematch),
+    }  # fmt: skip
+
+
+@pytest.fixture
+def in_order(monkeypatch):
+    """Products are read in the order of their ids, not at random."""
+    monkeypatch.setattr(product_refresh.random, "sample", lambda due, count: sorted(due, key=lambda p: p.id)[:count])
 
 
 def row(db, product_id):
@@ -179,7 +188,7 @@ def test_a_saved_plan_and_the_defaults_stay(client, porridge, store, db):
     accepted(db, milk, "3", is_default=True)
     plan = saved_plan(client)
     store.pages = {"1": GONE, "3": {"price": Decimal(99)}}
-    assert outcome(refresh(client)) == result(done=3, rematch=[oats])
+    assert outcome(refresh(client)) == result(done=3, removed=1, rematch=[oats])
     assert client.get(f"/api/plan-results/{plan['id']}").json() == plan
     defaults = [
         [(p["store_id"], p["is_default"]) for p in client.get(f"/api/ingredients/{i}").json()["products"]]
@@ -202,7 +211,7 @@ def test_a_removed_product_keeps_its_values_and_its_ingredients_are_searched_aga
     known = row(db, product)
     assert len(known["values"]) == 8
     store.pages["1"] = GONE
-    assert outcome(refresh(client)) == result(done=1, rematch=[onion, yellow])
+    assert outcome(refresh(client)) == result(done=1, removed=1, rematch=[onion, yellow])
     removed = row(db, product)
     assert removed["removed_at"] == removed["fetched_at"] > OLD
     assert {**removed, "removed_at": None, "fetched_at": OLD} == known
@@ -261,16 +270,15 @@ def test_a_page_not_found_is_an_answer_of_the_store(client, catalog, store, db):
     accepted(db, onion, "1")
     bad = accepted(db, onion, "2")
     store.pages = {"1": GONE, "2": UNREADABLE}
-    assert outcome(refresh(client)) == result(done=1, failed=[bad])
+    assert outcome(refresh(client)) == result(done=1, removed=1, failed=[bad])
 
 
 @pytest.mark.parametrize("reason", ["unreachable", "blocked"])
-def test_a_store_that_is_down_stops_the_run_and_keeps_what_was_done(client, catalog, store, db, monkeypatch, reason):
+def test_a_store_that_is_down_stops_the_run_and_keeps_what_was_done(client, catalog, store, db, in_order, reason):
     onion = catalog.ingredient()
     ids = [accepted(db, onion, str(n), is_default=n == 2) for n in (1, 2, 3)]
     mark_searched(db, onion)
     before = [row(db, i) for i in ids]
-    monkeypatch.setattr(product_refresh.random, "sample", lambda due, count: sorted(due)[:count])
     store.pages["2"] = StoreUnavailable(reason)
     assert outcome(refresh(client)) == result(done=1, remaining=2, stopped=reason)
     assert store.fetched == ["1", "2"]
@@ -291,6 +299,122 @@ def test_pages_that_always_fail_do_not_keep_later_runs_from_the_others(client, c
             break
     good = db.scalars(select(models.Product).where(models.Product.store_id.in_(["11", "12"])))
     assert all(product.fetched_at > OLD for product in good)
+
+
+# --- a site that says everything is gone
+
+
+def marked(db):
+    db.rollback()
+    return set(db.scalars(select(models.Product.store_id).where(models.Product.removed_at.is_not(None))))
+
+
+@pytest.mark.parametrize("last", [None, UNREADABLE, StoreUnavailable("blocked")])
+def test_when_every_product_is_gone_the_site_has_changed(client, catalog, store, db, in_order, last):
+    onion = catalog.ingredient()
+    ids = [accepted(db, onion, str(n), is_default=n == 1) for n in range(1, 6 if last is None else 7)]
+    mark_searched(db, onion)
+    before = [row(db, i) for i in ids]
+    store.otherwise = GONE
+    if last is not None:
+        store.pages["6"] = last
+    failed = [ids[5]] if last is UNREADABLE else []
+    assert outcome(refresh(client)) == result(failed=failed, remaining=len(ids) - len(failed), stopped="unreadable")
+    assert [row(db, i) for i in ids] == before
+    assert searched_at(db, onion) == OLD
+
+
+def test_four_products_can_all_be_gone(client, catalog, store, db):
+    onion = catalog.ingredient()
+    for n in range(1, 5):
+        accepted(db, onion, str(n), is_default=n == 1)
+    store.otherwise = GONE
+    assert outcome(refresh(client)) == result(done=4, removed=4, rematch=[onion])
+    assert marked(db) == {"1", "2", "3", "4"}
+
+
+@pytest.mark.parametrize("readable", ["1", "4", "10"])
+def test_one_page_that_reads_shows_that_the_others_are_gone(client, catalog, store, db, in_order, readable):
+    onion = catalog.ingredient()
+    for n in range(1, 11):
+        accepted(db, onion, str(n))
+    store.otherwise, store.pages[readable] = GONE, {}
+    assert outcome(refresh(client)) == result(done=10, removed=9)
+    assert marked(db) == {str(n) for n in range(1, 11)} - {readable}
+
+
+def test_a_product_gone_since_before_says_nothing_about_the_site(client, catalog, store, db):
+    onion = catalog.ingredient()
+    for n in range(1, 11):
+        accepted(db, onion, str(n), removed_at=OLD if n > 4 else None)
+    store.otherwise = GONE
+    assert outcome(refresh(client)) == result(done=10, removed=4)
+
+
+def test_a_call_that_crashes_marks_no_product_it_was_unsure_of(client, catalog, store, db, in_order, monkeypatch):
+    onion = catalog.ingredient()
+    ids = [accepted(db, onion, str(n)) for n in (1, 2, 3)]
+    store.pages = {"1": GONE, "2": GONE}
+
+    def crash(session, product, page):
+        raise OperationalError("UPDATE", {}, Exception("the connection is lost"))
+
+    monkeypatch.setattr(products, "apply_page", crash)
+    with pytest.raises(OperationalError):
+        client.post("/api/products/refresh", json={})
+    monkeypatch.undo()
+    assert [row(db, i)["fetched_at"] for i in ids] == [OLD] * 3
+    assert marked(db) == set()
+
+
+def test_a_product_read_while_its_removal_waits_is_not_marked(client, catalog, store, db, in_order):
+    """The user accepts it once more, and the store has it after all."""
+    onion = catalog.ingredient()
+    first = accepted(db, onion, "1", is_default=True)
+    accepted(db, onion, "2")
+    store.pages = {"1": GONE}
+
+    def read_again():
+        if store.fetched[-1] == "2":
+            store.on_fetch = lambda: None
+            store.pages = {}
+            assert client.post(f"/api/ingredients/{onion}/products", json={"product_id": first}).status_code == 200
+
+    store.on_fetch = read_again
+    assert outcome(refresh(client)) == result(done=2)
+    assert marked(db) == set()
+
+
+# --- the time a call may take
+
+
+def test_no_page_is_started_after_the_time_a_call_may_take(client, catalog, store, db):
+    onion, now = catalog.ingredient(), [1000.0]
+    for n in range(1, 11):
+        accepted(db, onion, str(n))
+
+    def slow():
+        now[0] += 50
+
+    store.on_fetch = slow
+    answer = product_refresh.refresh(db, store, clock=lambda: now[0])
+    assert (answer.done, answer.remaining, answer.stopped) == (5, 5, None)  # the fifth began at 200 s
+    answer = product_refresh.refresh(db, store, cutoff=answer.cutoff, clock=lambda: now[0])
+    assert (answer.done, answer.remaining, answer.stopped) == (5, 0, None)
+
+
+def test_removals_are_stored_when_the_time_is_up(client, catalog, store, db):
+    onion, now = catalog.ingredient(), [0.0]
+    for n in range(1, 7):
+        accepted(db, onion, str(n))
+    store.otherwise = GONE
+
+    def slow():
+        now[0] += 80
+
+    store.on_fetch = slow
+    answer = product_refresh.refresh(db, store, clock=lambda: now[0])
+    assert (answer.done, answer.removed, answer.remaining, answer.stopped) == (3, 3, 3, None)
 
 
 # --- the calls of a run
@@ -371,7 +495,7 @@ def test_the_product_is_removed_from_its_ingredient_meanwhile(client, catalog, s
     mark_searched(db, onion)
     store.pages["1"] = GONE
     store.on_fetch = lambda: client.delete(f"/api/ingredients/{onion}/products/{product}")
-    assert outcome(refresh(client)) == result(done=1)
+    assert outcome(refresh(client)) == result(done=1, removed=1)
     assert searched_at(db, onion) == OLD
 
 
@@ -380,7 +504,7 @@ def test_the_ingredient_is_deleted_meanwhile(client, catalog, store, db):
     accepted(db, onion, is_default=True)
     store.pages["1"] = GONE
     store.on_fetch = lambda: client.delete(f"/api/ingredients/{onion}")
-    assert outcome(refresh(client)) == result(done=1)
+    assert outcome(refresh(client)) == result(done=1, removed=1)
 
 
 def test_a_product_deleted_meanwhile_is_ignored(client, catalog, store, db):
@@ -410,7 +534,7 @@ def test_a_product_accepted_meanwhile_is_part_of_the_run(client, catalog, store,
         mark_searched(db, yellow)
 
     store.on_fetch = accept
-    assert outcome(refresh(client)) == result(done=1, rematch=[onion, yellow])
+    assert outcome(refresh(client)) == result(done=1, removed=1, rematch=[onion, yellow])
     assert searched_at(db, yellow) is None
 
 
@@ -445,7 +569,7 @@ def test_removing_the_default_and_a_refresh_lock_in_the_same_order(client, catal
     finally:
         db.rollback()
         thread.join()
-    assert outcome(answers[0]) == result(done=1)
+    assert outcome(answers[0]) == result(done=1, removed=1)
     assert searched_at(db, onion) == OLD
 
 

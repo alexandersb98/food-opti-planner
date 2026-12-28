@@ -40,9 +40,13 @@ class ProductsRefreshed(BaseModel):
     `stopped` says why it must end; what was done is kept."""
 
     done: int  # products brought up to date, those the store no longer has included
+    # Of those, the products the store was just found not to have any more.
+    removed: int
     failed: list[int]  # products whose page couldn't be read; nothing of them changed
     remaining: int  # products still due, without those that failed or were skipped
-    # The store can't be reached, refuses the app, or gave no page that could be read.
+    # The store can't be reached, refuses the app, or gave no page that could be
+    # read. "unreadable" is also when it no longer has any of 5 products or more:
+    # its site has changed, so none is marked as removed.
     stopped: product_refresh.Stopped | None
     cutoff: datetime
     # Ingredients whose default product the store was just found not to have any
@@ -63,6 +67,7 @@ def refresh_products(body: RefreshProducts, request: Request, store: ActiveStore
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=[error.model_dump()]) from None
     return ProductsRefreshed(
         done=answer.done,
+        removed=answer.removed,
         failed=answer.failed,
         remaining=answer.remaining,
         stopped=answer.stopped,
