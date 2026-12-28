@@ -2,6 +2,7 @@
 (Cancel). One solve runs at a time; its plan becomes the unsaved one."""
 
 import threading
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Annotated, Literal
@@ -152,6 +153,10 @@ class _Setup:
     meal_names: list[str]
     units: dict[str, str]
     goals: list[freeze.FrozenGoal]
+    # By name, every ingredient of the request's recipes.
+    ingredients: dict[str, freeze.FrozenIngredient]
+    # The names of the attributes a store's price fills.
+    prices: set[str]
     # Each goal's id, in goal order, to lead a clash back to its goal.
     goal_ids: list[int]
 
@@ -175,10 +180,11 @@ def _read(db: DbSession) -> _Setup | Failure:
         # The library refuses such a request.
         setup = "no_usable_recipes"
     else:
+        rule = ValueRule.load(db)
         # Any PlanRequestError means the server let through what the library
         # refuses: a bug, so it is not caught.
         setup = _Setup(
-            request=translate.plan_request(plan, attributes, tags, rows, ValueRule.load(db)),
+            request=translate.plan_request(plan, attributes, tags, rows, rule),
             start_date=plan.start_date,
             meal_names=[meal.name for meal in plan.meals],
             units={attribute.name: attribute.unit for attribute in attributes},
@@ -186,10 +192,27 @@ def _read(db: DbSession) -> _Setup | Failure:
                 freeze.FrozenGoal(translate.constraint_key(i), name, goal.applies_to, goal.must, goal.min, goal.max)
                 for i, (goal, name) in enumerate(translate.named_goals(plan.goals))
             ],
+            ingredients=_ingredients(rows, attributes, rule),
+            prices={attribute.name for attribute in attributes if rule.is_price(attribute)},
             goal_ids=[goal.id for goal in plan.goals],
         )
     db.commit()
     return setup
+
+
+def _ingredients(
+    recipes: Sequence[models.Recipe], attributes: Sequence[models.Attribute], rule: ValueRule
+) -> dict[str, freeze.FrozenIngredient]:
+    """What each ingredient of the recipes is now, by the rule and the rows the
+    request is made from."""
+    found = {}
+    for row in {line.ingredient for recipe in recipes for line in recipe.lines}:
+        values, match = rule.values(row, attributes), row.default_match
+        found[row.name] = freeze.FrozenIngredient(
+            product=None if match is None else match.product.name,
+            values={attribute.name: values[attribute.id] for attribute in attributes},
+        )
+    return found
 
 
 def _solve(db: DbSession, stop: StopHandle) -> SolveOutcome:
@@ -209,7 +232,8 @@ def _solve(db: DbSession, stop: StopHandle) -> SolveOutcome:
         return SolveOutcome(plan=None, failure="no_plan_in_time")
 
     result = freeze.freeze(
-        setup.request, answer, setup.start_date, setup.meal_names, setup.units, setup.goals, stopped=stop.stopped
+        setup.request, answer, setup.start_date, setup.meal_names, setup.units, setup.goals,
+        setup.ingredients, setup.prices, stopped=stop.stopped,
     )
     result.created_at = models.now()
     # The old unsaved plan goes first, as only one may exist.
