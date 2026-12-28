@@ -35,6 +35,7 @@ MAX_TEXT = 1000  # a longer one is not what it should be
 MAX_INGREDIENTS = 20_000  # a longer one is cut
 MAX_ID = 10**12
 MAX_NUMBER = 10**9  # what models.EXACT_NUMBER holds
+MAX_UNIT = 20  # models.UNIT_LENGTH, which Postgres enforces
 
 _PRICE = re.compile(r"[0-9]{1,9}(?:\.[0-9]{1,6})?")
 # "1.000 g" and "1,000 g" could be 1 g or 1 kg; "0,125 kg" is clear.
@@ -279,7 +280,7 @@ def _hit(record: dict) -> ProductHit | None:
     pack_amount, pack_unit = read_pack(pack_text)
     unit_price = _price(record.get("grossUnitPrice"))
     unit_price_unit = units.normalise(_text(record.get("unitPriceQuantityAbbreviation"))) or None
-    if unit_price is None or unit_price_unit is None:
+    if unit_price is None or unit_price_unit is None or len(unit_price_unit) > MAX_UNIT:
         unit_price = unit_price_unit = None
     elif pack_amount and pack_unit and not _agrees(price, pack_amount, pack_unit, unit_price, unit_price_unit):
         pack_amount = pack_unit = None

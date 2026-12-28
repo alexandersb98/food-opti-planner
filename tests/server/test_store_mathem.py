@@ -9,6 +9,8 @@ from decimal import Decimal
 
 import pytest
 
+from server import models
+from server.stores import mathem
 from server.stores.base import MATHEM_COLUMNS, ProductHit, StoreUnreadable
 from server.stores.errors import StoreUnavailable
 from server.stores.mathem import MathemStore, read_pack
@@ -229,6 +231,12 @@ def test_a_discounted_product_has_its_current_price():
     discount = {"isDiscounted": True, "undiscountedGrossPrice": "30.00", "undiscountedGrossUnitPrice": "150.00"}
     [hit] = search(record(discount=discount))
     assert (hit.price, hit.unit_price) == (Decimal("24.50"), Decimal("122.50"))
+
+
+def test_a_unit_price_whose_unit_the_database_cannot_hold():
+    assert mathem.MAX_UNIT == models.UNIT_LENGTH
+    [hit] = search(record(unitPriceQuantityAbbreviation="per förpackning om tre"))
+    assert (hit.unit_price, hit.unit_price_unit, hit.pack_amount) == (None, None, Decimal(200))
 
 
 def test_a_unit_price_beyond_what_the_database_holds():

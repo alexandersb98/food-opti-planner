@@ -5,7 +5,7 @@
 Spec: "Screens", Products, with its sketch and bullets.
 
 - `GET /api/products/review`: the ingredients with suggestions (as the ingredient's `products` gives them), those searched without a match, and the counts: to review, without a match, never searched, done. Ingredients marked No product needed count as done. `Counts` gains the number to review.
-- `POST /api/ingredients/{id}/products/reject` rejects all its suggestions. `PUT /api/ingredients/{id}/no-product` sets or clears No product needed.
+- `POST /api/ingredients/{id}/products/reject` rejects all its suggestions, and clears their conversions (a constraint refuses a rejected match with one). `PUT /api/ingredients/{id}/no-product` sets or clears No product needed.
 - Page registry, route and Contents: after Ingredients. This is the one ticket that edits `registry.ts`; the folios of the later pages move by one.
 - Each ingredient: name, unit, up to 3 suggestions as radio buttons with pack, price and unit price, a link to Mathem, and a ticked "1 st = 58 g (suggested)" where there is one. **Accept**, **None of these**, **Search again…** (below), and **No product needed**.
 - **Search again** opens `FindProductSheet` from ticket 07, which gains a mode that sends the typed phrase to ticket 11's `suggest`: AI's picks come first, the other hits below, and any can be accepted. When the hits are unranked, a line says why ("Today's AI calls are used up"). On the ingredient page the sheet stays as it is, without AI.
