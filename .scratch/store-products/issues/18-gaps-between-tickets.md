@@ -12,13 +12,13 @@
 
 Blocked by: 16
 
-Status: ready
+Status: done
 
-- [ ] Server tests: missing columns are added once, also with two starts at the same time; mappings and a deleted Cost stay
-- [ ] Server tests: after 403 and 429, no request until the time has passed, for another fetcher too; a request afterwards
-- [ ] Server and app tests: a removed default, searched and not searched, is listed and counted until it is dealt with
-- [ ] App tests: the lines about nutrition and price, mapped and unmapped, and the two smaller texts
-- [ ] Checked in the browser at 390 and 1280 px, in light and dark
+- [x] Server tests: missing columns are added once, also with two starts at the same time; mappings and a deleted Cost stay
+- [x] Server tests: after 403 and 429, no request until the time has passed, for another fetcher too; a request afterwards
+- [x] Server and app tests: a removed default, searched and not searched, is listed and counted until it is dealt with
+- [x] App tests: the lines about nutrition and price, mapped and unmapped, and the two smaller texts
+- [x] Checked in the browser at 390 and 1280 px, in light and dark
 
 ## Can wait
 
@@ -31,3 +31,12 @@ From the same review, not part of this ticket:
 - The order of prices is written in three places: `values_in_use._price`, `product_matching._unit_to_convert` and `web/src/products.ts`.
 
 ## Comments
+
+- **No longer sold** is now every ingredient whose default the store has removed, also one with suggestions, which was under To review before. Their group is `to_review`, so the counts on the page and in the Contents agree. Turning the suggestions down, or accepting one and keeping the old default, doesn't take an ingredient off the list; another default, removing the product, No product needed, or the store having the product again does.
+- `counts.never_searched` leaves them out, though Find products still takes those not searched for since. The browser adds them for its number (`isUnsearched` in `reviewRows.ts`).
+- The Products page's introduction names neither price nor nutrition any more. The line below it (`MathemFills.tsx`) says what they fill, from `GET /api/data-sources/mathem` (`useMathemMapping`). On a server where Mathem was never on that answers 404, and nothing is said.
+- After the user's answers, once none is on its way, the page reads the review again and takes only `accepted` from it (`useAccepted.ts`). The browser can't count that itself, as a product may be accepted for an ingredient it doesn't list.
+- **Left alone:** the time is in the process's memory (`Pace.blocked_until`), so a restart forgets it. A `Retry-After` of 0, or a time that has passed, holds nothing back. A 5xx is no refusal, whatever its `Retry-After` says.
+- Columns that are added later come unmapped, also Price if a source ever lacked it.
+
+Not verified: a real store or AI, Safari, and a real screen reader.
