@@ -137,8 +137,10 @@ unit, and its origin (`product`, `generic` or `missing`).
 - **If the units don't convert,** the product's value can't be used, and the rule
   falls through to the generic value. The ingredient's page says why and offers
   the conversion that would fix it.
-- **Cost** is pack price ÷ pack size when the size could be read, else the unit
-  price. The price is the current one, so an ordinary sale counts and multi-buy
+- **Cost** uses whichever price converts to the ingredient's own unit: pack price ÷
+  pack size first, else the unit price. A pepper sold as "1 st" at 40 kr/kg costs
+  8 kr for 200 g. The ingredient is unpriced only when neither converts (agreed
+  2026-12-28). The price is the current one, so an ordinary sale counts and multi-buy
   offers don't.
 - **A conversion accepted with a product belongs to that match,** and is used only
   for that product's values, where it wins over the ingredient's own. Mathem's
@@ -261,7 +263,8 @@ Egg                                              g
   ingredient's page.
 - **None of these** rejects all of them. **No product needed** takes the
   ingredient out of the list. **Search again** takes a phrase the user
-  types.
+  types, and AI ranks the hits with one call (agreed 2026-12-28). Without an AI
+  key or calls left, the hits are listed unranked.
 
 **Ingredient page:** a Products section with the accepted products, the default,
 when it was last checked, and any warning (sold out, removed, needs a

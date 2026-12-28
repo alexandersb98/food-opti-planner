@@ -7,17 +7,18 @@ Spec: "Screens", Products, with its sketch and bullets.
 - `GET /api/products/review`: the ingredients with suggestions (as the ingredient's `products` gives them), those searched without a match, and the counts: to review, without a match, never searched, done. Ingredients marked No product needed count as done. `Counts` gains the number to review.
 - `POST /api/ingredients/{id}/products/reject` rejects all its suggestions. `PUT /api/ingredients/{id}/no-product` sets or clears No product needed.
 - Page registry, route and Contents: after Ingredients. This is the one ticket that edits `registry.ts`; the folios of the later pages move by one.
-- Each ingredient: name, unit, up to 3 suggestions as radio buttons with pack, price and unit price, a link to Mathem, and a ticked "1 st = 58 g (suggested)" where there is one. **Accept**, **None of these**, **Search again…** (opens `FindProductSheet` from ticket 07), and **No product needed**.
+- Each ingredient: name, unit, up to 3 suggestions as radio buttons with pack, price and unit price, a link to Mathem, and a ticked "1 st = 58 g (suggested)" where there is one. **Accept**, **None of these**, **Search again…** (below), and **No product needed**.
+- **Search again** opens `FindProductSheet` from ticket 07, which gains a mode that sends the typed phrase to ticket 11's `suggest`: AI's picks come first, the other hits below, and any can be accepted. When the hits are unranked, a line says why ("Today's AI calls are used up"). On the ingredient page the sheet stays as it is, without AI.
 - Accept sends the ticked conversion only. If the ingredient has a default, ask whether to switch, as ticket 07 does.
 - After an answer the ingredient leaves the list, focus goes to the next one, and the counts follow. A failed answer keeps it, with a message.
 - A list of ingredients without a match, with Search again and No product needed. A list of those marked No product needed, to undo a mistake.
 - Leave one marked line at the head of the page for **Find products** (15) and one for **Refresh prices** (16).
 
-Blocked by: 07
+Blocked by: 07, 11
 
 Status: ready-for-agent
 
 - [ ] API tests: each group and count; reject keeps accepted products; no product needed, set and cleared
-- [ ] App tests: accept the preselected and another one; the conversion ticked and unticked; none of these; the default question; a failure; the empty page
+- [ ] App tests: accept the preselected and another one; the conversion ticked and unticked; none of these; search again, ranked and unranked; the default question; a failure; the empty page
 - [ ] Review 5 ingredients by keyboard only; screen-reader names tell the ingredients' buttons apart
 - [ ] The shell's tests for folios and page turning are updated, not loosened

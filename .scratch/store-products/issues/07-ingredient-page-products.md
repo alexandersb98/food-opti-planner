@@ -6,7 +6,7 @@ Spec: "Screens", ingredient page and the points on Accept; "Errors".
 
 - The section is a component of its own, placed by one line in `IngredientForm.tsx`, for saved ingredients only. A sheet holds the search; build it as `FindProductSheet`, given an ingredient, as ticket 14 opens it too.
 - Each product: name (a link to its page at Mathem, opening a new tab), pack, price, unit price, "default", last checked, and warnings for sold out, removed and needs a conversion (`problem`). The other suggestions are listed below, each with Accept.
-- Accept: with a default already set, ask whether to switch. Where the units don't meet, offer "1 st = … g" in the same step; it is stored on the match.
+- Accept: with a default already set, ask whether to switch. Where the units don't meet (for the price: neither the pack's nor the unit price's), offer "1 st = … g" in the same step; it is stored on the match.
 - Remove: if it is the default and others are accepted, ask which takes over, "none" included.
 - Every write answers the ingredient: hand it to the form's `setStored`, so the values in use follow. Unsaved edits in the form stay.
 - With Mathem off the section says why, and what to set. Rows already accepted stay visible.

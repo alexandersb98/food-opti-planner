@@ -2,7 +2,7 @@
 
 Tickets for [the spec](../../../docs/superpowers/specs/2026-12-27-store-products-design.md) ("the spec"), one file per ticket, numbered in dependency order (blockers first). An agent in a fresh context needs three things: the spec, this README, and its one ticket.
 
-**Before starting:** the spec's status line still says "Waiting for the user's approval". Get that approval, and the answers to "Questions for the owner" below, before the first ticket is started.
+**Before starting:** the spec's status line still says "Waiting for the user's approval". Get that approval before the first ticket is started.
 
 ## Tickets
 
@@ -21,7 +21,7 @@ Tickets for [the spec](../../../docs/superpowers/specs/2026-12-27-store-products
 | 11 | [AI matching, one batch per call (server)](11-ai-matching-server.md) | 05 | 4 | P3 |
 | 12 | [Refreshing products, one batch per call (server)](12-refresh-server.md) | 05 | 4 | P4 |
 | 13 | [Marks and product names on The Menu](13-marks-on-the-menu.md) | 08, 09 | 5 | P2 |
-| 14 | [The Products page: reviewing suggestions](14-products-page.md) | 07 | 5 | P3 |
+| 14 | [The Products page: reviewing suggestions](14-products-page.md) | 07, 11 | 5 | P3 |
 | 15 | [Find products: the run and its progress](15-find-products-run.md) | 11, 14 | 6 | P3 |
 | 16 | [Refresh on open, Refresh prices, and removed products](16-refresh-in-the-app.md) | 12, 15 | 7 | P4 |
 | 17 | [End-to-end flow, sample data, settings and docs](17-end-to-end-and-docs.md) | 10, 13, 16 | 8 | all |
@@ -66,6 +66,7 @@ graph LR
   T08 --> T13[13 Marks on The Menu]
   T09 --> T13
   T07 --> T14[14 Products page]
+  T11 --> T14
   T11 --> T15[15 Find products run]
   T14 --> T15
   T12 --> T16[16 Refresh in the app]
@@ -97,7 +98,7 @@ Names that more than one ticket uses. The owning ticket creates them exactly lik
 
 **Value rule (06),** `server/values_in_use.py`
 - `Origin = Literal["product", "generic", "missing"]`
-- `ValueInUse` (frozen dataclass): `per_unit: Fraction | None` (per one of the ingredient's own unit; None when missing), `origin: Origin`, `problem: Problem | None`; `Problem(from_unit: str, to_unit: str)` says why the default product's value could not be used.
+- `ValueInUse` (frozen dataclass): `per_unit: Fraction | None` (per one of the ingredient's own unit; None when missing), `origin: Origin`, `problem: Problem | None`; `Problem(from_unit: str, to_unit: str)` says why the default product's value could not be used (for the price: neither the pack's nor the unit price converts).
 - `ValueRule.load(db: Session) -> ValueRule` and `rule.value(ingredient, attribute) -> ValueInUse`. No other code reads `ingredient.values` or a product's values to add up a total.
 - `Attribute.is_price: bool` in the API: Mathem's `price` column is mapped to it. Its missing values are called "unpriced"; every other attribute's are "missing".
 
@@ -138,10 +139,8 @@ Small calls made while splitting the work. Say so if one is wrong.
 5. **Pages:** Products comes after Ingredients in the Contents.
 6. **Design decision #32** (ingredients and products as separate concepts) in the main design document is amended in ticket 17, when the code matches.
 
-## Questions for the owner
+## Answered by the owner (2026-12-28)
 
-Each has a default that the tickets follow until answered.
-
-1. **"Search again" and AI.** The spec calls it the way to retry an ingredient, and also says the user types the phrase. Default: it opens the same by-hand search as on the ingredient page, lists Mathem's hits and spends no AI call. The alternative is that AI ranks the hits for the typed phrase, one call each time. (14)
-2. **A pack in "st" with a price per kg.** The spec uses the unit price only when the pack size can't be read. A pepper sold as "1 st" at a price per kg then counts as unpriced for an ingredient in g, although the price per kg would work. Default: follow the spec. Suggestion: also use the unit price when the pack's unit doesn't convert. (06)
-3. **Every number starts out as generic.** Before products are accepted, all totals read like "Protein 92 g · 92 g generic", and attributes Mathem has no column for (fibre, vitamins) always will. Default: follow the spec. The alternative is to mark generic values only for attributes that a Mathem column is mapped to. (06)
+1. **"Search again" uses AI:** it ranks the hits for the phrase the user types, one call each time. Without an AI key or calls left, the hits are listed unranked. (11, 14)
+2. **Any price that converts is used:** the pack's price and size first, else the unit price. A pepper sold as "1 st" at 40 kr/kg costs 8 kr for 200 g. (06)
+3. **Every value that does not come from a product is marked generic,** also for attributes that Mathem has no column for. This is a starting point; it may be narrowed after use. (06)
