@@ -1238,6 +1238,10 @@
       "unit": "The ingredient’s unit was changed somewhere else, so nothing was saved. This is how it is now.",
       "gone": "That product is no longer suggested; this was changed somewhere else. Nothing was saved.",
       "added": "None of those is suggested any more. These were added meanwhile.",
+      "hidden": "{name}: the answer could not be saved. | {n} products could not be saved.",
+      "hiddenUnsure": "{name}: the answer may not have been saved. | {n} answers may not have been saved.",
+      "hiddenAdded": "{name}: other suggestions were added meanwhile. | {n} ingredients got other suggestions meanwhile.",
+      "show": "Show",
       "elsewhere": "{name}: the answer could not be saved. See Products. | {n} products could not be saved. See Products.",
       "elsewhereUnsure": "{name}: the answer may not have been saved. See Products. | {n} answers may not have been saved. See Products."
     }

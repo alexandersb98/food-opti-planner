@@ -7,6 +7,7 @@ import { fakeServer, mountApp, unitRoutes, type FakeReply, type FakeServer } fro
 // The Products page: the suggestions reviewed one ingredient at a time.
 
 afterEach(() => {
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
 
@@ -440,6 +441,105 @@ test('an accept from a sheet that was closed shows on the row while it is under 
   expect(answerOf('Egg')).toBe('Accepted')
 })
 
+test('an undone accept whose answer was lost is seen to be stored', async () => {
+  const page = await openPage(review({ to_review: [onion] }), {
+    [ACCEPT(1)]: { body: whole(onion, [accept(yellow), bag]) },
+    'POST /api/ingredients/1/products/reopen': LOST, 'GET /api/ingredients/1': { body: whole(onion) },
+  })
+  await page.user.click(button('Accept for Onion'))
+  await page.user.click(await screen.findByRole('button', { name: 'Undo for Onion' }))
+  await waitFor(() => expect(answerOf('Onion')).toBeNull())
+  expect([within(row('Onion')).queryByRole('alert'), counts()]).toEqual([null, ['1 to review', 'none done']])
+})
+
+test('an answer that comes while the list is being read is not lost', async () => {
+  const [answer, list] = [later(), later()]
+  let opened = 0
+  const page = await openPage(review({ to_review: [onion, oats] }), {
+    [ACCEPT(3)]: () => answer.reply,
+    'GET /api/products/review': () => (opened++ ? list.reply : { body: review({ to_review: [onion, oats] }) }),
+  })
+  await page.user.click(button('Accept for Oats'))
+  await act(() => page.router.navigate('/tags'))
+  await act(() => page.router.navigate('/products'))
+  await waitFor(() => expect(opened).toBe(2))
+  await answer.release({ body: whole(oats, [accept(milk)]) })
+  await list.release({ body: review({ to_review: [onion, oats] }) }) // from before the accept
+  await waitFor(() => expect(answerOf('Oats')).toBe('Accepted'))
+  expect(counts()).toEqual(['1 to review', '1 done'])
+})
+
+/** jsdom lays nothing out, so the test says which rows are above the screen. */
+function above(...names: string[]) {
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    const name = this.closest('.rev-row')?.querySelector('h3')?.textContent
+    return new DOMRect(0, name && names.includes(name) ? -3000 : 100, 300, 40)
+  })
+}
+const toasted = () => document.querySelector('.toast span')?.textContent ?? null
+
+test('a failure on a row that is out of sight is told in a toast that leads to it, two in one', async () => {
+  const [first, second] = [later(), later()]
+  const page = await openPage(review({ to_review: [egg, oats, onion] }), {
+    [ACCEPT(2)]: () => first.reply, [ACCEPT(3)]: () => second.reply,
+    'GET /api/ingredients/2': { body: whole(egg) }, 'GET /api/ingredients/3': { body: whole(oats) },
+  })
+  await page.user.click(button('Accept for Egg'))
+  await page.user.click(button('Accept for Oats'))
+  above('Egg', 'Oats')
+  await first.release(500)
+  await waitFor(() => expect(toasted()).toBe('Egg: the answer could not be saved.'))
+  await second.release(500)
+  await waitFor(() => expect(toasted()).toBe('2 products could not be saved.'))
+  await page.user.click(button('Show'))
+  expect(document.activeElement).toBe(radio('Fabel Ägg'))
+})
+
+test.each([
+  ['can’t be told', { [ACCEPT(1)]: LOST, 'GET /api/ingredients/1': 500 }, 'Accept for Onion', 'Onion: the answer may not have been saved.'],
+  ['were added meanwhile', { 'POST /api/ingredients/1/products/reject': { body: whole(onion, [milk]) } }, 'None of these for Onion', 'Onion: other suggestions were added meanwhile.'],
+] as [string, FakeServer, string, string][])('what else is told of a row out of sight: that it %s', async (_, server, name, said) => {
+  const page = await openPage(review({ to_review: [onion] }), server)
+  above('Onion')
+  await page.user.click(button(name))
+  await waitFor(() => expect(toasted()).toBe(said))
+})
+
+test('a failure on a row in sight is told there only', async () => {
+  const page = await openPage(review({ to_review: [onion] }), { [ACCEPT(1)]: 500, 'GET /api/ingredients/1': { body: whole(onion) } })
+  above('Oats')
+  await page.user.click(button('Accept for Onion'))
+  await within(row('Onion')).findByRole('alert')
+  expect(toasted()).toBeNull()
+})
+
+test('a search again answered after the accept leaves the ingredient accepted', async () => {
+  const answer = later()
+  const stored = whole(oats, [accept(milk)])
+  const page = await openPage(review({ to_review: [oats] }), {
+    'POST /api/ingredients/3/products/suggest': () => answer.reply, [ACCEPT(3)]: { body: stored }, 'GET /api/ingredients/3': { body: stored },
+  })
+  await searchAgain(page, 'Oats', 'havre')
+  await page.user.keyboard('{Escape}')
+  await sheetGone()
+  await page.user.click(button('Accept for Oats'))
+  await waitFor(() => expect(answerOf('Oats')).toBe('Accepted'))
+  // As the ingredient was before the accept.
+  await answer.release({ body: { ingredient: whole(oats, [yellow]), hits, ranked: true, reason: null } })
+  await waitFor(() => expect(page.calls).toContain('GET /api/ingredients/3'))
+  expect([answerOf('Oats'), counts()]).toEqual(['Accepted', ['nothing to review', '1 done']])
+})
+
+test('rows drawn stay when many answers fail', async () => {
+  const foods = Array.from({ length: 30 }, (_, i) => food(i + 1, `Food ${String(i + 1).padStart(2, '0')}`, [suggestion(i + 100, `P${i + 1}`)]))
+  const page = await openPage(review({ to_review: foods }), { [ACCEPT(1)]: 500, 'GET /api/ingredients/1': { body: whole(foods[0]!) } })
+  await page.user.click(button('Accept for Food 01'))
+  await within(row('Food 01')).findByRole('alert')
+  expect(document.querySelectorAll('.rev-row')).toHaveLength(21)
+  await page.user.click(button('Show 9 more'))
+  expect(document.querySelectorAll('.rev-row')).toHaveLength(30)
+})
+
 /** Six ingredients whose accepts are answered by the test. */
 function six() {
   const foods = [1, 2, 3, 4, 5, 6].map((id) => food(id, `Food ${id}`, [suggestion(id * 10, `P${id}`)]))
@@ -598,6 +698,7 @@ test('suggestions that come after the ingredient was accepted leave the answer',
   const page = await openPage(review({ to_review: [oats] }), {
     'POST /api/ingredients/3/products/suggest': () => answer.reply,
     [ACCEPT(3)]: { body: whole(oats, [accept(milk)]) },
+    'GET /api/ingredients/3': { body: whole(oats, [accept(milk), yellow]) },
   })
   await searchAgain(page, 'Oats', 'havre')
   await page.user.keyboard('{Escape}')

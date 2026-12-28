@@ -1,16 +1,18 @@
-import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { api } from '../../../api/client'
 import type { ProductReview } from '../../../api/types'
 import { useLoad } from '../../hooks/useLoad'
 import { useStoreConfigured } from '../../hooks/useStoreConfigured'
 import { useT } from '../../i18n/i18n'
+import { toast } from '../../shell/toast'
 import { Button } from '../../ui/button/Button'
 import { LoadState } from '../../ui/loadState/LoadState'
 import * as answers from '../../stores/reviewAnswers'
 import type { Answer, Writing } from '../../stores/reviewAnswers'
 import { answerText } from './answerText'
-import { countsNow, merged, NOTHING, withResult, type Group, type ReviewRow, type ReviewState, type Section } from './reviewRows'
+import { countsNow, isInTrouble, merged, NOTHING, withResult, type Group, type ReviewRow, type ReviewState, type Section } from './reviewRows'
 import { Row } from './Row'
+import { goTo, isOutOfSight } from './rowFocus'
 import './review.css'
 
 /** How many unanswered ingredients of a section are drawn at a time. */
@@ -59,6 +61,7 @@ function Review({ loaded }: { loaded: Loaded }) {
   const [said, setSaid] = useState<{ name: string; answer: string } | null>(null)
   const counts = useMemo(() => countsNow(state), [state])
 
+  const answered = useRef(new Set<number>())
   // A layout effect, so that no answer comes between the drawing and this.
   useLayoutEffect(
     () =>
@@ -67,6 +70,7 @@ function Review({ loaded }: { loaded: Loaded }) {
         // on its way and being there.
         setShown((last) => ({ ...last, writing: answers.getSnapshot().writing, state: result ? withResult(last.state, result) : last.state }))
         if (!result) return
+        if (result.write) answered.current.add(result.id)
         const { write, outcome, unsure, now, deleted } = result
         if (deleted && write) setSaid({ name: write.food.name, answer: t('review.answered.deleted') })
         else if (write?.meant && now && outcome === null && !unsure) {
@@ -75,6 +79,20 @@ function Review({ loaded }: { loaded: Loaded }) {
       }),
     [t],
   )
+
+  // Trouble is told on its row; if that is out of sight, in a toast as well,
+  // together with any other that is.
+  useEffect(() => {
+    const isNews = rows.some((row) => answered.current.has(row.id) && isInTrouble(row) && isOutOfSight(row.id))
+    answered.current.clear()
+    if (!isNews) return
+    const hidden = rows.filter((row) => isInTrouble(row) && !writing.has(row.id) && isOutOfSight(row.id))
+    const failed = hidden.filter((row) => row.message !== 'added')
+    const told = failed.length > 0 ? failed : hidden
+    const key = failed.length === 0 ? 'hiddenAdded' : failed.some((row) => row.answer?.kind === 'unsure') ? 'hiddenUnsure' : 'hidden'
+    const { id, food } = told[0]!
+    toast(t(`review.failure.${key}`, { name: food.name, n: told.length }, told.length), { label: t('review.failure.show'), run: () => goTo(id) })
+  }, [rows, writing, t])
 
   const of = (section: Section) => rows.filter((row) => row.section === section)
   const shared = { storeOff, writing }
@@ -124,7 +142,8 @@ function Counts({ counts }: { counts: ProductReview['counts'] }) {
 
 /** The ingredients of one section. Only the first unanswered ones are drawn,
  * and one more for each answer, so that a long list is quick and what comes
- * after it can be reached. */
+ * after it can be reached. What is drawn stays, also when an answer fails, and
+ * one that is being answered or in trouble always is. */
 function RowList({
   rows,
   title,
@@ -142,7 +161,8 @@ function RowList({
   writing: ReadonlyMap<number, Writing>
 }) {
   const t = useT()
-  const [batches, setBatches] = useState(1)
+  const [unanswered, setUnanswered] = useState(BATCH)
+  const [drawn, setDrawn] = useState(0)
   const headId = useId()
   // Where the focus goes when nothing in the section is left to answer.
   const endRef = useRef<HTMLParagraphElement>(null)
@@ -153,7 +173,9 @@ function RowList({
 
   const isOpen = ({ id, answer }: ReviewRow) => (answer === null && !writing.has(id)) || (answer !== null && isMark(answer))
   const answered = rows.length - rows.filter(isOpen).length
-  const shown = rows.slice(0, batches * BATCH + answered)
+  const wanted = Math.max(unanswered + answered, ...rows.map((row, i) => (writing.has(row.id) || isInTrouble(row) ? i + 1 : 0)))
+  if (wanted > drawn) setDrawn(wanted)
+  const shown = rows.slice(0, Math.max(wanted, drawn))
   const more = Math.min(BATCH, rows.length - shown.length)
 
   return (
@@ -171,7 +193,7 @@ function RowList({
         <Button
           block
           onClick={() => {
-            setBatches(batches + 1)
+            setUnanswered(shown.length + BATCH - answered)
             focusOnNew(listRef, shown.length)
           }}
         >

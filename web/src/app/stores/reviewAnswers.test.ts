@@ -34,6 +34,20 @@ function accepts(n: number) {
   const states = () => [...answers.getSnapshot().writing].map(([id, { state }]) => `${id} ${state}`)
   return { sent, done, settle, states }
 }
+/** Sends an accept that is answered with a status, for ingredient 9 unless told. */
+function sendOne(status: number, sent: number[] = [], id = 9, first = false) {
+  const food = ingredient({ id, name: `Food ${id}` })
+  return answers.send(
+    {
+      id, food, was: null, meant: { kind: 'accepted', product: p }, slow: true, stored: () => false,
+      call: async () => {
+        sent.push(id)
+        return { response: new Response(null, { status }) }
+      },
+    },
+    { first },
+  )
+}
 const leaving = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }))
 
 test('a few accepts are sent at a time, in order, and the rest wait', async () => {
@@ -72,4 +86,34 @@ test('failures are kept for whoever is not on the page, and not once it is open'
   await settle(3, false)
   expect(answers.getSnapshot().missed).toEqual([])
   leave()
+})
+
+test('one accepted from a sheet goes before those that wait', async () => {
+  const { sent, settle } = accepts(6)
+  void sendOne(400, sent, 9, true)
+  await settle(1)
+  expect(sent.slice(0, 5)).toEqual([1, 2, 3, 4, 9])
+})
+
+test.each([
+  [500, true],
+  [504, true],
+  [422, false],
+])('answered %i with the ingredient unreadable: that it can’t be told is %s', async (status, unsure) => {
+  fakeServer({ 'GET /api/ingredients/9': 500 })
+  expect(await sendOne(status)).toMatchObject({ outcome: 'save', unsure, now: null })
+})
+
+test('an answer asked for before another came is dropped, and the ingredient is read again', async () => {
+  const food = (name: string) => ingredient({ id: 1, name })
+  const calls = fakeServer({ 'GET /api/ingredients/1': { body: food('Now') } })
+  const heard: (string | undefined)[] = []
+  answers.attend((result) => result && heard.push(result.now?.name))
+  const { settle } = accepts(1)
+  const asked = answers.mark()
+  await settle(1)
+  answers.heard(food('Old'), asked)
+  await vi.waitFor(() => expect(heard).toEqual(['Food 1', 'Now']))
+  answers.heard(food('Newer'), answers.mark())
+  expect([heard.at(-1), calls.length]).toEqual(['Newer', 1])
 })

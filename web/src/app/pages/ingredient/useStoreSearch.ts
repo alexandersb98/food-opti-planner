@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api } from '../../../api/client'
 import { errorType } from '../../../api/errors'
 import type { Ingredient, IngredientProduct, ProductHit } from '../../../api/types'
+import { mark } from '../../stores/reviewAnswers'
 
 /** Why a search failed; its text is the message `products.failure.<failure>`. */
 export type SearchFailure =
@@ -25,8 +26,9 @@ export interface Ranking {
 /** Has AI rank what a search finds and suggest the best for an ingredient. */
 export interface Suggesting {
   ingredientId: number
-  /** The ingredient with its new suggestions, also when no one waits any more. */
-  onSuggested: (ingredient: Ingredient) => void
+  /** The ingredient with its new suggestions, also when no one waits any
+   * more; `asked` is the `mark` of when it was asked for. */
+  onSuggested: (ingredient: Ingredient, asked: number) => void
   /** The ingredient is gone, or has new suggestions though the answer was
    * lost: it must be read to know. */
   onUnsure: () => void
@@ -89,12 +91,13 @@ async function search(phrase: string, signal: AbortSignal) {
 }
 
 async function suggest({ ingredientId, onSuggested }: Suggesting, phrase: string) {
+  const asked = mark()
   const { data, error, response } = await api.POST('/api/ingredients/{ingredient_id}/products/suggest', {
     params: { path: { ingredient_id: ingredientId } },
     body: { phrase },
   })
   if (!data) return { data, error, response }
-  onSuggested(data.ingredient)
+  onSuggested(data.ingredient, asked)
   const picks = data.ranked ? data.ingredient.products.filter((p) => p.status === 'suggested') : []
   return { data: { hits: data.hits, ranking: { picks, reason: data.reason } }, error, response }
 }

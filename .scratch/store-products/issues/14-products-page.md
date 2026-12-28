@@ -35,7 +35,7 @@ What differs from the text above, or was added:
 - **None of these** sends the ids of the suggestions shown, and only those are rejected. If there are others, the row shows them.
 - What an ingredient has is always the server's word: its answers carry `review_group`, so the rule for the counts exists once. An answer that no longer stands goes from the row. If the ingredient was answered somewhere else the row says so, without Undo; also when an Undo leaves accepted products without a default.
 - When neither an answer nor the ingredient can be read, the row says that it can't be told whether it was saved, and offers only **Check again**.
-- At most 4 accepts are sent at a time, as each holds a thread on the server while it waits for the store. The rest wait in the browser, where Undo cancels them, and go on while the user is elsewhere in the app. Closing the tab warns while any wait. Failures after leaving the page come in one toast.
+- At most 4 accepts are sent at a time, as each holds a thread on the server while it waits for the store. The rest wait in the browser, where Undo cancels them, and go on while the user is elsewhere in the app. Closing the tab warns while any wait. Failures after leaving the page come in one toast. So do those on the page whose row is out of sight, with **Show**, which leads to the row; a failure in sight is told on the row only.
 - 20 unanswered ingredients of a section are drawn at a time. With 300 ingredients and 3 suggestions each the answer is 387 kB (12 kB compressed, with near-identical test products), in about 65 ms on SQLite.
 
 For ticket 15 (Find products) and 16 (Refresh prices), in `web/src/app/pages/products/`:

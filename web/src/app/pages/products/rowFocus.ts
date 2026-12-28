@@ -30,3 +30,23 @@ export function moveFocus(target: HTMLElement, byKeyboard: boolean) {
   target.focus({ preventScroll: true })
   if (byKeyboard) reveal(target)
 }
+
+/** The row's element id. */
+export const rowId = (id: number) => `review-${id}`
+
+/** Whether what a row says of its trouble is out of sight, above the screen
+ * (or behind the masthead) or below it. */
+export function isOutOfSight(id: number): boolean {
+  const said = document.getElementById(rowId(id))?.querySelector('[role="alert"]')
+  if (!said) return true
+  const { top, bottom } = said.getBoundingClientRect()
+  return top < (document.querySelector('.masthead')?.getBoundingClientRect().height ?? 0) || bottom > window.innerHeight
+}
+
+/** Goes to a row that was out of sight. */
+export function goTo(id: number) {
+  const row = document.getElementById(rowId(id))
+  if (!row) return
+  row.scrollIntoView?.({ block: 'center' })
+  entry(row)?.focus({ preventScroll: true })
+}

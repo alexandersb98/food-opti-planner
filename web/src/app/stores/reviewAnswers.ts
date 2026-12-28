@@ -172,16 +172,30 @@ export async function check(write: Check) {
   finish({ id: write.id, write, outcome: stored ? null : 'save', unsure: !read.now, ...read })
 }
 
+const isKnownSince = (id: number, at: number) => (results.get(id)?.at ?? 0) > at
+
 /** Reads an ingredient that may have changed, for the page. */
 export async function reread(id: number): Promise<Ingredient | null> {
   const mine = life
-  const read = await readIngredient(id)
+  let at: number
+  let read: Awaited<ReturnType<typeof readIngredient>>
+  do {
+    at = clock
+    read = await readIngredient(id)
+    // What came meanwhile may be newer than this: then read it once more.
+  } while (mine === life && isKnownSince(id, at))
   if (mine === life && (read.now || read.deleted)) publish({ id, write: null, outcome: null, unsure: false, ...read })
   return read.now
 }
 
-/** The ingredient as another call answered it. */
-export function heard(now: Ingredient) {
+/** The ingredient as another call answered it, sent at the mark `asked`. If
+ * something else came of the ingredient since, or is on its way, which of the
+ * two is newer can't be told: then it is read. */
+export function heard(now: Ingredient, asked = clock) {
+  if (isKnownSince(now.id, asked) || state.getSnapshot().writing.has(now.id)) {
+    void reread(now.id)
+    return
+  }
   publish({ id: now.id, write: null, outcome: null, unsure: false, now, deleted: false })
 }
 
@@ -195,7 +209,7 @@ export function attend(listener: (result: Result | null) => void) {
   }
 }
 
-/** For `since`: now. Taken before the server is asked for the list. */
+/** For `since` and `heard`: now. Taken before the server is asked. */
 export const mark = () => clock
 
 /** What came after a mark, which a list asked for then may not have. */

@@ -110,3 +110,16 @@ test('counts go by the server’s group, whoever answered', () => {
   const next = withResult(state, result(egg, { kind: 'none' }, { products: [took(lok)], review_group: 'done' }))
   expect([row(next, 2).answer, counts(next)]).toEqual([{ kind: 'settled' }, [1, 0, 0, 2]])
 })
+
+test('one that was never searched for is only counted by the server, so its row stays as it is', () => {
+  const due: Partial<Food> = { products_searched: false, products: [], review_group: 'never_searched' }
+  const water = unneeded(5, 'Water')
+  let state = merged(NOTHING, review([egg, water]))
+  // An earlier mark is taken back, and None of these is said to one due for a new search.
+  state = withResult(state, result(water, null, due))
+  state = withResult(state, result(egg, { kind: 'none' }, { ...due, rejected_product_ids: [1] }))
+  const next = merged(state, review([onion], 0, 2))
+  expect([row(next, 5).answer, row(next, 2).answer, row(next, 2).food]).toEqual([null, { kind: 'none' }, egg])
+  expect(counts(next)).toEqual([1, 0, 2, 0])
+  expect(counts(withResult(next, result(egg, null, egg)))).toEqual([2, 0, 1, 0])
+})

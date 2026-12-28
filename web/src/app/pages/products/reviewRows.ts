@@ -38,6 +38,9 @@ export interface ReviewState {
   rows: readonly ReviewRow[]
 }
 
+/** Whether the row says that something went wrong with an answer. */
+export const isInTrouble = ({ message, answer }: ReviewRow) => message !== null || (answer?.kind === 'unsure' && !answer.moved)
+
 export const NOTHING: ReviewState = { counts: { to_review: 0, without_match: 0, never_searched: 0, done: 0 }, rows: [] }
 
 export function suggestions(food: Pick<Food, 'products'>) {
@@ -62,7 +65,8 @@ export function countsNow({ counts, rows }: ReviewState): Counts {
  * - One on the page keeps its place, and is updated if it is unanswered or if
  *   its answer no longer stands. An answer that stands keeps its Undo.
  * - One that the fresh list lacks is done, if it was accepted. Else it was
- *   answered or deleted somewhere else, and the row offers to look.
+ *   answered or deleted somewhere else, and the row offers to look. But one
+ *   never searched for is not in the server's lists, so it stays as it is.
  */
 export function merged({ rows }: ReviewState, review: ProductReview): ReviewState {
   const fresh = new Map(SECTIONS.flatMap((section) => review[section].map((food) => [food.id, { section, food }] as const)))
@@ -133,6 +137,7 @@ function stands(answer: Answer, now: Food): boolean {
 
 function withdrawn(row: ReviewRow): ReviewRow {
   const { id, food, answer } = row
+  if (row.group === 'never_searched') return { ...row, counted: row.group }
   if (answer?.kind === 'accepted' || answer?.kind === 'settled') return { ...row, counted: 'done', group: 'done' }
   const unknown = { ...row, message: null, counted: null, group: null }
   if (answer?.kind === 'deleted') return unknown
