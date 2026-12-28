@@ -2,6 +2,8 @@ import { useRef, useState, type FormEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { api } from '../../../api/client'
 import type { IngredientProduct } from '../../../api/types'
+import { isAccepted } from '../../../products'
+import { useUnits } from '../../hooks/useUnits'
 import { useT } from '../../i18n/i18n'
 import { Button } from '../../ui/button/Button'
 import { Sheet } from '../../ui/sheet/Sheet'
@@ -16,6 +18,8 @@ type FormProps = {
   /** The unit of the conversion: the product's own, or one it lacks. */
   unit: string
   onSaved: () => void
+  /** The product was removed somewhere else. */
+  onGone: () => void
   onClose: () => void
   /** Where focus goes on closing, when what opened the sheet is gone. */
   finalFocus: RefObject<HTMLElement | null>
@@ -38,11 +42,13 @@ function ConversionForm({
   product,
   unit,
   onSaved,
+  onGone,
   onClose,
   numberRef,
   ...host
 }: Omit<FormProps, 'finalFocus'> & { numberRef: RefObject<HTMLInputElement | null> }) {
   const t = useT()
+  const piece = useUnits().findUnit(unit)?.category === null
   const { busy, write } = useProductWrite(host)
   const number = useOwnUnitNumber(ingredient.unit, product.conversion?.factor)
   const [error, setError] = useState<string>()
@@ -51,13 +57,16 @@ function ConversionForm({
   async function save(conversion: { unit: string; factor: string } | null) {
     setError(undefined)
     setFailure(null)
-    const result = await write(() =>
-      api.PUT('/api/ingredients/{ingredient_id}/products/{product_id}', {
-        params: { path: { ingredient_id: ingredient.id, product_id: product.product_id } },
-        body: { conversion, make_default: false, ...(conversion ? { ingredient_unit: ingredient.unit } : {}) },
-      }),
+    const result = await write(
+      () =>
+        api.PUT('/api/ingredients/{ingredient_id}/products/{product_id}', {
+          params: { path: { ingredient_id: ingredient.id, product_id: product.product_id } },
+          body: { conversion, make_default: false, ...(conversion ? { ingredient_unit: ingredient.unit } : {}) },
+        }),
+      { exists: isAccepted(product.product_id) },
     )
     if (result === null) return onSaved()
+    if (result === 'gone') return onGone()
     if (result === 'number') setError(t('products.failure.number'))
     else if (result) setFailure(result)
     numberRef.current?.focus()
@@ -67,7 +76,7 @@ function ConversionForm({
     event.preventDefault()
     event.stopPropagation() // React passes it on to the ingredient's form
     if (number.factor === null) {
-      setError(t('conversions.factorInvalid'))
+      setError(t(`products.question.${number.wrong!}`))
       numberRef.current?.focus()
       return
     }
@@ -84,7 +93,7 @@ function ConversionForm({
         own={ingredient.unit}
         number={number}
         error={error}
-        hint={t('products.convert.hint')}
+        hint={piece ? `${t('products.pieceMeans')} ${t('products.convert.hint')}` : t('products.convert.hint')}
         inputRef={numberRef}
       />
       <WriteAlert failure={number.failureNow(failure)} unitChangedTo={number.unitChanged ? ingredient.unit : null} />

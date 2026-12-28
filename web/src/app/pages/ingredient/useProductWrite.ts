@@ -10,12 +10,23 @@ export interface ProductHost {
   /** The ingredient as the server answered it after a change. */
   onChange: (ingredient: Ingredient) => void
   /** Reads the ingredient anew and gives it to the page. Settles when that
-   * is done, or has failed. */
-  onReread: () => Promise<void>
+   * is done, with the ingredient, or null if it could not be read. */
+  onReread: () => Promise<Ingredient | null>
 }
 
-/** What a change came to: null when it was stored. */
-type Outcome = WriteFailure | null
+/** What a change came to: null when it was stored, and `gone` when the
+ * product it is about is no longer there to change. */
+export type Outcome = WriteFailure | 'gone' | null
+
+/** What the ingredient, read anew after a change that wasn't confirmed, says
+ * about that change. */
+export interface Aftermath {
+  /** Whether the change is there after all, its answer lost; or `changed`
+   * when it is there in another way than asked, so by someone else. */
+  stored?: (now: Ingredient) => boolean | 'changed'
+  /** Whether the product is still there to change. */
+  exists?: (now: Ingredient) => boolean
+}
 
 interface Answer {
   data?: Ingredient
@@ -32,7 +43,7 @@ export function useProductWrite({ onChange, onReread }: ProductHost) {
   const [busy, setBusy] = useState(false)
   const sending = useRef(false)
 
-  async function write(call: () => Promise<Answer>): Promise<Outcome | undefined> {
+  async function write(call: () => Promise<Answer>, { stored, exists }: Aftermath = {}): Promise<Outcome | undefined> {
     if (sending.current) return undefined
     sending.current = true
     setBusy(true)
@@ -49,9 +60,13 @@ export function useProductWrite({ onChange, onReread }: ProductHost) {
       } catch {
         // No answer; the change may have been stored all the same.
       }
-      const read = onReread()
-      if (failure === 'unit' || failure === 'changed') await read // said together with what is so now
-      return failure
+      const now = await onReread() // said together with what is so now
+      if (!now) return failure
+      if (failure === 'save') {
+        const found = stored?.(now) ?? false
+        if (found) return found === true ? null : found
+      }
+      return (failure === 'save' || failure === 'changed') && exists?.(now) === false ? 'gone' : failure
     } finally {
       sending.current = false
       setBusy(false)

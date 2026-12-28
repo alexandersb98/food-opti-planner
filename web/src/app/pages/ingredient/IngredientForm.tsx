@@ -98,7 +98,7 @@ function IngredientEditor({
 }: IngredientFormProps & { loaded: Loaded }) {
   const t = useT()
   const { attributes, tags } = loaded
-  const { units, basisFor: catalogueBasis } = useUnits()
+  const { units, ratio, basisFor: catalogueBasis } = useUnits()
   const [confirm, confirmSheet] = useConfirm()
   const [checkUnitChange, unitChangeSheet] = useIngredientUnitChange()
   const { refresh, state: refreshed } = useFreshIngredient()
@@ -156,17 +156,24 @@ function IngredientEditor({
   }
 
   /** The ingredient as the server has it after a change of its products, which
-   * may hold changes from elsewhere too: the fields follow them, except those
-   * edited here. */
+   * may hold changes from elsewhere too: the fields follow them where that is
+   * right for what was edited here (`followStored`). */
   function followIngredient(fresh: Ingredient) {
     const before = latest.current
     latest.current = fresh
     setStored(fresh)
-    setDraft((d) => followStored(d, before, fresh))
+    setDraft((d) => followStored(d, before, fresh, ratio))
   }
 
-  const rereadIngredient = async () => {
-    if (stored) await refresh(stored.id, followIngredient)
+  async function rereadIngredient() {
+    let read: Ingredient | null = null
+    if (stored) {
+      await refresh(stored.id, (fresh) => {
+        read = fresh
+        followIngredient(fresh)
+      })
+    }
+    return read
   }
 
   function toggleTag(tagId: number) {

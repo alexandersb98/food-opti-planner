@@ -2,6 +2,7 @@ import { useId, useState, type FormEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { api } from '../../../api/client'
 import type { IngredientProduct } from '../../../api/types'
+import { isAccepted } from '../../../products'
 import { useT } from '../../i18n/i18n'
 import { Button } from '../../ui/button/Button'
 import { Fieldset } from '../../ui/field/Field'
@@ -15,6 +16,7 @@ export function RemoveProduct({
   open,
   onClose,
   onRemoved,
+  onGone,
   finalFocus,
   product,
   ...body
@@ -22,6 +24,8 @@ export function RemoveProduct({
   open: boolean
   onClose: () => void
   onRemoved: () => void
+  /** It was removed somewhere else. */
+  onGone: () => void
   finalFocus: RefObject<HTMLElement | null>
   ingredient: ProductFood
   product: IngredientProduct
@@ -37,7 +41,7 @@ export function RemoveProduct({
       describedBy={textId}
       finalFocus={finalFocus}
     >
-      <RemovalForm textId={textId} product={product} onClose={onClose} onRemoved={onRemoved} {...body} />
+      <RemovalForm textId={textId} product={product} onClose={onClose} onRemoved={onRemoved} onGone={onGone} {...body} />
     </Sheet>,
     document.body,
   )
@@ -49,6 +53,7 @@ function RemovalForm({
   textId,
   onClose,
   onRemoved,
+  onGone,
   ...host
 }: {
   ingredient: ProductFood
@@ -56,6 +61,7 @@ function RemovalForm({
   textId: string
   onClose: () => void
   onRemoved: () => void
+  onGone: () => void
 } & ProductHost) {
   const t = useT()
   const group = useId()
@@ -72,15 +78,19 @@ function RemovalForm({
     event.preventDefault()
     event.stopPropagation() // React passes it on to the ingredient's form
     setFailure(null)
-    const result = await write(() =>
-      api.DELETE('/api/ingredients/{ingredient_id}/products/{product_id}', {
-        params: {
-          path: { ingredient_id: ingredient.id, product_id: product.product_id },
-          query: asks ? { new_default: heir } : {},
-        },
-      }),
+    const isThere = isAccepted(product.product_id)
+    const result = await write(
+      () =>
+        api.DELETE('/api/ingredients/{ingredient_id}/products/{product_id}', {
+          params: {
+            path: { ingredient_id: ingredient.id, product_id: product.product_id },
+            query: asks ? { new_default: heir } : {},
+          },
+        }),
+      { stored: (now) => !isThere(now), exists: isThere },
     )
     if (result === null) onRemoved()
+    else if (result === 'gone') onGone()
     else if (result) setFailure(result)
   }
 

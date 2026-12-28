@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'rea
 import { createPortal } from 'react-dom'
 import { api } from '../../../api/client'
 import type { Ingredient, IngredientProduct, ProductHit } from '../../../api/types'
+import { fraction, same } from '../../../fractions'
 import { defaultProduct, priceUse, unitToAsk } from '../../../products'
 import { useUnits } from '../../hooks/useUnits'
 import { useT } from '../../i18n/i18n'
@@ -18,8 +19,9 @@ export type ProductFood = Pick<Ingredient, 'id' | 'name' | 'unit' | 'conversions
 /** A product to accept: a hit of a search, or one suggested for the ingredient. */
 export type Candidate = ProductHit | IngredientProduct
 
-/** The answers to what was asked: the number for the conversion, and whether
- * the product takes over as the default (null: there is none). */
+/** The answers to what was asked: the number for the conversion (null: none
+ * was typed), and whether the product takes over as the default (null: that
+ * wasn't asked). */
 export interface AcceptAnswers {
   conversion: { unit: string; factor: string } | null
   makeDefault: boolean | null
@@ -27,7 +29,8 @@ export interface AcceptAnswers {
 
 export const NO_QUESTIONS: AcceptAnswers = { conversion: null, makeDefault: null }
 
-/** Accepts a product for the ingredient. */
+/** Accepts a product for the ingredient. Without a number the conversion is
+ * left out, so that one stored meanwhile is kept. */
 export function acceptCall(ingredient: ProductFood, product: Candidate, { conversion, makeDefault }: AcceptAnswers) {
   const { store_id, name, brand, pack_text, pack_amount, pack_unit, price, unit_price, unit_price_unit, availability, url } = product
   const which =
@@ -36,8 +39,21 @@ export function acceptCall(ingredient: ProductFood, product: Candidate, { conver
       : { hit: { store_id, name, brand, pack_text, pack_amount, pack_unit, price, unit_price, unit_price_unit, availability, url } }
   return api.POST('/api/ingredients/{ingredient_id}/products', {
     params: { path: { ingredient_id: ingredient.id } },
-    body: { ...which, conversion, make_default: makeDefault, ...(conversion ? { ingredient_unit: ingredient.unit } : {}) },
+    body: { ...which, make_default: makeDefault, ...(conversion ? { conversion, ingredient_unit: ingredient.unit } : {}) },
   })
+}
+
+/** Whether the accept is there after all when its answer was lost. */
+export function acceptStored(product: Candidate, { conversion, makeDefault }: AcceptAnswers) {
+  return (now: Ingredient): boolean | 'changed' => {
+    const found = now.products.find((p) => p.store_id === product.store_id && p.status === 'accepted')
+    if (!found) return false
+    const asAsked =
+      (makeDefault !== true || found.is_default) &&
+      (!conversion ||
+        (found.conversion?.unit === conversion.unit && same(fraction(found.conversion.factor), fraction(conversion.factor))))
+    return asAsked || 'changed'
+  }
 }
 
 /** What must be asked before a product is accepted: the unit whose size in
@@ -49,7 +65,18 @@ export function useAcceptQuestions(ingredient: ProductFood) {
     // Without the unit catalogue nothing can be told about units, so nothing is asked.
     const use = units.units.length > 0 ? priceUse(units, ingredient, product, null) : null
     const missing = use?.kind === 'unusable' && use.unit ? unitToAsk(units, use.unit, ingredient.unit) : null
-    return { unit: suggested?.unit ?? missing, suggested: suggested?.factor ?? '', current: defaultProduct(ingredient) }
+    const unit = suggested?.unit ?? missing
+    const current = defaultProduct(ingredient)
+    return {
+      unit,
+      suggested: suggested?.factor ?? '',
+      /** Whether the price can't be used without this conversion. */
+      needed: unit !== null && missing !== null && units.ratio(missing, unit) !== null,
+      /** Whether the unit is a piece, which the store may mean otherwise. */
+      piece: unit !== null && units.findUnit(unit)?.category === null,
+      // A product accepted meanwhile doesn't take over from itself.
+      current: current?.store_id === product.store_id ? undefined : current,
+    }
   }
 }
 
@@ -73,7 +100,7 @@ export function AcceptQuestions({
   backLabel: string
 }) {
   const t = useT()
-  const { unit, suggested, current } = useAcceptQuestions(ingredient)(product)
+  const { unit, suggested, needed, piece, current } = useAcceptQuestions(ingredient)(product)
   const number = useOwnUnitNumber(ingredient.unit, suggested)
   const [error, setError] = useState<string>()
   const numberRef = useRef<HTMLInputElement>(null)
@@ -83,10 +110,13 @@ export function AcceptQuestions({
   useEffect(() => {
     headingRef.current?.focus()
   }, [])
+  useEffect(() => {
+    if (failure === 'number') numberRef.current?.focus()
+  }, [failure])
 
   function answer(makeDefault: boolean | null) {
-    if (unit && !number.empty && number.factor === null) {
-      setError(t('conversions.factorInvalid'))
+    if (unit && !number.empty && number.wrong) {
+      setError(t(`products.question.${number.wrong}`))
       numberRef.current?.focus()
       return
     }
@@ -111,13 +141,16 @@ export function AcceptQuestions({
       </div>
       {unit ? (
         <div className="prod-question">
-          <p className="prod-text">{t('products.question.conversionLead', { unit, own })}</p>
+          <p className="prod-text">
+            {t(needed ? 'products.question.neededLead' : 'products.question.suggestedLead', { unit, own })}{' '}
+            {t(piece ? 'products.question.howManyPiece' : 'products.question.howMany', { unit, own })}
+          </p>
           <OwnUnitNumber
             unit={unit}
             own={own}
             number={number}
             error={error ?? (failure === 'number' ? t('products.failure.number') : undefined)}
-            hint={suggested && !number.unitChanged ? t('products.question.suggestedHint') : t('products.question.conversionHint')}
+            hint={t(suggested && !number.unitChanged ? 'products.question.suggestedHint' : needed ? 'products.question.conversionHint' : 'products.question.optionalHint')}
             inputRef={numberRef}
           />
         </div>

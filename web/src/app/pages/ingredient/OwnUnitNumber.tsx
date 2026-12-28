@@ -11,6 +11,7 @@ export function useOwnUnitNumber(own: string, initial = '') {
   const [state, setState] = useState({ own, text: initial, unitChanged: false, startedIn: own })
   if (state.own !== own) setState({ ...state, own, text: '', unitChanged: state.unitChanged || state.text.trim() !== '' })
   const typed = typedNumber(state.text)
+  const factor = typed !== null && Number(typed) > 0 ? typed : null
   return {
     text: state.text,
     /** The own unit changed under a typed number. */
@@ -20,7 +21,9 @@ export function useOwnUnitNumber(own: string, initial = '') {
     failureNow: (failure: WriteFailure | null) => (failure === 'unit' && state.startedIn !== own ? null : failure),
     empty: state.text.trim() === '',
     /** The number to send, or null when it isn't one above 0. */
-    factor: typed !== null && Number(typed) > 0 ? typed : null,
+    factor,
+    /** What is wrong with it: the message `products.question.<wrong>`. */
+    wrong: factor !== null ? null : typed === null && state.text.trim() !== '' ? ('notNumber' as const) : ('notAboveZero' as const),
     setText: (text: string) => setState((s) => ({ ...s, text, unitChanged: false })),
   }
 }

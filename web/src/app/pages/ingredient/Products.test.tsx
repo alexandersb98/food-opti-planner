@@ -79,7 +79,7 @@ const proteinBox = () => screen.getByRole<HTMLInputElement>('textbox', { name: '
 const refusal = (status: number, type: string, loc: string[] = ['store']): FakeReply => ({ status, body: { detail: [{ loc, type, msg: 'x' }] } })
 
 async function openSearch(page: Page) {
-  await page.user.click(button('+ Find a product'))
+  await page.user.click(await within(section()).findByRole('button', { name: '+ Find a product' }))
   return screen.findByRole('dialog', { name: 'Find a product' })
 }
 
@@ -142,7 +142,7 @@ test('search and accept the first product: it becomes the default, and typed edi
   expect(page.calls.filter((c) => c.startsWith(SEARCH))).toEqual([`${SEARCH}?q=gul%20l%C3%B6k`])
   await page.user.click(button('Accept Fabel Gul Lök', sheet))
   await sheetGone()
-  expect(page.sent).toEqual([{ call: `POST ${PRODUCTS}`, body: { hit: yellow, conversion: null, make_default: null } }])
+  expect(page.sent).toEqual([{ call: `POST ${PRODUCTS}`, body: { hit: yellow, make_default: null } }])
   expect(names()).toEqual(['Fabel Gul Lök (default)'])
   expect(await screen.findByText('Accepted Fabel Gul Lök.')).toBeDefined()
   expect(proteinBox().value).toBe('9.9')
@@ -170,7 +170,7 @@ test.each([
   expect(sheet.textContent).toContain('Fabel Gul Lök is the default now.')
   await page.user.click(button(answer, sheet))
   await sheetGone()
-  expect(page.sent.map((s) => s.body)).toEqual([{ hit: red, conversion: null, make_default }])
+  expect(page.sent.map((s) => s.body)).toEqual([{ hit: red, make_default }])
   expect(names()).toEqual(after)
 })
 
@@ -238,7 +238,7 @@ test('the conversion may be left empty', async () => {
   await page.user.click(await within(sheet).findByRole('button', { name: 'Accept Fabel Ägg' }))
   await page.user.click(button('Accept', sheet))
   await sheetGone()
-  expect(page.sent.map((s) => s.body)).toEqual([{ hit: eggs, conversion: null, make_default: null }])
+  expect(page.sent.map((s) => s.body)).toEqual([{ hit: eggs, make_default: null }])
   expect(rows()[0]!.textContent).toContain('Its price isn’t used: st doesn’t convert to g.')
 })
 
@@ -303,6 +303,184 @@ test('a product removed in another tab is gone after a try to change it', async 
   })
   await page.user.click(button('Make default: Fabel Röd Lök'))
   await waitFor(() => expect(names()).toEqual(['Fabel Gul Lök (default)']))
+  expect(within(section()).getByRole('alert').textContent).toBe('Fabel Röd Lök was removed somewhere else, so nothing was saved.')
+  expect(section().contains(document.activeElement)).toBe(true)
+})
+
+const noSuch: FakeReply = { status: 422, body: { detail: [{ loc: ['body', 'product_id'], type: 'unknown_product', msg: 'x' }] } }
+
+test.each([
+  ['asked at once', product({ product_id: 1, ...yellow, status: 'suggested' }), 'Fabel Gul Lök'],
+  ['asked in a sheet', product({ product_id: 3, ...eggs, status: 'suggested' }), 'Fabel Ägg'],
+])('a suggestion removed in another tab says so in the section: %s', async (_, suggestion, name) => {
+  const page: Page = await openPage(onion([suggestion]), {
+    [`POST ${PRODUCTS}`]: () => {
+      page.state.now = onion()
+      return noSuch
+    },
+  })
+  await page.user.click(await within(section()).findByRole('button', { name: `Accept ${name}` }))
+  const sheet = screen.queryByRole('dialog', { name: 'Accept a product' })
+  if (sheet) await page.user.click(button('Accept', sheet))
+  await sheetGone('Accept a product')
+  expect((await within(section()).findByRole('alert')).textContent).toBe(`${name} was removed somewhere else, so nothing was saved.`)
+  await waitFor(() => expect(section().contains(document.activeElement)).toBe(true))
+})
+
+test.each([
+  ['Edit the conversion of Fabel Ägg', 'dialog', 'Save'],
+  ['Remove Fabel Ägg', 'alertdialog', 'Remove'],
+])('a sheet about a product removed in another tab closes and the section says so: %s', async (opener, role, submit) => {
+  const gone = (): FakeReply => {
+    page.state.now = onion()
+    return { status: 404, body: { detail: 'No such product' } }
+  }
+  const page: Page = await openPage(onion([{ ...eggsIn, conversion: { unit: 'st', factor: '58' } }]), {
+    [`PUT ${PRODUCTS}/3`]: gone,
+    [`DELETE ${PRODUCTS}/3`]: gone,
+  })
+  await page.user.click(button(opener))
+  await page.user.click(button(submit, await screen.findByRole(role)))
+  await waitFor(() => expect(screen.queryByRole(role)).toBeNull())
+  expect(within(section()).getByRole('alert').textContent).toContain('Fabel Ägg was removed somewhere else')
+  await waitFor(() => expect(section().contains(document.activeElement)).toBe(true))
+})
+
+test('an accept that was stored counts, though its answer was lost', async () => {
+  const page: Page = await openPage(onion(), {
+    [SEARCH]: { body: [yellow] },
+    [`POST ${PRODUCTS}`]: () => {
+      page.state.now = onion([yellowIn])
+      return 500
+    },
+  })
+  const sheet = await searchFor(page, 'lök')
+  await page.user.click(await within(sheet).findByRole('button', { name: 'Accept Fabel Gul Lök' }))
+  await sheetGone()
+  expect(await screen.findByText('Accepted Fabel Gul Lök.')).toBeDefined()
+  expect(names()).toEqual(['Fabel Gul Lök (default)'])
+})
+
+test('a lost answer beside another tab’s accept of the same product is not called stored', async () => {
+  const page: Page = await openPage(onion([yellowIn]), {
+    [SEARCH]: { body: [red] },
+    [`POST ${PRODUCTS}`]: () => {
+      page.state.now = onion([yellowIn, redIn]) // accepted there, but not as the default
+      return 500
+    },
+  })
+  const sheet = await searchFor(page, 'lök')
+  await page.user.click(await within(sheet).findByRole('button', { name: 'Accept Fabel Röd Lök' }))
+  await page.user.click(button('Make this the default', sheet))
+  expect((await within(sheet).findByRole('alert')).textContent).toContain('changed somewhere else')
+})
+
+test('a switch and a removal that were stored count, though the answers were lost', async () => {
+  const page: Page = await openPage(onion([yellowIn, redIn]), {
+    [`PUT ${PRODUCTS}/2`]: () => {
+      page.state.now = onion([{ ...redIn, is_default: true }, { ...yellowIn, is_default: false }])
+      return 500
+    },
+    [`DELETE ${PRODUCTS}/1`]: () => {
+      page.state.now = onion([{ ...redIn, is_default: true }])
+      return 500
+    },
+  })
+  await page.user.click(button('Make default: Fabel Röd Lök'))
+  expect(await screen.findByText('Fabel Röd Lök is now the default.')).toBeDefined()
+  await page.user.click(button('Remove Fabel Gul Lök'))
+  await page.user.click(button('Remove', await screen.findByRole('alertdialog')))
+  await waitFor(() => expect(names()).toEqual(['Fabel Röd Lök (default)']))
+  expect(within(section()).queryByRole('alert')).toBeNull()
+})
+
+test('a product is never asked to take over from itself', async () => {
+  const suggestion = product({ product_id: 3, ...eggs, status: 'suggested' })
+  const page: Page = await openPage(onion([suggestion]), {
+    [`POST ${PRODUCTS}`]: () => {
+      // accepted in another tab with a number of its own, and this answer is lost
+      page.state.now = onion([{ ...eggsIn, conversion: { unit: 'st', factor: '60' } }])
+      return 500
+    },
+  })
+  await page.user.click(await within(section()).findByRole('button', { name: 'Accept Fabel Ägg' }))
+  const sheet = await screen.findByRole('dialog', { name: 'Accept a product' })
+  await page.user.type(within(sheet).getByRole('textbox', { name: '1 st in g' }), '58{Enter}')
+  expect((await within(sheet).findByRole('alert')).textContent).toContain('changed somewhere else')
+  expect(sheet.textContent).not.toContain('is the default now')
+  expect(within(sheet).queryByRole('button', { name: 'Make this the default' })).toBeNull()
+})
+
+test('a value typed here never lands on a basis from another tab', async () => {
+  const page: Page = await openPage(onion([yellowIn, redIn]), {
+    [`PUT ${PRODUCTS}/2`]: () => ({ body: onion([{ ...redIn, is_default: true }], { basis: '50', values: [{ attribute_id: 1, value: '0.6' }] }) }),
+  })
+  await page.user.clear(proteinBox())
+  await page.user.type(proteinBox(), '9.9')
+  await page.user.click(button('Make default: Fabel Röd Lök'))
+  await waitFor(() => expect(names()).toEqual(['Fabel Röd Lök (default)']))
+  expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Value basis' }).value).toBe('100')
+  expect(proteinBox().value).toBe('9.9')
+})
+
+test.each([
+  ['1 st', 'One of Mathem’s pieces counts as one of yours, even if it is a whole bag.'],
+  ['10 st', null],
+])('an ingredient counted in st, a pack of %s', async (pack, text) => {
+  const amount = pack.split(' ')[0]!
+  await openPage(onion([{ ...eggsIn, pack_text: pack, pack_amount: amount }], { unit: 'st', basis: '1' }))
+  if (text) await waitFor(() => expect(rows()[0]!.textContent).toContain(text))
+  expect(rows()[0]!.textContent).not.toContain('taken to be')
+  if (!text) expect(rows()[0]!.textContent).not.toContain('Mathem’s pieces')
+})
+
+test.each([
+  ['1 000', 'That isn’t a number.'],
+  ['1\u00a0000', 'That isn’t a number.'],
+  ['about 60', 'That isn’t a number.'],
+  ['-5', 'Enter a number above 0.'],
+])('a conversion typed as "%s" says what is wrong with it', async (typed, text) => {
+  const page = await openPage(onion(), { [SEARCH]: { body: [eggs] } })
+  const sheet = await searchFor(page, 'ägg')
+  await page.user.click(await within(sheet).findByRole('button', { name: 'Accept Fabel Ägg' }))
+  const box = within(sheet).getByRole('textbox', { name: '1 st in g' })
+  await page.user.type(box, `${typed}{Enter}`)
+  expect(within(sheet).getByRole('alert').textContent).toContain(text)
+  expect(document.activeElement).toBe(box)
+  expect(page.sent).toEqual([])
+})
+
+test('a number the server refuses takes the focus to its field', async () => {
+  const page = await openPage(onion(), {
+    [SEARCH]: { body: [eggs] },
+    [`POST ${PRODUCTS}`]: refusal(422, 'decimal_max_places', ['body', 'conversion', 'factor']),
+  })
+  const sheet = await searchFor(page, 'ägg')
+  await page.user.click(await within(sheet).findByRole('button', { name: 'Accept Fabel Ägg' }))
+  const box = within(sheet).getByRole('textbox', { name: '1 st in g' })
+  expect(sheet.textContent).toContain('How many g is 1 st, as Mathem sells it? It can be a whole bag.')
+  await page.user.type(box, '1.23456789')
+  await page.user.click(button('Accept', sheet))
+  expect((await within(sheet).findByRole('alert')).textContent).toContain('at most 9 digits')
+  expect(document.activeElement).toBe(box)
+})
+
+test('a suggested conversion the app could do without doesn’t claim that it can’t convert', async () => {
+  const suggestion = product({ product_id: 1, ...yellow, status: 'suggested', conversion: { unit: 'st', factor: '90' } })
+  const page = await openPage(onion([suggestion]))
+  await page.user.click(await within(section()).findByRole('button', { name: 'Accept Fabel Gul Lök' }))
+  const sheet = await screen.findByRole('dialog', { name: 'Accept a product' })
+  expect(sheet.textContent).not.toContain('can’t convert')
+  expect(sheet.textContent).toContain('How many g is 1 st')
+})
+
+test('the search is offered only once Mathem is known to be on', async () => {
+  const health = later()
+  await openPage(onion([product({ product_id: 3, ...eggs, status: 'suggested' })]), { 'GET /api/health': () => health.reply })
+  expect(within(section()).queryByRole('button')).toBeNull()
+  await health.release({ body: { database: true, ai_configured: false, store_configured: false } })
+  expect(within(section()).queryByRole('button')).toBeNull()
+  expect(section().textContent).toContain('MATHEM_CONTACT')
 })
 
 test.each([
@@ -381,7 +559,7 @@ test('a pack without a size offers no conversion', async () => {
 
 test('a price per piece only shows what a piece is taken to be, to correct', async () => {
   const page = await openPage(onion([eggsIn], { conversions: [conversion({ id: 1, unit: 'st', factor: '60' })] }))
-  await waitFor(() => expect(rows()[0]!.textContent).toContain('Priced per piece: 1 st is taken to be 60 g.'))
+  await waitFor(() => expect(rows()[0]!.textContent).toContain('Priced per piece: 1 st is taken to be 60 g. That is the piece as Mathem sells it, which can be a whole bag.'))
   await page.user.click(button('Correct this for Fabel Ägg'))
   const sheet = await screen.findByRole('dialog', { name: 'Conversion for a product' })
   expect(within(sheet).getByRole('textbox', { name: '1 st in g' })).toBeDefined()
@@ -402,7 +580,7 @@ test('a suggestion is accepted with the conversion suggested for it, once seen',
     [`POST ${PRODUCTS}`]: { body: onion([{ ...eggsIn, conversion: { unit: 'st', factor: '58' } }]) },
   })
   expect(rows()).toEqual([])
-  await page.user.click(button('Accept Fabel Ägg'))
+  await page.user.click(await within(section()).findByRole('button', { name: 'Accept Fabel Ägg' }))
   const sheet = await screen.findByRole('dialog', { name: 'Accept a product' })
   expect(within(sheet).getByRole<HTMLInputElement>('textbox', { name: '1 st in g' }).value).toBe('58')
   expect(sheet.textContent).toContain('The number is a suggestion')
@@ -419,9 +597,9 @@ test('a suggestion with nothing to ask is accepted at once', async () => {
   const page = await openPage(onion([product({ product_id: 1, ...yellow, status: 'suggested' })]), {
     [`POST ${PRODUCTS}`]: { body: onion([yellowIn]) },
   })
-  await page.user.click(button('Accept Fabel Gul Lök'))
+  await page.user.click(await within(section()).findByRole('button', { name: 'Accept Fabel Gul Lök' }))
   await waitFor(() => expect(names()).toEqual(['Fabel Gul Lök (default)']))
-  expect(page.sent.map((s) => s.body)).toEqual([{ product_id: 1, conversion: null, make_default: null }])
+  expect(page.sent.map((s) => s.body)).toEqual([{ product_id: 1, make_default: null }])
 })
 
 test('no hits says so', async () => {

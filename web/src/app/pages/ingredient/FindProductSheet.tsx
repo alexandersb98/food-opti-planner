@@ -8,6 +8,7 @@ import { Field } from '../../ui/field/Field'
 import { Sheet } from '../../ui/sheet/Sheet'
 import {
   acceptCall,
+  acceptStored,
   Accepting,
   AcceptQuestions,
   NO_QUESTIONS,
@@ -114,13 +115,13 @@ function Finder({
   async function accept(hit: ProductHit, answers: AcceptAnswers) {
     if (busy) return
     setTried({ hit, failure: null })
-    const failure = await write(() => acceptCall(ingredient, hit, answers))
+    const failure = await write(() => acceptCall(ingredient, hit, answers), { stored: acceptStored(hit, answers) })
     if (failure === undefined) return
     if (failure === null) {
       toast(t('products.nowAccepted', { name: hit.name }))
       if (here.current) onClose()
     } else if (here.current) {
-      setTried({ hit, failure })
+      setTried({ hit, failure: failure === 'gone' ? 'changed' : failure })
     } else {
       toast(t('products.failure.accept', { name: hit.name })) // the sheet was left meanwhile
     }

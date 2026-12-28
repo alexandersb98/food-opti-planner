@@ -1,5 +1,7 @@
 import { conversionRefusal, fieldErrors } from '../../../api/errors'
 import type { Attribute, Ingredient, IngredientFields, Tag } from '../../../api/types'
+import { fraction, same, times } from '../../../fractions'
+import type { Ratio } from '../../../lineUnits'
 import { typedNumber } from '../../../numbers'
 import type { Translate } from '../../../translator'
 import { preferencesStore, preferredUnit } from '../../stores/preferences'
@@ -44,25 +46,34 @@ export function startDraft(ingredient: Ingredient | null, initialName: string | 
   return { name: initialName ?? '', unit, basis: '100', values: {}, tagIds: new Set() } // a mass unit: per 100
 }
 
-/** The draft once the stored ingredient has become `after`: each field that is
- * as it was in `before` takes the new one, and an edited field stays as typed.
- * The unit and the basis go together, as the values are typed for both. */
-export function followStored(draft: Draft, before: Ingredient | null, after: Ingredient): Draft {
+/** The draft once the stored ingredient has become `after`: what is as it was
+ * in `before` follows, and what was edited stays as typed. Values are right
+ * only for the unit and basis they were typed for. So when the stored ones are
+ * another amount than the draft's, and a value or the measure was edited, the
+ * measure and all values stay as they are here. */
+export function followStored(draft: Draft, before: Ingredient | null, after: Ingredient, ratio: Ratio): Draft {
   const old = startDraft(before, undefined)
   const now = startDraft(after, undefined)
-  const measured = draft.unit === old.unit && draft.basis === old.basis ? now : draft
-  const values = { ...draft.values }
-  for (const id of Object.keys({ ...old.values, ...now.values }).map(Number)) {
-    if ((draft.values[id] ?? '') === (old.values[id] ?? '')) values[id] = now.values[id]
-  }
+  const ids = Object.keys({ ...draft.values, ...old.values, ...now.values }).map(Number)
+  const edited = (id: number) => (draft.values[id] ?? '') !== (old.values[id] ?? '')
+  const measureEdited = draft.unit !== old.unit || draft.basis !== old.basis
   const sameTags = draft.tagIds.size === old.tagIds.size && [...draft.tagIds].every((id) => old.tagIds.has(id))
-  return {
+  const next: Draft = {
+    ...draft,
     name: draft.name === old.name ? now.name : draft.name,
-    unit: measured.unit,
-    basis: measured.basis,
-    values,
     tagIds: sameTags ? now.tagIds : draft.tagIds,
   }
+  if ((measureEdited || ids.some(edited)) && !sameAmount(draft, now, ratio)) return next
+  const values = Object.fromEntries(ids.map((id) => [id, edited(id) ? draft.values[id] : now.values[id]]))
+  return { ...next, ...(measureEdited ? {} : { unit: now.unit, basis: now.basis }), values }
+}
+
+/** Whether two measures are the same amount: 100 g and 0.1 kg. */
+function sameAmount(a: Pick<Draft, 'unit' | 'basis'>, b: Pick<Draft, 'unit' | 'basis'>, ratio: Ratio): boolean {
+  if (a.unit === b.unit && a.basis === b.basis) return true
+  const step = ratio(a.unit, b.unit)
+  const [from, to] = [typedNumber(a.basis), typedNumber(b.basis)]
+  return step !== null && from !== null && to !== null && same(times(fraction(from), step), fraction(to))
 }
 
 /** Whether any field is marked (a failed save alone is not). */

@@ -41,6 +41,8 @@
 .prod-unit > span { min-width: 0; overflow-wrap: anywhere; }
 .prod-actions { display: flex; flex-wrap: wrap; gap: 0 var(--s5); }
 .prod-find-button { margin-top: var(--s1); }
+.prod-find-wait { min-height: var(--touch); margin-top: var(--s1); }
+.prod-gone { margin: 0 0 var(--s3); }
 
 .prod-suggested { margin-top: var(--s5); }
 .prod-suggested-title { font-size: var(--fs-lead); line-height: var(--lh-lead); }

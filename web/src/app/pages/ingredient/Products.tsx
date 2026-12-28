@@ -2,7 +2,7 @@ import { useEffect, useId, useMemo, useRef, useState, type RefObject } from 'rea
 import { api } from '../../../api/client'
 import type { Attribute, Ingredient, IngredientProduct } from '../../../api/types'
 import { shortDay } from '../../../dates'
-import { priceUse, unitToAsk } from '../../../products'
+import { isAccepted, priceUse, unitToAsk } from '../../../products'
 import { useStoreConfigured } from '../../hooks/useStoreConfigured'
 import { useUnits } from '../../hooks/useUnits'
 import { useLocale, useT } from '../../i18n/i18n'
@@ -10,6 +10,7 @@ import { toast } from '../../shell/toast'
 import { Button } from '../../ui/button/Button'
 import {
   acceptCall,
+  acceptStored,
   Accepting,
   AcceptSheet,
   NO_QUESTIONS,
@@ -22,7 +23,7 @@ import { ProductConversion } from './ProductConversion'
 import { ProductFacts, ProductName } from './ProductFacts'
 import { RemoveProduct } from './RemoveProduct'
 import { SectionHead } from './SectionHead'
-import { useProductWrite, type ProductHost, type WriteFailure } from './useProductWrite'
+import { useProductWrite, type Aftermath, type ProductHost, type WriteFailure } from './useProductWrite'
 import './products.css'
 
 type Opened =
@@ -51,7 +52,10 @@ export function Products({
   // The last sheet opened stays drawn, closed, while it slides away.
   const [sheet, setSheet] = useState<{ opened: Opened; open: boolean; count: number } | null>(null)
   const [tried, setTried] = useState<{ id: number; failure: WriteFailure | null } | null>(null)
-  // The product whose link takes the focus when the button pressed is gone.
+  // The name of a product that was gone when it was to be changed.
+  const [gone, setGone] = useState<string | null>(null)
+  // The product whose link takes the focus when the button pressed is gone,
+  // or the section's head when the whole row is.
   const [focusOn, setFocusOn] = useState<{ id: number } | null>(null)
   const sectionRef = useRef<HTMLElement>(null)
   const findRef = useRef<HTMLButtonElement>(null)
@@ -69,7 +73,7 @@ export function Products({
   )
 
   useEffect(() => {
-    if (focusOn) linkOf(sectionRef.current, focusOn.id)?.focus()
+    if (focusOn) (linkOf(sectionRef.current, focusOn.id) ?? headRef.current)?.focus()
   }, [focusOn])
 
   const accepted = ingredient.products.filter((p) => p.status === 'accepted')
@@ -77,6 +81,7 @@ export function Products({
   const opened = sheet?.opened
   const show = (next: Opened) => {
     setTried(null)
+    setGone(null)
     returnTo.current = null
     setSheet((last) => ({ opened: next, open: true, count: (last?.count ?? 0) + 1 }))
   }
@@ -86,12 +91,27 @@ export function Products({
   const close = () => setSheet((last) => (last && last.count === count ? { ...last, open: false } : last))
   const isOpen = (name: Opened['sheet']) => sheet?.open === true && opened?.sheet === name
 
+  /** The product a change was about is gone: its row, and what was open
+   * about it, give way to a word at the section's head. */
+  function tellGone(product: IngredientProduct) {
+    setTried(null)
+    setGone(product.name)
+    returnTo.current = () => headRef.current
+    setFocusOn({ id: product.product_id })
+    close()
+  }
+
   /** Makes a change from a product's row; true once it is stored. */
-  async function change(product: IngredientProduct, call: Parameters<typeof write>[0], done: string) {
+  async function change(product: IngredientProduct, call: Parameters<typeof write>[0], done: string, after: Aftermath) {
     if (busy) return false
+    setGone(null)
     setTried({ id: product.product_id, failure: null })
-    const failure = await write(call)
+    const failure = await write(call, after)
     if (failure === undefined) return false
+    if (failure === 'gone') {
+      tellGone(product)
+      return false
+    }
     setTried(failure ? { id: product.product_id, failure } : null)
     if (failure) return false
     toast(done)
@@ -108,11 +128,19 @@ export function Products({
           body: { make_default: true },
         }),
       t('products.nowDefault', { name: product.name }),
+      {
+        stored: (now) => now.products.some((p) => p.product_id === product.product_id && p.is_default),
+        exists: isAccepted(product.product_id),
+      },
     )
 
   async function accept(product: IngredientProduct, answers: AcceptAnswers) {
     const done = t('products.nowAccepted', { name: product.name })
-    if (!(await change(product, () => acceptCall(ingredient, product, answers), done))) return
+    const after: Aftermath = {
+      stored: acceptStored(product, answers),
+      exists: (now) => now.products.some((p) => p.product_id === product.product_id),
+    }
+    if (!(await change(product, () => acceptCall(ingredient, product, answers), done, after))) return
     returnTo.current = () => linkOf(sectionRef.current, product.product_id)
     close()
   }
@@ -133,6 +161,11 @@ export function Products({
           {t('products.title')}
         </SectionHead>
       </div>
+      {gone === null ? null : (
+        <p className="prod-alert prod-gone" role="alert">
+          {t('products.gone', { name: gone })}
+        </p>
+      )}
       {accepted.length === 0 ? (
         <p className="ingredient-note">{t('products.empty')}</p>
       ) : (
@@ -179,6 +212,8 @@ export function Products({
 
       {storeOn === false ? (
         <p className="ingredient-note prod-off">{t('products.off')}</p>
+      ) : storeOn === null ? (
+        <div className="prod-find-wait" />
       ) : (
         <Button ref={findRef} variant="text" className="prod-find-button" onClick={() => show({ sheet: 'find' })}>
           {t('products.find')}
@@ -198,7 +233,7 @@ export function Products({
                   <ProductName product={product} />
                   <ProductFacts product={product} />
                 </div>
-                {storeOn === false ? null : (
+                {!storeOn ? null : (
                   <Button
                     small
                     aria-label={t('products.acceptOf', { name: product.name })}
@@ -246,6 +281,7 @@ export function Products({
             returnTo.current = () => linkOf(sectionRef.current, opened.product.product_id)
             close()
           }}
+          onGone={() => tellGone(opened.product)}
           ingredient={ingredient}
           product={ingredient.products.find((p) => p.product_id === opened.product.product_id) ?? opened.product}
           unit={opened.unit}
@@ -263,6 +299,7 @@ export function Products({
             returnTo.current = () => findRef.current ?? headRef.current
             close()
           }}
+          onGone={() => tellGone(opened.product)}
           finalFocus={finalFocus}
           ingredient={ingredient}
           product={opened.product}
@@ -323,12 +360,16 @@ function Units({
       ) : null}
       {use?.kind === 'piece' ? (
         <p className="prod-unit">
-          <span>{t('products.piece', { unit: use.unit, factor: use.factor, own })}</span>{' '}
+          <span>
+            {use.own
+              ? t('products.pieceIsOwn')
+              : `${t('products.piece', { unit: use.unit, factor: use.factor, own })} ${t('products.pieceMeans')}`}
+          </span>{' '}
           {use.fix && !conversion ? (
             <Button
               variant="text-plain"
               aria-label={t('products.correctOf', { name: product.name })}
-              onClick={() => onConvert(use.fix!)}
+              onClick={() => onConvert(unitToAsk(units, use.fix!, own))}
             >
               {t('products.correct')}
             </Button>

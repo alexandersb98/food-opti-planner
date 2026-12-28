@@ -56,8 +56,10 @@ export type PriceUse =
   | { kind: 'unusable'; unit: string }
   /** The price is per piece and nothing else can tell how big the store's
    * piece is: one `unit` is taken to be `factor` of the ingredient's own.
-   * `fix` is the unit a conversion on the product can correct it with. */
-  | { kind: 'piece'; unit: string; factor: string; fix: string | null }
+   * `fix` is the unit a conversion on the product can correct it with.
+   * With `own` the ingredient is itself counted in pieces, and nothing says
+   * how many the store's one holds. */
+  | { kind: 'piece'; unit: string; factor: string; fix: string | null; own: boolean }
 
 /** How the product's price reaches the ingredient's own unit, in the server's
  * order: the pack's price, then the unit price, by the catalogue and the
@@ -83,8 +85,10 @@ export function priceUse(
       const checked = units.some((u) => isMeasured(u) && lineFactor(ratio, { unit: ingredient.unit, conversions: own }, u))
       if (!isCounted(unit) || byProduct || checked) return { kind: 'fine' }
       const isOwn = same(ratio(unit, ingredient.unit), ONE)
+      // A pack of ten says that its pieces are single ones.
+      if (isOwn && unit === product.pack_unit && Number(product.pack_amount) !== 1) return { kind: 'fine' }
       const factor = isOwn ? '1' : conversions.find((c) => same(ratio(unit, c.unit), ONE))!.factor
-      return { kind: 'piece', unit, factor, fix: isOwn ? (units.find(isMeasured) ?? null) : unit }
+      return { kind: 'piece', unit, factor, fix: isOwn ? (units.find(isMeasured) ?? null) : unit, own: isOwn }
     }
   }
   return { kind: 'unusable', unit: units[0] ?? '' }
@@ -110,4 +114,10 @@ export function unitToAsk({ findUnit }: Pick<Units, 'findUnit'>, unit: string, o
 /** The ingredient's product whose values count, if any. */
 export function defaultProduct(ingredient: Pick<Ingredient, 'products'>): IngredientProduct | undefined {
   return ingredient.products.find((product) => product.is_default)
+}
+
+/** Whether the ingredient has the product as an accepted one. */
+export function isAccepted(productId: number) {
+  return ({ products }: Pick<Ingredient, 'products'>): boolean =>
+    products.some((p) => p.product_id === productId && p.status === 'accepted')
 }
