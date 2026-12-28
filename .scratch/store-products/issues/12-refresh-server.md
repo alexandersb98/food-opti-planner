@@ -32,7 +32,7 @@ Status: done
 - A product already marked as removed that is still gone changes nothing but `fetched_at`. Without that a forced run would never end.
 - The products due are taken in random order. Ten that never read, or one that always times out, end a run; in a fixed order every later run would end at the same place, and the rest would never be refreshed.
 - Each page is stored before the next is fetched, so whatever ends a call keeps the pages before it. An unexpected error in the reader counts as a page that can't be read.
-- **A changed site.** Products the store no longer has are marked once a page of the same call was read, or at the call's end if fewer than 5 (`ALL_GONE`) wait. Else none is marked or searched again, they stay in `remaining`, and `stopped` is `unreadable`, also if the store then went down. Pages that can't be read prove nothing, and products marked before don't count.
+- **A changed site.** Products the store no longer has are marked once a page of the same call was read, or at the call's end if fewer than 5 (`ALL_GONE`) pages were gone or unreadable. Else none is marked or searched again, they stay in `remaining`, and `stopped` is `unreadable`, also if the store then went down. Products marked before don't count.
 - No page is started after 240 seconds in a call (`MAX_SECONDS`); the rest stays in `remaining` with `stopped` null.
 - A product whose page an accept read after the refresh was told it is gone is not marked.
 - A cutoff in the future counts as now, and one without a zone is refused (422). With a cutoff, `force` has no effect.
