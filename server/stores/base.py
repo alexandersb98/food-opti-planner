@@ -24,10 +24,13 @@ class StoreColumn:
 
 # The key of Mathem's row in the data sources, and of its products.
 MATHEM_KEY = "mathem"
+# The column of a store that is the product's price, which is on the product
+# itself; the others are its nutrition.
+PRICE_KEY = "price"
 
 # Nutrition is per 100 g or 100 ml (`ProductPage.nutrition_basis`).
 MATHEM_COLUMNS = (
-    StoreColumn("price", "Price", "kr"),
+    StoreColumn(PRICE_KEY, "Price", "kr"),
     StoreColumn("energy_kj", "Energy", "kJ"),
     StoreColumn("energy_kcal", "Energy", "kcal"),
     StoreColumn("fat", "Fat", "g"),

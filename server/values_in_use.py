@@ -1,0 +1,168 @@
+"""Which value of an ingredient counts (store products spec, "The value rule in
+detail"): for each attribute on its own, the default product's, else the
+ingredient's own (generic), else none (missing). The one place that decides;
+recipe totals, the planner and the ingredient API all ask it. Values are exact
+fractions per one of the ingredient's own unit. No FastAPI."""
+
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from decimal import Decimal
+from fractions import Fraction
+from typing import Literal
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from . import line_units, models, units
+from .stores.base import PRICE_KEY
+
+Origin = Literal["product", "generic", "missing"]
+
+# A product's nutrition is per this many of its `nutrition_basis`.
+NUTRITION_PER = 100
+
+
+@dataclass(frozen=True)
+class Problem:
+    """The default product has a value, but nothing converts it: `from_unit` is
+    the product's unit (for a price the pack's, or the unit price's when the
+    pack's size is unknown, or "" when both are), `to_unit` the one it doesn't
+    convert to, the ingredient's own."""
+
+    from_unit: str
+    to_unit: str
+
+
+@dataclass(frozen=True)
+class ValueInUse:
+    per_unit: Fraction | None  # per one of the ingredient's own unit; None: missing
+    origin: Origin
+    problem: Problem | None = None
+
+
+@dataclass(frozen=True)
+class StoreColumn:
+    """The column of a store that fills an attribute."""
+
+    id: int
+    unit: str
+    is_price: bool
+
+
+class ValueRule:
+    """`columns` are the stores' mapped columns, by store key and attribute id.
+    Without any, every value is the ingredient's own. Once loaded the rule
+    reads only the rows it is given: load ingredients with
+    `queries.with_product`, or each asks the database for its product."""
+
+    def __init__(self, columns: Mapping[tuple[str, int], StoreColumn] | None = None):
+        self._columns = dict(columns or {})
+        self._prices = {attribute_id for (_, attribute_id), column in self._columns.items() if column.is_price}
+
+    @classmethod
+    def load(cls, db: Session) -> "ValueRule":
+        rows = db.execute(
+            select(
+                models.DataSource.key, models.SourceColumn.attribute_id,
+                models.SourceColumn.id, models.SourceColumn.key, models.SourceColumn.unit,
+            )
+            .join(models.DataSource, models.DataSource.id == models.SourceColumn.source_id)
+            .where(
+                models.DataSource.kind == "store",
+                models.SourceColumn.attribute_id.is_not(None),
+                models.SourceColumn.withdrawn.is_(False),
+            )
+        )
+        return cls(
+            {
+                (store, attribute_id): StoreColumn(column_id, unit, key == PRICE_KEY)
+                for store, attribute_id, column_id, key, unit in rows
+            }
+        )
+
+    def is_price(self, attribute: models.Attribute) -> bool:
+        """Whether a store's price fills the attribute."""
+        return attribute.id in self._prices
+
+    def value(self, ingredient: models.Ingredient, attribute: models.Attribute) -> ValueInUse:
+        return self.values(ingredient, [attribute])[attribute.id]
+
+    def values(
+        self, ingredient: models.Ingredient, attributes: Iterable[models.Attribute]
+    ) -> dict[int, ValueInUse]:
+        """The value in use of each attribute, by its id."""
+        own = {v.attribute_id: v.value for v in ingredient.values}
+        match = ingredient.default_match
+        nutrition = {} if match is None else {v.column_id: v.value for v in match.product.values}
+        found = {}
+        for attribute in attributes:
+            column = None if match is None else self._columns.get((match.product.store, attribute.id))
+            answer = None
+            if match is not None and column is not None:
+                answer = _product_value(ingredient, attribute, match, column, nutrition)
+            if isinstance(answer, Fraction):
+                found[attribute.id] = ValueInUse(answer, "product")
+                continue
+            typed = own.get(attribute.id)
+            if typed is None:  # no row, or a blank one
+                found[attribute.id] = ValueInUse(None, "missing", answer)
+            else:
+                found[attribute.id] = ValueInUse(Fraction(typed) / Fraction(ingredient.basis), "generic", answer)
+        return found
+
+
+def _product_value(
+    ingredient: models.Ingredient,
+    attribute: models.Attribute,
+    match: models.ProductMatch,
+    column: StoreColumn,
+    nutrition: Mapping[int, Decimal],
+) -> Fraction | Problem | None:
+    """The product's value for the attribute per one of the ingredient's own
+    unit, why it can't be used, or None when the product has none."""
+    to_attribute = units.ratio(column.unit, attribute.unit)
+    if to_attribute is None:
+        # A mapping always converts, so only a changed unit catalogue does this.
+        return Problem(column.unit, attribute.unit)
+    if column.is_price:
+        found = _price(ingredient, match)
+    else:
+        found = _nutrition(ingredient, match, nutrition.get(column.id))
+    return found * to_attribute if isinstance(found, Fraction) else found
+
+
+def _nutrition(
+    ingredient: models.Ingredient, match: models.ProductMatch, value: Decimal | None
+) -> Fraction | Problem | None:
+    basis = match.product.nutrition_basis
+    if value is None or basis is None:
+        return None
+    factor = _factor(ingredient, match, basis)
+    return Problem(basis, ingredient.unit) if factor is None else Fraction(value) / (NUTRITION_PER * factor)
+
+
+def _price(ingredient: models.Ingredient, match: models.ProductMatch) -> Fraction | Problem:
+    """Any price that converts is used: the pack's first, else the unit price."""
+    product = match.product
+    if product.pack_unit and product.pack_amount:
+        factor = _factor(ingredient, match, product.pack_unit)
+        if factor is not None:
+            return Fraction(product.price) / (Fraction(product.pack_amount) * factor)
+    if product.unit_price is not None and product.unit_price_unit:
+        factor = _factor(ingredient, match, product.unit_price_unit)
+        if factor is not None:
+            return Fraction(product.unit_price) / factor
+    return Problem(product.pack_unit or product.unit_price_unit or "", ingredient.unit)
+
+
+def _factor(ingredient: models.Ingredient, match: models.ProductMatch, unit: str) -> Fraction | None:
+    """How many of the ingredient's own unit one of the product's `unit`
+    makes, or None. The match's conversion comes before the ingredient's own,
+    and replaces those it converts with: a product with "1 l = 900 g" must not
+    use the ingredient's "1 ml = 1 g" for its nutrition per 100 ml."""
+    conversions = [(c.unit, c.factor) for c in ingredient.conversions]
+    if match.conversion_unit is not None and match.conversion_factor is not None:
+        own = match.conversion_unit
+        conversions = [(own, match.conversion_factor)] + [c for c in conversions if units.ratio(c[0], own) is None]
+    found = line_units.route(unit, ingredient.unit, conversions)
+    return None if found is None else found.factor
