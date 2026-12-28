@@ -69,7 +69,9 @@ def plan_result(db: Session, plan_id: int) -> models.PlanResult | None:
     """A plan result with everything its response needs, or None."""
     query = select(models.PlanResult).options(
         selectinload(models.PlanResult.attributes),
-        selectinload(models.PlanResult.meals).selectinload(models.PlanResultMeal.items),
+        selectinload(models.PlanResult.meals)
+        .selectinload(models.PlanResultMeal.items)
+        .selectinload(models.PlanResultMealItem.marks),
         selectinload(models.PlanResult.totals),
         selectinload(models.PlanResult.goals).selectinload(models.PlanResultGoal.misses),
     )

@@ -1917,6 +1917,8 @@ export interface components {
         ResultAttribute: {
             /** Decimals */
             decimals: number;
+            /** Is Price */
+            is_price: boolean;
             /** Name */
             name: string;
             /** Unit */
@@ -1946,15 +1948,39 @@ export interface components {
         };
         /**
          * ResultItem
-         * @description An ingredient scaled to the meal's portion, in its unit.
+         * @description An ingredient scaled to the meal's portion, in its unit. `product` is
+         *     the name of the product it was, None without one. A plan from before
+         *     products has neither `product` nor `marks` on any item.
          */
         ResultItem: {
             /** Amount */
             amount: string;
             /** Ingredient */
             ingredient: string;
+            /** Marks */
+            marks: components["schemas"]["ResultMark"][];
+            /** Product */
+            product: string | null;
             /** Unit */
             unit: string;
+        };
+        /**
+         * ResultMark
+         * @description A value of an item that did not come from a product when the plan was
+         *     made: generic, with what it added to the meal (to 6 decimals), or missing,
+         *     with None, which counted as 0. `attribute` is an index into the plan's
+         *     `attributes`.
+         */
+        ResultMark: {
+            /** Attribute */
+            attribute: number;
+            /** Contribution */
+            contribution: string | null;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "generic" | "missing";
         };
         /**
          * ResultMeal

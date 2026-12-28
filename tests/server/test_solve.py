@@ -40,9 +40,21 @@ def porridge_meal(energy: str, protein: str, name: str = "Breakfast") -> dict:
         "portion": "1.5",
         "totals": [energy, protein],
         "items": [
-            {"ingredient": "Oats", "unit": "g", "amount": "90"},
+            {
+                "ingredient": "Oats", "unit": "g", "amount": "90", "product": None,
+                "marks": [
+                    {"attribute": 0, "origin": "generic", "contribution": "350.1"},
+                    {"attribute": 1, "origin": "generic", "contribution": "15.21"},
+                ],
+            },
             # 0.333333 x 1.5 = 0.4999995, rounded to 6 decimals.
-            {"ingredient": "Milk", "unit": "l", "amount": "0.5"},
+            {
+                "ingredient": "Milk", "unit": "l", "amount": "0.5", "product": None,
+                "marks": [
+                    {"attribute": 0, "origin": "generic", "contribution": "319.99968"},
+                    {"attribute": 1, "origin": "missing", "contribution": None},
+                ],
+            },
         ],
     }
 
@@ -61,8 +73,8 @@ def test_a_plan_is_stored_as_the_unsaved_plan_and_answered_in_full(client, porri
     }
     assert (plan["goals"], plan["misses"]) == ([], [])
     assert plan["attributes"] == [
-        {"name": "Energy", "unit": "kcal", "decimals": 0},
-        {"name": "Protein", "unit": "g", "decimals": 1},
+        {"name": "Energy", "unit": "kcal", "decimals": 0, "is_price": False},
+        {"name": "Protein", "unit": "g", "decimals": 1, "is_price": False},
     ]
     # The library counts a portion as 447 kcal and 10.1 g (the recipe's
     # totals at 1x, rounded), so 1.5 portions are 670.5 kcal and 15.15 g.
