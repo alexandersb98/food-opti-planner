@@ -83,6 +83,24 @@
       "values_in_use": [
         {"attribute_id": 1, "origin": "generic", "num": "1", "den": "20", "value": "5", "problem": {"from_unit": "st", "to_unit": "g"}}
       ]
+    },
+    {
+      "id": 9, "name": "Onion, by the bag", "unit": "g", "basis": "100",
+      "values": [],
+      "conversions": [{"unit": "st", "factor": "60"}],
+      "product": {"price": "20", "pack_amount": "1", "pack_unit": "st", "unit_price": "20", "unit_price_unit": "kg", "nutrition_basis": "g", "nutrition": {}, "conversion": null},
+      "values_in_use": [
+        {"attribute_id": 1, "origin": "product", "num": "1", "den": "50", "value": "2", "problem": null}
+      ]
+    },
+    {
+      "id": 10, "name": "Pepper, 150 g each", "unit": "g", "basis": "100",
+      "values": [],
+      "conversions": [{"unit": "st", "factor": "150"}],
+      "product": {"price": "9.9", "pack_amount": "1", "pack_unit": "st", "unit_price": "40", "unit_price_unit": "kg", "nutrition_basis": "g", "nutrition": {}, "conversion": null},
+      "values_in_use": [
+        {"attribute_id": 1, "origin": "product", "num": "1", "den": "25", "value": "4", "problem": null}
+      ]
     }
   ],
   "recipes": [
@@ -197,6 +215,33 @@
         {"attribute_id": 2, "value": "3.3", "generic": "0", "generic_ingredient_ids": [5], "missing_ingredient_ids": [6, 8]},
         {"attribute_id": 3, "value": "8", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": [6, 3, 5, 8, 2, 7]},
         {"attribute_id": 4, "value": "0.364", "generic": "0.364", "generic_ingredient_ids": [1], "missing_ingredient_ids": [6, 3, 5, 8, 2, 7]}
+      ]
+    },
+    {
+      "name": "a bag sold as 1 st at 20 kr/kg is not one onion: 200 g is 4 kr",
+      "servings": 1,
+      "lines": [
+        {"ingredient_id": 9, "amount": "200", "unit": ""}
+      ],
+      "totals": [
+        {"attribute_id": 1, "value": "4", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": []},
+        {"attribute_id": 2, "value": "0", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": [9]},
+        {"attribute_id": 3, "value": "0", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": [9]},
+        {"attribute_id": 4, "value": "0", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": [9]}
+      ]
+    },
+    {
+      "name": "a pepper of 150 g at 9.90 kr or 40 kr/kg: 200 g is 8 kr, and one more is 6 kr",
+      "servings": 1,
+      "lines": [
+        {"ingredient_id": 10, "amount": "200", "unit": ""},
+        {"ingredient_id": 10, "amount": "1", "unit": "st"}
+      ],
+      "totals": [
+        {"attribute_id": 1, "value": "14", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": []},
+        {"attribute_id": 2, "value": "0", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": [10]},
+        {"attribute_id": 3, "value": "0", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": [10]},
+        {"attribute_id": 4, "value": "0", "generic": "0", "generic_ingredient_ids": [], "missing_ingredient_ids": [10]}
       ]
     }
   ]

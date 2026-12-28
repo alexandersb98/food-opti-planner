@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { api } from '../../../api/client'
 import type { Attribute, Conversion, Ingredient, Tag } from '../../../api/types'
 import { loadAll } from '../../../load'
-import { freshIngredient } from '../../freshIngredient'
+import { useFreshIngredient } from '../../hooks/useFreshIngredient'
 import { useLoad } from '../../hooks/useLoad'
 import { useUnits } from '../../hooks/useUnits'
 import { useT } from '../../i18n/i18n'
@@ -99,6 +99,7 @@ function IngredientEditor({
   const { units, basisFor: catalogueBasis } = useUnits()
   const [confirm, confirmSheet] = useConfirm()
   const [checkUnitChange, unitChangeSheet] = useIngredientUnitChange()
+  const { refresh, state: refreshed } = useFreshIngredient()
   const ids = useId()
   const formRef = useRef<HTMLFormElement>(null)
 
@@ -143,8 +144,8 @@ function IngredientEditor({
   function changeConversions(list: Conversion[]) {
     if (!stored) return
     setStored((s) => (s ? { ...s, conversions: list } : s))
-    void freshIngredient(stored.id).then(
-      (fresh) => fresh && setStored((s) => (s?.conversions === list ? { ...s, values_in_use: fresh.values_in_use } : s)),
+    void refresh(stored.id, (fresh) =>
+      setStored((s) => (s?.conversions === list ? { ...s, values_in_use: fresh.values_in_use } : s)),
     )
   }
 
@@ -276,7 +277,12 @@ function IngredientEditor({
 
   // The conversions (ticket 30 lists them for a saved ingredient on this line;
   // a new one in a sheet leaves them out).
-  const conversions: ReactNode = stored ? <Conversions ingredient={stored} onChange={changeConversions} /> : inSheet ? null : <p className="ingredient-note">{t('conversions.saveFirst')}</p>
+  const conversions: ReactNode = stored ? (
+    <>
+      <Conversions ingredient={stored} onChange={changeConversions} />
+      <LoadState of={refreshed} message={t('conversions.refreshFailed')} />
+    </>
+  ) : inSheet ? null : <p className="ingredient-note">{t('conversions.saveFirst')}</p>
 
   const basisId = `${ids}-basis`
   const basisErrorId = `${ids}-basis-error`

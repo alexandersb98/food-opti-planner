@@ -143,6 +143,24 @@ PRICES = {
     "the unit price, as the pack doesn't convert": ("g", ("1", "st"), ("40", "kg"), [], None, "0.04"),
     "the unit price, as the pack's size is unknown": ("g", None, ("40", "kg"), [], None, "0.04"),
     "the unit price, as the pack is of nothing": ("g", ("0", "g"), ("40", "kg"), [], None, "0.04"),
+    # The ingredient's own "1 st" may be another piece than the product's (one
+    # onion, not a bag), so a price that needs no such guess comes first.
+    "the unit price before the pack by the ingredient's conversion": (
+        "g", ("1", "st"), ("40", "kg"), [("st", "150")], None, "0.04",
+    ),
+    "the pack by the match's conversion before the unit price": (
+        "g", ("1", "st"), ("99", "kg"), [("st", "1")], ("st", "150"), "0.08",
+    ),
+    "the unit price by the match's conversion before the pack": (
+        "g", ("1", "st"), ("40", "l"), [("st", "150")], ("l", "1000"), "0.04",
+    ),
+    "the pack before the unit price, both by the ingredient's conversions": (
+        "g", ("1", "st"), ("40", "l"), [("l", "1000"), ("st", "150")], None, "0.08",
+    ),
+    "the unit price by the ingredient's conversion, as the last way": (
+        "g", ("1", "st"), ("40", "l"), [("l", "1000")], None, "0.04",
+    ),
+    "the pack directly for an ingredient in pieces": ("st", ("6", "st"), ("40", "kg"), [("kg", "10")], None, "2"),
     "a price that is a third": ("g", ("900", "g"), None, [], None, Fraction(1, 75)),
 }
 
@@ -165,6 +183,11 @@ def test_the_packs_price_is_used_if_it_converts_else_the_unit_price(unit, pack, 
         (("1", "st"), ("40", "l"), "st"),
         (None, ("40", "l"), "l"),
         (None, None, ""),  # nothing says what the price is for
+        # A pack of unknown size has no price per its unit to convert.
+        ((None, "st"), ("40", "l"), "l"),
+        (("0", "st"), ("40", "l"), "l"),
+        ((None, "st"), None, ""),
+        (("0", "st"), None, ""),
     ],
 )
 def test_a_price_that_does_not_convert_falls_through_and_says_why(pack, unit_price, from_unit):
@@ -186,6 +209,13 @@ def test_the_specs_examples():
     assert 150 * RULE.value(onion, COST).per_unit == Fraction("2.9625")
     pepper = ingredient(default=product(pack=("1", "st"), unit_price=("40", "kg")))
     assert 200 * RULE.value(pepper, COST).per_unit == 8
+
+
+def test_a_bag_sold_by_the_piece_does_not_cost_as_much_as_one_onion():
+    bag = product(price="20", pack=("1", "st"), unit_price=("20", "kg"))
+    assert 200 * RULE.value(ingredient(conversions=[("st", "60")], default=bag), COST).per_unit == 4
+    pepper = product(price="9.90", pack=("1", "st"), unit_price=("40", "kg"))
+    assert 200 * RULE.value(ingredient(conversions=[("st", "150")], default=pepper), COST).per_unit == 8
 
 
 def test_the_attribute_a_stores_price_fills_is_a_price():

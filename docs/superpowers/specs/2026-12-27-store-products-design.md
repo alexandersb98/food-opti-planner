@@ -139,11 +139,19 @@ unit, and its origin (`product`, `generic` or `missing`).
 - **If the units don't convert,** the product's value can't be used, and the rule
   falls through to the generic value. The ingredient's page says why and offers
   the conversion that would fix it.
-- **Cost** uses whichever price converts to the ingredient's own unit: pack price ÷
-  pack size first, else the unit price. A pepper sold as "1 st" at 40 kr/kg costs
-  8 kr for 200 g. The ingredient is unpriced only when neither converts (agreed
-  2026-12-28). The price is the current one, so an ordinary sale counts and multi-buy
-  offers don't.
+- **Cost** uses whichever price converts to the ingredient's own unit. A pepper
+  sold as "1 st" at 40 kr/kg costs 8 kr for 200 g. The ingredient is unpriced
+  only when no price converts (agreed 2026-12-28). The price is the current one,
+  so an ordinary sale counts and multi-buy offers don't. The first of these that
+  converts is used (order refined 2026-12-28, after the review of ticket 06):
+  1. pack price ÷ pack size, by the unit catalogue or the match's conversion;
+  2. the unit price, by the same;
+  3. pack price ÷ pack size, by the ingredient's own conversions;
+  4. the unit price, by the ingredient's own conversions.
+
+  The ingredient's own conversions come last because its "1 st" may be another
+  piece than the store's: with "1 st = 60 g" (one onion), a bag sold as "1 st"
+  for 20 kr, 20 kr/kg, must cost 4 kr for 200 g, not 66.67 kr.
 - **A conversion accepted with a product belongs to that match,** and is used only
   for that product's values, where it wins over the ingredient's own. Mathem's
   "st" can be a whole bag, and must not redefine "1 st" in recipes.

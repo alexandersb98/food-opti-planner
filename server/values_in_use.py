@@ -26,7 +26,7 @@ NUTRITION_PER = 100
 class Problem:
     """The default product has a value, but nothing converts it: `from_unit` is
     the product's unit (for a price the pack's, or the unit price's when the
-    pack's size is unknown, or "" when both are), `to_unit` the one it doesn't
+    pack's size is unknown, or "" when there is neither), `to_unit` the one it doesn't
     convert to, the ingredient's own."""
 
     from_unit: str
@@ -142,27 +142,35 @@ def _nutrition(
 
 
 def _price(ingredient: models.Ingredient, match: models.ProductMatch) -> Fraction | Problem:
-    """Any price that converts is used: the pack's first, else the unit price."""
+    """Any price that converts is used, the pack's before the unit price. But
+    first both without the ingredient's own conversions: its "1 st = 60 g" is
+    one onion, and the store's "1 st" may be a whole bag."""
     product = match.product
-    if product.pack_unit and product.pack_amount:
-        factor = _factor(ingredient, match, product.pack_unit)
-        if factor is not None:
-            return Fraction(product.price) / (Fraction(product.pack_amount) * factor)
+    prices = []  # each per one of a unit; a pack of unknown size has none
+    if product.pack_amount and product.pack_unit:
+        prices.append((Fraction(product.price) / Fraction(product.pack_amount), product.pack_unit))
     if product.unit_price is not None and product.unit_price_unit:
-        factor = _factor(ingredient, match, product.unit_price_unit)
-        if factor is not None:
-            return Fraction(product.unit_price) / factor
-    return Problem(product.pack_unit or product.unit_price_unit or "", ingredient.unit)
+        prices.append((Fraction(product.unit_price), product.unit_price_unit))
+    for own_conversions in (False, True):
+        for price, unit in prices:
+            factor = _factor(ingredient, match, unit, own_conversions)
+            if factor is not None:
+                return price / factor
+    return Problem(prices[0][1] if prices else "", ingredient.unit)
 
 
-def _factor(ingredient: models.Ingredient, match: models.ProductMatch, unit: str) -> Fraction | None:
+def _factor(
+    ingredient: models.Ingredient, match: models.ProductMatch, unit: str, own_conversions: bool = True
+) -> Fraction | None:
     """How many of the ingredient's own unit one of the product's `unit`
-    makes, or None. The match's conversion comes before the ingredient's own,
-    and replaces those it converts with: a product with "1 l = 900 g" must not
-    use the ingredient's "1 ml = 1 g" for its nutrition per 100 ml."""
-    conversions = [(c.unit, c.factor) for c in ingredient.conversions]
+    makes, or None: by the unit catalogue, the match's conversion and, with
+    `own_conversions`, the ingredient's. The match's comes before those, and
+    replaces those it converts with: a product with "1 l = 900 g" must not use
+    the ingredient's "1 ml = 1 g" for its nutrition per 100 ml."""
+    conversions = [(c.unit, c.factor) for c in ingredient.conversions] if own_conversions else []
     if match.conversion_unit is not None and match.conversion_factor is not None:
-        own = match.conversion_unit
-        conversions = [(own, match.conversion_factor)] + [c for c in conversions if units.ratio(c[0], own) is None]
+        matched = match.conversion_unit
+        others = [c for c in conversions if units.ratio(c[0], matched) is None]
+        conversions = [(matched, match.conversion_factor), *others]
     found = line_units.route(unit, ingredient.unit, conversions)
     return None if found is None else found.factor

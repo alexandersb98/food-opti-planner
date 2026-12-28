@@ -7,7 +7,7 @@ Spec: decisions 5, 6, 7 and 9; "The value rule in detail", all of it.
 - `server/values_in_use.py` as in the README's Shared interfaces. `rule.value` is pure once loaded.
 - Order for one attribute: the default product's value from the store column mapped to it, if it converts; else the ingredient's own value (a typed 0 counts); else missing.
 - Units: one route from the product's unit (g, ml, or the pack's) to the ingredient's own, by `line_units.route` with the match's conversion placed before the ingredient's own conversions. Then column unit to attribute unit.
-- Nutrition per own unit = value ÷ (100 × route factor). Price per own unit = price ÷ (pack amount × route factor from the pack's unit). If the pack size could not be read or its unit doesn't convert, unit price ÷ route factor from the unit price's unit. Only when neither converts is the product's price unusable.
+- Nutrition per own unit = value ÷ (100 × route factor). Price per own unit = price ÷ (pack amount × route factor from the pack's unit). If the pack size could not be read or its unit doesn't convert, unit price ÷ route factor from the unit price's unit. Both are first tried by the unit catalogue and the match's conversion alone, then with the ingredient's own conversions (refined 2026-12-28 after the review). Only when none converts is the product's price unusable.
 - When the default product has a value that doesn't convert, fall through and set `problem`.
 - Removed and sold-out products still count: only the match matters.
 - Users of the rule: `translate.ingredient` (so the solver), the recipe API's totals, and the ingredient API. Load matches and product values in `queries.recipes`, without a query per ingredient.
@@ -29,10 +29,12 @@ Status: done
 
 **The rule**
 - A match's conversion comes first in the route, and the ingredient's own conversions that convert with its unit are left out. Otherwise the ingredient's "1 ml = 0.5 g" would win over the match's "1 l = 1000 g" for nutrition per 100 ml, as the route takes the very same unit first.
+- **The price order** (changed after the review): pack, then unit price, without the ingredient's own conversions; then pack, then unit price, with them. Nutrition uses all conversions at once, as before.
 - When the price has no unit at all (unreadable pack size, no unit price), the `problem` has an empty `from_unit`. **For ticket 07:** no conversion helps there, so offer none.
 - Withdrawn store columns are not used, as in Livsmedelsverket's.
 - The solver gets Decimals of 28 digits, made once from the exact fraction (`translate.library_values`). `translate.ingredient` and `translate.recipe` give no values unless they are passed `values`; that is enough for tags.
 - **For ticket 09:** `solve._read` has the rule at hand before the transaction ends; `ingredient.default_match.product.name` is the product's name, loaded already.
+- **Also for ticket 09:** a plan and a recipe can show the same total with a difference of one in the last decimal. The recipe sums exact fractions, the solver 28-digit Decimals, so a sum of thirds that lands on a rounding tie can go either way. Don't test the two for equality on such values.
 - **For ticket 10:** unpriced is `rule.value(ingredient, attribute).origin == "missing"` for the attribute where `rule.is_price(attribute)`.
 - `is_price` follows the mapping: true for no attribute after Price is unmapped.
 
@@ -45,6 +47,9 @@ Status: done
 **The browser**
 - `portionTotals` and `spreadTotals` answer the API's `Total` by attribute id.
 - `web/src/test-totals.json` has the shared cases, run by `tests/server/test_recipe_totals.py` and `web/src/totals.test.ts`. The server test also checks the `values_in_use` the browser's side starts from.
-- No write needed a new line in `sharedLists.ts`: an attribute's PUT, a column's mapping, conversions and recipes invalidate the ingredients already. But a page that keeps an ingredient after a conversion is saved has old `values_in_use`, so the recipe editor and the ingredient page ask for the ingredient again (`freshIngredient`). **For ticket 07:** do the same after accepting, switching or removing a product.
-- **Known gap:** on the import review, a conversion that is accepted but not saved yet is known to the browser only. If it would make a product's value usable, or change it, the live totals show that after Save, not before.
+- No write needed a new line in `sharedLists.ts`: an attribute's PUT, a column's mapping, conversions and recipes invalidate the ingredients already. But a page that keeps an ingredient after a conversion is saved has old `values_in_use`, so the recipe editor and the ingredient page ask for the ingredient again (`useFreshIngredient`). If that fails they say that the numbers may be old, with Try again. **For ticket 07:** do the same after accepting, switching or removing a product.
+- **Known gap:** on the import review, a conversion that is accepted but not saved yet is known to the browser only, so the live totals can differ from the saved ones until Save. Two cases, checked with random ingredients and products:
+  - A price or nutrition value that no conversion reached becomes the product's: it was missing or generic before.
+  - A product's price changes to another product price: only when the unit price went through one of the ingredient's own conversions, and the new conversion reaches the pack, which comes before it. Example: an ingredient in g with "1 l = 1000 g", a product sold as "1 st" at 40 kr/l, and a new "1 st = 150 g".
+  - Nothing else changes: a price that needs none of the ingredient's own conversions stays, and so does a product's nutrition.
 - In tests, `ingredient()` in `test-data.ts` fills `values_in_use` from its `values`, and `total()` makes a recipe's total.

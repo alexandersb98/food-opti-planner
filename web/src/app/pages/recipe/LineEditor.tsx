@@ -3,11 +3,12 @@ import { createPortal } from 'react-dom'
 import type { Conversion, Ingredient } from '../../../api/types'
 import type { PendingConversion } from '../../../importReview'
 import { newKey, plainLine, type DraftLine, type DraftSection, type RecipeDraft, type RecipeErrors } from '../../../recipeDraft'
-import { freshIngredient } from '../../freshIngredient'
+import { useFreshIngredient } from '../../hooks/useFreshIngredient'
 import { useUnits } from '../../hooks/useUnits'
 import { useT } from '../../i18n/i18n'
 import { toast } from '../../shell/toast'
 import { buttonClass } from '../../ui/button/Button'
+import { LoadState } from '../../ui/loadState/LoadState'
 import { Sheet } from '../../ui/sheet/Sheet'
 import { ConversionSheet } from '../ingredient/ConversionSheet'
 import type { LineReview } from './ImportReview'
@@ -51,6 +52,7 @@ export const LineEditor = memo(function LineEditor({
 }: LineEditorProps) {
   const t = useT()
   const units = useUnits()
+  const { refresh, state: refreshed } = useFreshIngredient()
   // The sheets keep what they were opened for while they slide away.
   const [picker, setPicker] = useState({ open: false, section: sections[0]!.key })
   const [menu, setMenu] = useState({ open: false, line: 0 })
@@ -118,7 +120,7 @@ export const LineEditor = memo(function LineEditor({
     const conversions = [...ingredient.conversions.filter((c) => c.id !== saved.id), saved].sort((a, b) => a.id - b.id)
     onIngredientChanged({ ...ingredient, conversions })
     // The totals may count another value now that the unit converts.
-    void freshIngredient(ingredient.id).then((fresh) => fresh && onIngredientChanged(fresh))
+    void refresh(ingredient.id, onIngredientChanged)
     edit((draft) => lines.changeLine(draft, line, { unit: saved.unit }), { unitErrors: line })
     setUnitSheet((s) => s && { ...s, open: false })
     toast(t('recipe.conversionAdded', { unit: saved.unit, factor: saved.factor, own: ingredient.unit }))
@@ -188,6 +190,7 @@ export const LineEditor = memo(function LineEditor({
       <button type="button" className={buttonClass({ variant: 'pencil' }, 'lines-add-section')} onClick={addSection}>
         {t('recipe.addSection')}
       </button>
+      <LoadState of={refreshed} message={t('conversions.refreshFailed')} />
 
       <IngredientPicker
         open={picker.open}

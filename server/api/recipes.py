@@ -95,7 +95,8 @@ class RecipeFields(RecipeBase):
 
 class Total(BaseModel):
     attribute_id: int
-    # Rounded to the attribute's decimals, as the planner counts it.
+    # The exact sum, rounded to the attribute's decimals. A plan's number can
+    # differ by one in the last decimal, as the planner counts in Decimals.
     value: str
     # The part of it from ingredients' own values instead of a product's,
     # rounded the same way, and those ingredients (`values_in_use`); then the
