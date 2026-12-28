@@ -3,7 +3,7 @@
 from sqlalchemy import Engine
 
 from server.ai.chat import ChatProvider, HttpxTransport, MeteredChat, Transport
-from server.ai.converter import ProviderFactorSuggester, ProviderRecipeConverter
+from server.ai.converter import ProviderFactorSuggester, ProviderProductMatcher, ProviderRecipeConverter
 from server.ai.errors import UnknownProviderError
 from server.ai.providers import ADAPTERS, build_chat
 from server.ai_usage import LimitedChat
@@ -50,6 +50,9 @@ class AIRuntime:
 
     def suggester(self, chat: ChatProvider) -> ProviderFactorSuggester:
         return ProviderFactorSuggester(chat)
+
+    def matcher(self, chat: ChatProvider) -> ProviderProductMatcher:
+        return ProviderProductMatcher(chat)
 
     def limited(self, engine: Engine) -> MeteredChat:
         """A chat that counts every call against the daily limit and sums usage."""
