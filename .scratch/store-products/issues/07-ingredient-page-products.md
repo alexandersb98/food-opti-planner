@@ -16,7 +16,7 @@ Spec: "Screens", ingredient page and the points on Accept; "Errors".
 
 Blocked by: 05, 06
 
-Status: ready-for-agent
+Status: in-progress
 
 - [ ] App tests: search, accept the first (default) and a second (asked); switch; remove a default with each answer; add and clear a conversion
 - [ ] App tests: no hits, unreachable, blocked, unreadable and Mathem off each say what happened, and typed form edits survive

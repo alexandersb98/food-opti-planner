@@ -1,4 +1,4 @@
-import type { Attribute, Conversion, ImportedLine, ImportedRecipe, DataSource, DataSourceSummary, FoodPreview, FoodSummary, IngredientSource, SourceColumn, Goal, Ingredient, Plan, PlanResult, PlanResultSummary, Preferences, Recipe, ResultGoal, ResultMeal, ResultMiss, Tag, Total, UnitCatalogue, UnitChange, UnitChangeRefusal, ValueInUse } from './api/types'
+import type { Attribute, Conversion, ImportedLine, ImportedRecipe, DataSource, DataSourceSummary, FoodPreview, FoodSummary, IngredientSource, SourceColumn, Goal, Ingredient, IngredientProduct, Plan, PlanResult, PlanResultSummary, Preferences, ProductHit, Recipe, ResultGoal, ResultMeal, ResultMiss, Tag, Total, UnitCatalogue, UnitChange, UnitChangeRefusal, ValueInUse } from './api/types'
 import { fraction, over } from './fractions'
 import unitFixture from './test-units.json'
 
@@ -29,6 +29,36 @@ export function genericValues(values: Ingredient['values'], basis: string): Valu
     const { num, den } = over(fraction(value), fraction(basis))
     return { attribute_id, origin: 'generic', num: `${num}`, den: `${den}`, value, problem: null }
   })
+}
+
+/** A hit of the store's search: a pack of 200 g for 4 kr, in stock. */
+export function productHit(fields: Given<ProductHit, 'store_id' | 'name'>): ProductHit {
+  return {
+    brand: '',
+    pack_text: 'Sverige, 200 g',
+    pack_amount: '200',
+    pack_unit: 'g',
+    price: '4',
+    unit_price: '20',
+    unit_price_unit: 'kg',
+    availability: 'available',
+    url: `https://store.invalid/products/${fields.store_id}/`,
+    ...fields,
+  }
+}
+
+/** A product accepted for an ingredient, not the default. Its store id is its
+ * id unless given. */
+export function product(fields: Given<IngredientProduct, 'product_id' | 'name'>): IngredientProduct {
+  return {
+    ...productHit({ store_id: String(fields.product_id), name: fields.name }),
+    status: 'accepted',
+    is_default: false,
+    conversion: null,
+    fetched_at: '2026-12-20T12:00:00Z',
+    removed_at: null,
+    ...fields,
+  }
 }
 
 /** A conversion of an ingredient: "1 dl = 40 g", made by the user. */

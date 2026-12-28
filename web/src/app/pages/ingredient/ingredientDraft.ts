@@ -44,6 +44,27 @@ export function startDraft(ingredient: Ingredient | null, initialName: string | 
   return { name: initialName ?? '', unit, basis: '100', values: {}, tagIds: new Set() } // a mass unit: per 100
 }
 
+/** The draft once the stored ingredient has become `after`: each field that is
+ * as it was in `before` takes the new one, and an edited field stays as typed.
+ * The unit and the basis go together, as the values are typed for both. */
+export function followStored(draft: Draft, before: Ingredient | null, after: Ingredient): Draft {
+  const old = startDraft(before, undefined)
+  const now = startDraft(after, undefined)
+  const measured = draft.unit === old.unit && draft.basis === old.basis ? now : draft
+  const values = { ...draft.values }
+  for (const id of Object.keys({ ...old.values, ...now.values }).map(Number)) {
+    if ((draft.values[id] ?? '') === (old.values[id] ?? '')) values[id] = now.values[id]
+  }
+  const sameTags = draft.tagIds.size === old.tagIds.size && [...draft.tagIds].every((id) => old.tagIds.has(id))
+  return {
+    name: draft.name === old.name ? now.name : draft.name,
+    unit: measured.unit,
+    basis: measured.basis,
+    values,
+    tagIds: sameTags ? now.tagIds : draft.tagIds,
+  }
+}
+
 /** Whether any field is marked (a failed save alone is not). */
 function marked(errors: Errors): boolean {
   return !!(errors.name || errors.unit || errors.basis || Object.keys(errors.values).length > 0)

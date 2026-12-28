@@ -90,3 +90,11 @@ export function comingStart(start: string, today: string): string {
   if (passed <= 0) return start
   return day(start, Math.ceil(passed / 7) * 7).toISOString().slice(0, 10)
 }
+
+/** "28 Dec", or "28 Dec 2025" when it is not this year: the day of a moment,
+ * in the browser's time zone. */
+export function shortDay(moment: string, locale: string, now: Date = new Date()): string {
+  const at = new Date(moment)
+  const day = `${at.getDate()} ${new Intl.DateTimeFormat(locale, { month: 'short' }).format(at)}`
+  return at.getFullYear() === now.getFullYear() ? day : `${day} ${at.getFullYear()}`
+}

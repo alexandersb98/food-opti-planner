@@ -18,9 +18,11 @@ import { LoadState } from '../../ui/loadState/LoadState'
 import { UnitField, type UnitGroup } from '../../ui/unit-field/UnitField'
 import { Conversions } from './Conversions'
 import './ingredient.css'
-import { checkDraft, NO_ERRORS, serverErrors, startDraft, type Errors } from './ingredientDraft'
+import { checkDraft, followStored, NO_ERRORS, serverErrors, startDraft, type Errors } from './ingredientDraft'
 import { IngredientSource } from './IngredientSource'
 import { IngredientUse } from './IngredientUse'
+import { Products } from './Products'
+import { SectionHead } from './SectionHead'
 import { UpdatedValues } from './UpdatedValues'
 import { useIngredientUnitChange, type IngredientUnitChangeAnswer } from './unitChangeCheck'
 import { ValueRow } from './ValueRow'
@@ -105,6 +107,10 @@ function IngredientEditor({
 
   // The ingredient as the server last sent it (null until a new one is saved).
   const [stored, setStored] = useState(loaded.ingredient)
+  const latest = useRef(stored)
+  useEffect(() => {
+    latest.current = stored
+  }, [stored])
   const [draft, setDraft] = useState(() => startDraft(loaded.ingredient, initialName))
   const [errors, setErrors] = useState<Errors>(NO_ERRORS)
   const [saving, setSaving] = useState(false)
@@ -147,6 +153,20 @@ function IngredientEditor({
     void refresh(stored.id, (fresh) =>
       setStored((s) => (s?.conversions === list ? { ...s, values_in_use: fresh.values_in_use } : s)),
     )
+  }
+
+  /** The ingredient as the server has it after a change of its products, which
+   * may hold changes from elsewhere too: the fields follow them, except those
+   * edited here. */
+  function followIngredient(fresh: Ingredient) {
+    const before = latest.current
+    latest.current = fresh
+    setStored(fresh)
+    setDraft((d) => followStored(d, before, fresh))
+  }
+
+  const rereadIngredient = async () => {
+    if (stored) await refresh(stored.id, followIngredient)
   }
 
   function toggleTag(tagId: number) {
@@ -384,6 +404,8 @@ function IngredientEditor({
         </section>
       ) : null}
 
+      {stored ? <Products ingredient={stored} attributes={attributes} onChange={followIngredient} onReread={rereadIngredient} /> : null}
+
       {stored ? <IngredientUse ingredient={stored} onDelete={remove} deleteFailed={deleteFailed} /> : null}
 
       {inSheet ? (
@@ -395,18 +417,5 @@ function IngredientEditor({
       {confirmSheet}
       {unitChangeSheet}
     </form>
-  )
-}
-
-function SectionHead({ number, id, children }: { number: string; id: string; children: ReactNode }) {
-  return (
-    <div className="ingredient-section-head">
-      <span className="ingredient-section-no" aria-hidden="true">
-        {number}
-      </span>
-      <h2 className="ingredient-section-title" id={id}>
-        {children}
-      </h2>
-    </div>
   )
 }
