@@ -51,6 +51,11 @@
         "description": "The larder, alphabetically",
         "run": "Ingredients"
       },
+      "products": {
+        "title": "Products",
+        "description": "Suggestions from Mathem to review",
+        "run": "Products"
+      },
       "attributes": {
         "title": "Attributes",
         "description": "Nutrients and other measures",
@@ -71,7 +76,8 @@
       "recipes": "no recipes | 1 recipe | {n} recipes",
       "ingredients": "no ingredients | 1 ingredient | {n} ingredients",
       "attributes": "no attributes | 1 attribute | {n} attributes",
-      "tags": "no tags | 1 tag | {n} tags"
+      "tags": "no tags | 1 tag | {n} tags",
+      "to_review": "nothing to review | 1 to review | {n} to review"
     },
     "notFound": {
       "title": "No such page",
@@ -1106,7 +1112,16 @@
       "found": "no products | 1 product | {n} products",
       "firstFound": "The first {n} products",
       "results": "Products at Mathem",
-      "back": "Back to results"
+      "back": "Back to results",
+      "replaces": "What is suggested now replaces the suggestions there are.",
+      "slowSuggest": "Still searching: Mathem can be slow. You can close this; new suggestions then turn up on the page.",
+      "others": "Other products",
+      "unranked": {
+        "noPick": "None of these looks right to the AI, so nothing is suggested. You can still accept one.",
+        "ai_limit": "Today’s AI calls are used up, so these are not ranked: they are in Mathem’s order.",
+        "ai_failed": "The AI’s answer couldn’t be used, so these are not ranked: they are in Mathem’s order.",
+        "ai_not_configured": "No AI key is set on the server, so these are not ranked: they are in Mathem’s order."
+      }
     },
     "question": {
       "title": "Accept a product",
@@ -1150,7 +1165,85 @@
       "store_blocked": "Mathem refuses the app for now. Wait a while before you try again.",
       "store_unreadable": "Mathem’s answer couldn’t be read. The site may have changed.",
       "store_not_configured": "Mathem is turned off on the server, so it can’t be searched.",
-      "search": "Could not search. Try again."
+      "search": "Could not search. Try again.",
+      "already_running": "Products are being searched for. Try again when that is done.",
+      "deleted": "The ingredient was deleted somewhere else."
+    }
+  },
+  "review": {
+    "intro": "An ingredient’s price and nutrition come from the product you accept for it. Suggestions count for nothing until then.",
+    "loadFailed": "Could not load the products to review.",
+    "count": {
+      "to_review": "nothing to review | 1 to review | {n} to review",
+      "without_match": "none without a match | 1 without a match | {n} without a match",
+      "never_searched": "none not searched | 1 not searched | {n} not searched",
+      "done": "none done | 1 done | {n} done"
+    },
+    "toReview": "To review",
+    "withoutMatch": "Without a match",
+    "noProduct": "No product needed",
+    "noProductLead": "Marked by you, as for tap water. Undo a mark to find a product after all.",
+    "off": "Mathem is turned off on the server, so nothing can be accepted or searched for. To turn it on, set MATHEM_CONTACT there to your email address, which Mathem is sent with every request.",
+    "emptyTitle": "Nothing to review.",
+    "emptyNever": "No products have been searched for yet. Suggestions turn up here when they have. You can also open an ingredient and find its product yourself.",
+    "emptyDone": "Every ingredient has a product, or needs none.",
+    "emptySome": "Some ingredients haven’t been searched for yet. Suggestions turn up here when they have.",
+    "emptyRest": "No suggestions are waiting for an answer.",
+    "allDone": "That was the last one.",
+    "more": "Show {n} more",
+    "optionsOf": "Products for {name}",
+    "store": "Mathem",
+    "storeOf": "{name} at Mathem (opens in a new tab)",
+    "suggestedConversion": "1 {unit} = {factor} {own} (suggested)",
+    "weighs": "1 {unit} weighs {factor} {own}, so {price} kr per {own}.",
+    "makes": "1 {unit} is {factor} {own}, so {price} kr per {own}.",
+    "weighsOnly": "1 {unit} weighs {factor} {own}.",
+    "makesOnly": "1 {unit} is {factor} {own}.",
+    "unticked": "Without this, the product’s price isn’t used.",
+    "untickedStill": "The product’s price can be used without this too.",
+    "change": "Change the number…",
+    "changeOf": "Change the number for {name}",
+    "willAsk": "Its price can’t be used yet: {from} doesn’t convert to {to}. Accept asks for what is missing.",
+    "accept": "Accept",
+    "acceptOf": "Accept for {name}",
+    "none": "None of these",
+    "noneOf": "None of these for {name}",
+    "again": "Search again…",
+    "againOf": "Search again for {name}",
+    "needNone": "No product needed",
+    "needNoneOf": "No product needed for {name}",
+    "undo": "Undo",
+    "undoOf": "Undo for {name}",
+    "noMatch": "No match found.",
+    "saving": "Saving…",
+    "accepting": "Accepting…",
+    "check": "Check again",
+    "checkOf": "Check again for {name}",
+    "open": "Open the ingredient",
+    "openOf": "Open {name}",
+    "answered": {
+      "accepted": "Accepted",
+      "acceptedName": "Accepted {product}",
+      "acceptedNotDefault": "Accepted; {current} is still the default",
+      "none": "None of these",
+      "noProduct": "No product needed",
+      "deleted": "Deleted somewhere else",
+      "settled": "{current} is the default now",
+      "noDefault": "{product} is accepted but isn’t the default, so its price isn’t used",
+      "unsure": "It couldn’t be told whether this was saved.",
+      "moved": "Changed somewhere else."
+    },
+    "said": "{name}: {answer}. {left}.",
+    "failure": {
+      "unit": "The ingredient’s unit was changed somewhere else, so nothing was saved. This is how it is now.",
+      "gone": "That product is no longer suggested; this was changed somewhere else. Nothing was saved.",
+      "added": "None of those is suggested any more. These were added meanwhile.",
+      "hidden": "{name}: the answer could not be saved. | {n} products could not be saved.",
+      "hiddenUnsure": "{name}: the answer may not have been saved. | {n} answers may not have been saved.",
+      "hiddenAdded": "{name}: other suggestions were added meanwhile. | {n} ingredients got other suggestions meanwhile.",
+      "show": "Show",
+      "elsewhere": "{name}: the answer could not be saved. See Products. | {n} products could not be saved. See Products.",
+      "elsewhereUnsure": "{name}: the answer may not have been saved. See Products. | {n} answers may not have been saved. See Products."
     }
   },
   "import": {

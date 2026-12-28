@@ -9,14 +9,14 @@ from sqlalchemy import distinct, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
-from .. import conversions, models, queries, source_values, unit_change, units
+from .. import conversions, models, product_review, queries, source_values, unit_change, units
 from ..db import DbSession
 from ..fields import Name, Number
 from .catalog import References, commit_named, get_or_404, in_list
 from .conversions import Conversion
 from .conversions import answer as conversion_answer
 from .errors import NAME_IN_USE, FieldError, FieldErrors, invalid_fields
-from .product_answers import IngredientProduct, ingredient_products
+from .product_answers import ProductState, product_state
 from .unit_changes import UNIT_CHANGE_REFUSED, UnitChange, UnitChangeRefusal, answer, refuse
 from .values_in_use import ValueInUse, ValuesInUse
 
@@ -111,7 +111,7 @@ class SourceValuesAnswer(BaseModel):
     answer: Literal["accept", "keep"]
 
 
-class Ingredient(IngredientFields):
+class Ingredient(IngredientFields, ProductState):
     id: int
     # How many recipes use it; it can't be deleted while any does.
     recipe_count: int
@@ -125,8 +125,6 @@ class Ingredient(IngredientFields):
     # What counts in recipes and plans, by attribute id: its default product's
     # value, else its own. An attribute left out is missing.
     values_in_use: list[ValueInUse]
-    # The accepted products, the default first, then the suggested, the best first.
-    products: list[IngredientProduct]
 
 
 class RecipeUse(BaseModel):
@@ -178,6 +176,7 @@ def _response(
     updates: dict[int, list[source_values.Update]],
     conversion_usage: dict[int, int],
     in_use: ValuesInUse,
+    group: product_review.Group,
 ) -> Ingredient:
     return Ingredient(
         id=ingredient.id,
@@ -198,7 +197,7 @@ def _response(
             for u in updates.get(ingredient.id, [])
         ],
         values_in_use=in_use.answer(ingredient),
-        products=ingredient_products(ingredient),
+        **dict(product_state(ingredient, group)),
     )
 
 
@@ -229,7 +228,7 @@ def _one(db: DbSession, ingredient: models.Ingredient) -> Ingredient:
     ingredient = db.scalars(_ingredients().where(models.Ingredient.id == ingredient.id)).one()
     return _response(
         ingredient, _recipe_counts(db), source_values.updates_for(db, [ingredient]), conversions.usage(db),
-        ValuesInUse(db),
+        ValuesInUse(db), product_review.groups(db, ingredient.id)[ingredient.id],
     )
 
 
@@ -275,8 +274,11 @@ def _values(stored: list[models.IngredientValue], typed: list[IngredientValue]) 
 def list_ingredients(db: DbSession) -> list[Ingredient]:
     ingredients = db.scalars(_ingredients().order_by(models.Ingredient.id)).all()
     recipe_counts, updates = _recipe_counts(db), source_values.updates_for(db, ingredients)
-    usage, in_use = conversions.usage(db), ValuesInUse(db)
-    return [_response(ingredient, recipe_counts, updates, usage, in_use) for ingredient in ingredients]
+    usage, in_use, groups = conversions.usage(db), ValuesInUse(db), product_review.groups(db)
+    return [
+        _response(ingredient, recipe_counts, updates, usage, in_use, groups[ingredient.id])
+        for ingredient in ingredients
+    ]
 
 
 @router.get("/{ingredient_id}", responses=NOT_FOUND)

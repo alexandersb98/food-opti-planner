@@ -2,14 +2,14 @@ import { useRef, useState, type FormEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { api } from '../../../api/client'
 import type { IngredientProduct } from '../../../api/types'
-import { isAccepted, packCount, sameConversion } from '../../../products'
-import { useUnits } from '../../hooks/useUnits'
+import { isAccepted, sameConversion } from '../../../products'
 import { useT } from '../../i18n/i18n'
 import { Button } from '../../ui/button/Button'
 import { Sheet } from '../../ui/sheet/Sheet'
 import { WriteAlert, type ProductFood } from './AcceptProduct'
 import { OwnUnitNumber, useOwnUnitNumber } from './OwnUnitNumber'
 import { ProductName } from './ProductFacts'
+import { usePieceWords } from './pieceWords'
 import { useProductWrite, type ProductHost, type WriteFailure } from './useProductWrite'
 
 type FormProps = {
@@ -48,10 +48,7 @@ function ConversionForm({
   ...host
 }: Omit<FormProps, 'finalFocus'> & { numberRef: RefObject<HTMLInputElement | null> }) {
   const t = useT()
-  const { findUnit, ratio } = useUnits()
-  const count = packCount(ratio, product, unit)
-  const pieceMeans =
-    findUnit(unit)?.category !== null ? '' : count !== null ? t('products.pieceCounted', { n: count }) : t('products.pieceMeans')
+  const pieceMeans = usePieceWords()(product, unit)
   const { busy, write } = useProductWrite(host)
   const number = useOwnUnitNumber(ingredient.unit, product.conversion?.factor)
   const [error, setError] = useState<string>()

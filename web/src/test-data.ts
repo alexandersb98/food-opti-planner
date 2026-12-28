@@ -16,10 +16,19 @@ export function tag(fields: Given<Tag, 'id' | 'name'>): Tag {
   return { derive: 'all', source: null, group: [], ingredient_count: 0, recipe_count: 0, filter_count: 0, ...fields }
 }
 
+/** What an ingredient's answers say of its products when nobody searched. */
+export const NO_PRODUCTS = {
+  products: [],
+  rejected_product_ids: [],
+  products_searched: false,
+  no_product_needed: false,
+  review_group: 'never_searched',
+} satisfies Partial<Ingredient>
+
 /** An ingredient; its values are in use as they are (it has no product),
  * unless `values_in_use` is given. */
 export function ingredient(fields: Given<Ingredient, 'id' | 'name'>): Ingredient {
-  const row = { unit: 'g', basis: '100', values: [], tag_ids: [], recipe_count: 0, source: null, conversions: [], updated_values: [], products: [], ...fields }
+  const row = { unit: 'g', basis: '100', values: [], tag_ids: [], recipe_count: 0, source: null, conversions: [], updated_values: [], ...NO_PRODUCTS, ...fields }
   return { values_in_use: genericValues(row.values, row.basis), ...row }
 }
 

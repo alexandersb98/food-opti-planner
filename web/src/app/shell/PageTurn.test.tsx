@@ -148,7 +148,7 @@ test('the last page has only a previous page', async () => {
   await mountApp('/settings')
   await heading('Settings')
   expect(turnLinks().map((link) => link.textContent)).toEqual(['Previous pageTags'])
-  expect(within(screen.getByRole('main')).getByText('Page 9')).toBeDefined()
+  expect(within(screen.getByRole('main')).getByText('Page 10')).toBeDefined()
 })
 
 test('the skip link moves focus to the page’s main region', async () => {

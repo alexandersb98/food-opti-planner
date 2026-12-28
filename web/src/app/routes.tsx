@@ -54,6 +54,7 @@ export const routes: RouteObject[] = [
       { path: 'ingredients', Component: Ingredients },
       { path: 'ingredients/new', lazy: async () => ({ Component: (await import('./pages/ingredient/Ingredient')).Ingredient }) },
       { path: 'ingredients/:id', lazy: async () => ({ Component: (await import('./pages/ingredient/Ingredient')).Ingredient }) },
+      { path: 'products', lazy: async () => ({ Component: (await import('./pages/products/ProductsPage')).ProductsPage }) },
       { path: 'attributes', lazy: async () => ({ Component: (await import('./pages/attributes/Attributes')).Attributes }) },
       { path: 'tags', lazy: async () => ({ Component: (await import('./pages/tags/Tags')).Tags }) },
       { path: 'settings', lazy: async () => ({ Component: (await import('./pages/settings/Settings')).Settings }) },

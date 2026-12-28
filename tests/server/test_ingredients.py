@@ -40,6 +40,10 @@ def test_a_created_ingredient_is_listed_with_its_values_tags_and_recipe_count(cl
             {"attribute_id": protein, "origin": "generic", "num": "169", "den": "1000", "value": "16.9", "problem": None},
         ],
         "products": [],
+        "rejected_product_ids": [],
+        "products_searched": False,
+        "no_product_needed": False,
+        "review_group": "never_searched",
     }
     assert client.get("/api/ingredients").json() == [created]
     assert client.get(f"/api/ingredients/{created['id']}").json() == created
@@ -262,7 +266,7 @@ def test_counts_for_the_menu(client):
     assert client.get("/api/counts").json()["ingredients"] == 0
     create(client)
     create(client, name="Milk")
-    assert client.get("/api/counts").json() == {"recipes": 0, "ingredients": 2, "attributes": 0, "tags": 0}
+    assert client.get("/api/counts").json() == {"recipes": 0, "ingredients": 2, "attributes": 0, "tags": 0, "to_review": 0}
 
 
 UNIT_REFUSAL = {

@@ -6,7 +6,7 @@ import { planSteps } from './planSteps'
 // come from it. Complete from the start; page tickets don't edit it (a page
 // that needs another running head uses `useRunningHead`).
 
-export type PageId = 'today' | 'plan' | 'menu' | 'recipes' | 'archive' | 'ingredients' | 'attributes' | 'tags' | 'settings'
+export type PageId = 'today' | 'plan' | 'menu' | 'recipes' | 'archive' | 'ingredients' | 'products' | 'attributes' | 'tags' | 'settings'
 
 export interface RegistryPage {
   id: PageId
@@ -28,6 +28,7 @@ const order: ReadonlyArray<[PageId, string]> = [
   ['recipes', '/recipes'],
   ['archive', '/plans'],
   ['ingredients', '/ingredients'],
+  ['products', '/products'],
   ['attributes', '/attributes'],
   ['tags', '/tags'],
   ['settings', '/settings'],

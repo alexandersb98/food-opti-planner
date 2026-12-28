@@ -9,7 +9,7 @@ that a constraint refuses is made again on what the other one stored (`write`).
 No function here fetches while a transaction is open."""
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Literal
@@ -221,6 +221,88 @@ def remove_match(
         db.flush()  # the default is gone before another one is set
         if heir is not None:
             heir.is_default = True
+
+    write(db, change)
+
+
+def reject_suggestions(db: Session, ingredient_id: int, product_ids: Collection[int]) -> None:
+    """Reject these of an ingredient's suggestions, the ones the user saw. A
+    rejected match has no conversion."""
+
+    def change() -> None:
+        ingredient = locked_ingredient(db, ingredient_id)
+        for match in ingredient.product_matches:
+            if match.status == "suggested" and match.product_id in product_ids:
+                match.status = "rejected"
+                set_conversion(ingredient, match, None)
+
+    write(db, change)
+
+
+def undo_reject(db: Session, ingredient_id: int, suggestions: Mapping[int, Conversion | None]) -> None:
+    """Suggest rejected products again, by product id, with the conversion each
+    had. One that someone accepted since stays accepted."""
+
+    def change() -> None:
+        ingredient = locked_ingredient(db, ingredient_id)
+        for match in ingredient.product_matches:
+            if match.status == "rejected" and match.product_id in suggestions:
+                _suggest_again(ingredient, match, suggestions[match.product_id])
+
+    write(db, change)
+
+
+def undo_accept(
+    db: Session,
+    ingredient_id: int,
+    product_id: int,
+    *,
+    was: Literal["suggested", "rejected"] | None,
+    conversion: Conversion | None,
+    default_product_id: int | None,
+    searched: bool,
+) -> None:
+    """Take back the accept of one product. Its match is again what it `was`
+    (None: there was none), and `default_product_id`, the default before, is
+    it again if this product still is the default and that one is still
+    accepted. Not `searched`: only the accept made it count as searched for.
+    Does nothing when the product is not accepted any more."""
+
+    def change() -> None:
+        ingredient = locked_ingredient(db, ingredient_id)
+        match = next((m for m in ingredient.product_matches if m.product_id == product_id), None)
+        if match is None or match.status != "accepted":
+            return
+        was_default, match.is_default = match.is_default, False
+        if was == "suggested":
+            _suggest_again(ingredient, match, conversion)
+        elif was == "rejected":
+            match.status = "rejected"
+            set_conversion(ingredient, match, None)
+        else:
+            ingredient.product_matches.remove(match)
+        if not searched:
+            ingredient.products_searched_at = None
+        db.flush()  # the default is gone before another one is set
+        for other in ingredient.product_matches:
+            if was_default and other.product_id == default_product_id and other.status == "accepted":
+                other.is_default = True
+
+    write(db, change)
+
+
+def _suggest_again(ingredient: models.Ingredient, match: models.ProductMatch, conversion: Conversion | None) -> None:
+    """A conversion that is not allowed any more is left out."""
+    match.status = "suggested"
+    try:
+        set_conversion(ingredient, match, conversion)
+    except (Refused, UnitChanged):
+        set_conversion(ingredient, match, None)
+
+
+def set_no_product_needed(db: Session, ingredient_id: int, no_product_needed: bool) -> None:
+    def change() -> None:
+        locked_ingredient(db, ingredient_id).no_product_needed = no_product_needed
 
     write(db, change)
 

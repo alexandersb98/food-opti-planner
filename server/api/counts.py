@@ -4,7 +4,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel
 from sqlalchemy import func, select
 
-from .. import models
+from .. import models, product_review
 from ..db import DbSession
 
 router = APIRouter()
@@ -15,6 +15,7 @@ class Counts(BaseModel):
     ingredients: int
     attributes: int
     tags: int
+    to_review: int  # ingredients with product suggestions to review
 
 
 @router.get("/counts")
@@ -27,4 +28,5 @@ def counts(db: DbSession) -> Counts:
         ingredients=count(models.Ingredient),
         attributes=count(models.Attribute),
         tags=count(models.Tag),
+        to_review=product_review.count_to_review(db),
     )

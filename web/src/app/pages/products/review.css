@@ -1,0 +1,85 @@
+/* The Products page: one ingredient after another, each with its suggestions
+   and its answers (store products). It uses ticket 07's product facts, in the
+   same list idiom. Class prefix: rev-. */
+
+.rev-counts {
+  display: flex; flex-wrap: wrap; gap: 0 var(--s2); list-style: none; padding: 0 0 var(--s3); margin: 0;
+  font-family: var(--serif); font-size: var(--fs-text); line-height: var(--lh-text); color: var(--ink-2);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.rev-counts > li { white-space: nowrap; }
+.rev-counts > li:first-child { color: var(--ink); font-weight: 560; }
+.rev-counts > li:not(:last-child)::after { content: " \00b7"; content: " \00b7" / ""; color: var(--muted); font-weight: 400; }
+.rev-off { font-family: var(--serif); font-style: italic; font-size: 16px; line-height: 24px; color: var(--ink-2); max-width: 36em; padding-bottom: var(--s4); }
+
+.rev-section { margin-top: var(--s4); }
+.rev-section + .rev-section, .empty-state + .rev-section { margin-top: var(--s7); }
+.rev-section-title { font-size: var(--fs-h3); line-height: var(--lh-h3); padding-bottom: var(--s2); border-bottom: 3px double var(--rule-strong); }
+.rev-section-title:focus-visible, .rev-end:focus-visible { outline: none; box-shadow: none; }
+.rev-lead { font-family: var(--serif); font-style: italic; font-size: 16px; line-height: 24px; color: var(--muted); padding-top: var(--s2); }
+.rev-list { list-style: none; padding: 0; margin: 0; }
+.rev-end { padding: var(--s5) 0; text-align: center; font-family: var(--serif); font-style: italic; font-size: var(--fs-lead); line-height: var(--lh-lead); color: var(--ink-2); }
+
+/* ---------- one ingredient ---------- */
+.rev-row { padding: var(--s4) 0 var(--s3); border-bottom: 1px solid var(--rule); scroll-margin: calc(var(--mast) + var(--s2)) 0 var(--s4); }
+.rev-section .rev-row + .rev-row { padding-top: var(--s5); }
+.rev-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s4); }
+.rev-name { min-width: 0; font-size: 22px; line-height: 28px; overflow-wrap: anywhere; hyphens: auto; }
+.rev-name a { text-decoration-color: transparent; }
+@media (hover: hover) { .rev-name a:hover { text-decoration-color: var(--accent); } }
+.rev-unit { flex: none; font-family: var(--sans); font-size: 15px; line-height: var(--lh-sm); color: var(--muted); }
+.rev-no-match { padding: var(--s2) 0 0; font-family: var(--serif); font-style: italic; font-size: 17px; line-height: 24px; color: var(--muted); }
+
+.rev-options { padding-top: var(--s1); }
+.rev-option { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; column-gap: var(--s3); padding: var(--s2) 0; }
+.rev-option + .rev-option { border-top: 1px dotted var(--rule); }
+.rev-option > input { margin: 2px 0 0; }
+.rev-product { font-family: var(--serif); font-size: 18px; line-height: 24px; color: var(--ink); overflow-wrap: anywhere; hyphens: auto; cursor: pointer; }
+/* the label covers the line, so a tap anywhere on it chooses */
+.rev-product::after { content: ""; position: absolute; inset: 0; }
+.rev-option:not([data-chosen]) .rev-product { color: var(--ink-2); }
+.rev-store {
+  position: relative; z-index: 1; display: inline-flex; align-items: center; min-height: var(--touch); margin: -8px 0; padding: 0 0 0 var(--s2);
+  font-family: var(--sans); font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--muted);
+}
+@media (hover: hover) {
+  .rev-option:hover:not([data-chosen]) { background: var(--press); }
+  .rev-store:hover { color: var(--ink); }
+}
+
+/* the conversion the chosen product's price goes by, under its name */
+.rev-conversion { margin: var(--s1) 0 0 calc(20px + var(--s3)); padding: var(--s1) 0 var(--s1) var(--s3); border-left: 2px solid var(--rule); }
+.rev-tick { display: flex; align-items: center; gap: var(--s3); min-height: var(--touch); font-family: var(--sans); font-size: 16px; line-height: 22px; font-variant-numeric: lining-nums tabular-nums; cursor: pointer; }
+.rev-tick > input { flex: none; margin: 0; }
+.rev-tick > span { min-width: 0; overflow-wrap: anywhere; }
+.rev-words-of { font-family: var(--serif); font-size: 16px; line-height: 24px; color: var(--ink-2); font-variant-numeric: lining-nums; overflow-wrap: anywhere; }
+
+/* ---------- the answers ---------- */
+/* both in one cell, so that an answer leaves the row as high as it was */
+.rev-answers { display: grid; padding-top: var(--s3); }
+.rev-answers > * { grid-area: 1 / 1; }
+.rev-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); align-self: start; }
+.rev-actions[data-hidden] { visibility: hidden; }
+.rev-words { margin-left: -2px; display: flex; flex-wrap: wrap; gap: 0 var(--s5); }
+.rev-answered { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s5); align-self: start; min-height: var(--touch); }
+.rev-answer { flex: 1; min-width: 0; font-family: var(--serif); font-style: italic; font-size: 18px; line-height: 24px; color: var(--good); overflow-wrap: anywhere; }
+.rev-row:not([data-answered="accepted"]) .rev-answer, .rev-answer[data-pending] { color: var(--ink-2); }
+/* a long answer with a link: side by side only where there is room */
+.rev-answer:has(~ .rev-open) { flex-basis: 18em; }
+.rev-open { display: inline-flex; align-items: center; min-height: var(--touch); font-family: var(--sans); font-size: var(--fs-sm); line-height: var(--lh-sm); }
+.rev-alert { margin: var(--s1) 0 var(--s2); }
+
+/* marked before: one line, with its Undo at the end */
+.rev-row[data-mark] { padding-block: var(--s1); }
+.rev-section .rev-row[data-mark] + .rev-row[data-mark] { padding-top: var(--s1); }
+.rev-row[data-mark] form { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s4); }
+.rev-row[data-mark] .rev-head { flex: 1; min-width: 0; }
+.rev-row[data-mark] .rev-answers { flex: none; padding: 0; }
+.rev-row[data-mark] .rev-answer { display: none; }
+
+/* answered: the choice stays to be seen, the rest steps back */
+.rev-row[data-answered] :is(.rev-option:not([data-chosen]), .rev-conversion) { opacity: .45; }
+.rev-row[data-answered]:not([data-answered="accepted"]) .rev-option { opacity: .45; }
+.rev-options[inert] input { accent-color: var(--muted); }
+
+.rev .btn-text[aria-busy="true"] { opacity: .6; cursor: progress; }

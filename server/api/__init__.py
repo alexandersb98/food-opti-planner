@@ -17,6 +17,7 @@ from . import (
     preferences,
     product_matching,
     product_refresh,
+    product_review,
     products,
     recipe_imports,
     recipes,
@@ -39,6 +40,7 @@ protected.include_router(conversions.router)
 protected.include_router(products.router)
 protected.include_router(product_matching.router)
 protected.include_router(product_refresh.router)
+protected.include_router(product_review.router)
 protected.include_router(recipes.router)
 protected.include_router(recipe_imports.router)
 protected.include_router(plan.router)

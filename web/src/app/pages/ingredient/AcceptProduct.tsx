@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
 import { api } from '../../../api/client'
-import type { Ingredient, IngredientProduct, ProductHit } from '../../../api/types'
+import type { Conversion, Ingredient, IngredientProduct, ProductHit } from '../../../api/types'
 import { defaultProduct, packCount, priceUse, sameConversion, unitToAsk } from '../../../products'
 import { useUnits } from '../../hooks/useUnits'
 import { useT } from '../../i18n/i18n'
@@ -13,7 +13,9 @@ import type { WriteFailure } from './useProductWrite'
 import './products.css'
 
 /** What accepting needs of the ingredient. */
-export type ProductFood = Pick<Ingredient, 'id' | 'name' | 'unit' | 'conversions' | 'products'>
+export type ProductFood = Pick<Ingredient, 'id' | 'name' | 'unit' | 'products'> & {
+  conversions: readonly Pick<Conversion, 'unit' | 'factor'>[]
+}
 
 /** A product to accept: a hit of a search, or one suggested for the ingredient. */
 export type Candidate = ProductHit | IngredientProduct
@@ -44,7 +46,7 @@ export function acceptCall(ingredient: ProductFood, product: Candidate, { conver
 
 /** Whether the accept is there after all when its answer was lost. */
 export function acceptStored(product: Candidate, { conversion, makeDefault }: AcceptAnswers) {
-  return (now: Ingredient): boolean | 'changed' => {
+  return (now: Pick<Ingredient, 'products'>): boolean | 'changed' => {
     const found = now.products.find((p) => p.store_id === product.store_id && p.status === 'accepted')
     if (!found) return false
     const asAsked =
