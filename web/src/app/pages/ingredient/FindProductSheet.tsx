@@ -19,7 +19,7 @@ import {
   type ProductFood,
 } from './AcceptProduct'
 import { ProductFacts, ProductName } from './ProductFacts'
-import { useProductWrite, type ProductHost, type WriteFailure } from './useProductWrite'
+import { useProductWrite, type Outcome, type ProductHost, type WriteFailure } from './useProductWrite'
 import { useStoreSearch } from './useStoreSearch'
 import './products.css'
 
@@ -43,7 +43,8 @@ const SLOW = 5000
  *
  * With `onSuggested` (Search again, on the Products page) AI ranks what is
  * found: its picks come first and replace the ingredient's suggestions, which
- * `onSuggested` gets.
+ * `onSuggested` gets. With `accepting` the page sends the accept itself, and
+ * says what came of it once the sheet is left.
  */
 export function FindProductSheet({
   open,
@@ -68,20 +69,28 @@ type FinderProps = {
   ingredient: ProductFood
   onClose: () => void
   onSuggested?: (ingredient: Ingredient) => void
+  accepting?: {
+    busy: boolean
+    /** Gives what came of it, `unsure` when that can't be told, or undefined
+     * when it was not sent. */
+    send: (hit: Candidate, answers: AcceptAnswers) => Promise<Outcome | 'unsure' | undefined>
+  }
 } & ProductHost
 
 function Finder({
   ingredient,
   onClose,
   onSuggested,
+  accepting,
   phraseRef,
   ...host
 }: { phraseRef: RefObject<HTMLInputElement | null> } & FinderProps) {
   const t = useT()
   const [phrase, setPhrase] = useState(ingredient.name.slice(0, MAX_PHRASE))
   const [phraseError, setPhraseError] = useState<string>()
-  const { search, start, stop } = useStoreSearch(onSuggested ? { ingredientId: ingredient.id, onSuggested, onDeleted: () => void host.onReread() } : null)
-  const { busy, write } = useProductWrite(host)
+  const { search, start, stop } = useStoreSearch(onSuggested ? { ingredientId: ingredient.id, onSuggested, onUnsure: () => void host.onReread() } : null)
+  const { busy: writing, write } = useProductWrite(host)
+  const busy = accepting?.busy ?? writing
   const questionsFor = useAcceptQuestions(ingredient)
   // The hit whose questions are shown, and the one last tried with what came of it.
   const [asked, setAsked] = useState<Candidate | null>(null)
@@ -129,14 +138,16 @@ function Finder({
   async function accept(hit: Candidate, answers: AcceptAnswers) {
     if (busy) return
     setTried({ hit, failure: null })
-    const failure = await write(() => acceptCall(ingredient, hit, answers), { stored: acceptStored(hit, answers) })
+    const failure = await (accepting
+      ? accepting.send(hit, answers)
+      : write(() => acceptCall(ingredient, hit, answers), { stored: acceptStored(hit, answers) }))
     if (failure === undefined) return
-    if (failure === null) {
-      toast(t('products.nowAccepted', { name: hit.name }))
+    if (failure === null || failure === 'unsure') {
+      if (!accepting) toast(t('products.nowAccepted', { name: hit.name }))
       if (here.current) onClose()
     } else if (here.current) {
       setTried({ hit, failure: failure === 'gone' ? 'changed' : failure })
-    } else {
+    } else if (!accepting) {
       toast(t('products.failure.accept', { name: hit.name })) // the sheet was left meanwhile
     }
   }

@@ -344,8 +344,8 @@ export interface paths {
         put?: never;
         /**
          * Reject Products
-         * @description None of these: reject all its suggestions, which are then not suggested
-         *     again. The accepted products stay.
+         * @description None of these: reject the suggestions the user saw, which are then not
+         *     suggested again. Others, stored since, and the accepted products stay.
          */
         post: operations["reject_products_api_ingredients__ingredient_id__products_reject_post"];
         delete?: never;
@@ -365,8 +365,8 @@ export interface paths {
         put?: never;
         /**
          * Reopen Products
-         * @description Undo an Accept or a None of these: the products are suggestions again.
-         *     One the ingredient has no match with any more is left out.
+         * @description Undo an Accept or a None of these. What was answered or chosen since,
+         *     in another tab, stays; so undoing twice does nothing more.
          */
         post: operations["reopen_products_api_ingredients__ingredient_id__products_reopen_post"];
         delete?: never;
@@ -1518,10 +1518,21 @@ export interface components {
             id: number;
             /** Name */
             name: string;
+            /** No Product Needed */
+            no_product_needed: boolean;
             /** Products */
             products: components["schemas"]["IngredientProduct"][];
+            /** Products Searched */
+            products_searched: boolean;
             /** Recipe Count */
             recipe_count: number;
+            /** Rejected Product Ids */
+            rejected_product_ids: number[];
+            /**
+             * Review Group
+             * @enum {string}
+             */
+            review_group: "to_review" | "without_match" | "never_searched" | "done";
             source: components["schemas"]["IngredientSource"] | null;
             /** Tag Ids */
             tag_ids: number[];
@@ -2168,17 +2179,10 @@ export interface components {
              */
             skip: number[];
         };
-        /**
-         * Reopen
-         * @description The suggestions an answer was about, as they were before it.
-         */
-        Reopen: {
-            /** Default Product Id */
-            default_product_id?: number | null;
-            /** Ingredient Unit */
-            ingredient_unit: string;
-            /** Suggestions */
-            suggestions: components["schemas"]["Suggestion"][];
+        /** RejectProducts */
+        RejectProducts: {
+            /** Product Ids */
+            product_ids: number[];
         };
         /** ResultAttribute */
         ResultAttribute: {
@@ -2310,7 +2314,7 @@ export interface components {
         };
         /**
          * ReviewIngredient
-         * @description An ingredient with what is needed to choose a product for it.
+         * @description What an ingredient's own answer says that choosing a product takes.
          */
         ReviewIngredient: {
             /** Conversions */
@@ -2319,10 +2323,19 @@ export interface components {
             id: number;
             /** Name */
             name: string;
+            /** No Product Needed */
+            no_product_needed: boolean;
             /** Products */
             products: components["schemas"]["IngredientProduct"][];
-            /** Searched */
-            searched: boolean;
+            /** Products Searched */
+            products_searched: boolean;
+            /** Rejected Product Ids */
+            rejected_product_ids: number[];
+            /**
+             * Review Group
+             * @enum {string}
+             */
+            review_group: "to_review" | "without_match" | "never_searched" | "done";
             /** Unit */
             unit: string;
         };
@@ -2541,6 +2554,43 @@ export interface components {
             missing_ingredient_ids: number[];
             /** Value */
             value: string;
+        };
+        /**
+         * UndoAccept
+         * @description Undo an Accept: one product, as it was before.
+         */
+        UndoAccept: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            answer: "accept";
+            conversion?: components["schemas"]["ConversionFields"] | null;
+            /** Default Product Id */
+            default_product_id?: number | null;
+            /** Ingredient Unit */
+            ingredient_unit: string;
+            /** Product Id */
+            product_id: number;
+            /** Searched */
+            searched: boolean;
+            /** Was */
+            was: ("suggested" | "rejected") | null;
+        };
+        /**
+         * UndoNone
+         * @description Undo a None of these: the suggestions it rejected, as they were.
+         */
+        UndoNone: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            answer: "none";
+            /** Ingredient Unit */
+            ingredient_unit: string;
+            /** Suggestions */
+            suggestions: components["schemas"]["Suggestion"][];
         };
         /** UnitCatalogue */
         UnitCatalogue: {
@@ -3619,7 +3669,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectProducts"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -3659,7 +3713,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Reopen"];
+                "application/json": components["schemas"]["UndoNone"] | components["schemas"]["UndoAccept"];
             };
         };
         responses: {

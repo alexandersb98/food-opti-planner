@@ -20,13 +20,20 @@ const eggs = suggestion(3, 'Fabel Ägg', {
 const milk = suggestion(4, 'Fabel Mjölk')
 
 const food = (id: number, name: string, products: IngredientProduct[] = [], fields: Partial<ReviewIngredient> = {}): ReviewIngredient => ({
-  id, name, unit: 'g', conversions: [], products, searched: true, ...fields,
+  id, name, unit: 'g', conversions: [], rejected_product_ids: [], no_product_needed: false, ...grouped(products), ...fields,
 })
+/** The group as the server gives it, for an ingredient that was searched for. */
+function grouped(products: IngredientProduct[]) {
+  const accepted = products.filter((p) => p.status === 'accepted')
+  const current = accepted.find((p) => p.is_default)
+  const isDone = current ? !current.removed_at : accepted.length > 0
+  return { products, products_searched: true, review_group: isDone ? 'done' : products.length > accepted.length ? 'to_review' : 'without_match' } as const
+}
 const onion = food(1, 'Onion', [yellow, bag])
 const egg = food(2, 'Egg', [eggs])
 const oats = food(3, 'Oats', [milk])
 const saffron = food(4, 'Saffron')
-const water = food(5, 'Tap water')
+const water = food(5, 'Tap water', [], { no_product_needed: true, review_group: 'done' })
 
 /** What the page answers with, `done` being the ingredients that aren't listed. */
 function review(lists: Partial<Omit<ProductReview, 'counts'>>, never_searched = 0, done = 0): ProductReview {
@@ -37,7 +44,7 @@ function review(lists: Partial<Omit<ProductReview, 'counts'>>, never_searched = 
   }
 }
 
-const whole = ({ id, name, unit, products }: ReviewIngredient, now = products): Ingredient => ingredient({ id, name, unit, products: now })
+const whole = ({ id, name, unit, products }: ReviewIngredient, now = products): Ingredient => ingredient({ id, name, unit, ...grouped(now) })
 const accept = (p: IngredientProduct, fields: Partial<IngredientProduct> = {}): IngredientProduct => ({ ...p, status: 'accepted', is_default: true, ...fields })
 const refusal = (status: number, type: string, loc = ['store']): FakeReply => ({ status, body: { detail: [{ loc, type, msg: 'x' }] } })
 
@@ -196,7 +203,9 @@ test.each([
   expect(page.sent.map((s) => s.body)).toEqual([{ product_id: 1, make_default }])
   await sheetGone()
   await page.user.click(button('Undo for Onion'))
-  expect(page.sent.at(-1)!.body).toEqual({ suggestions: [{ product_id: 1, conversion: null }], ingredient_unit: 'g', default_product_id: 8 })
+  expect(page.sent.at(-1)!.body).toEqual({
+    answer: 'accept', product_id: 1, was: 'suggested', conversion: null, ingredient_unit: 'g', default_product_id: 8, searched: true,
+  })
 })
 
 test('an accept is undone: the ingredient is to review again, with the focus on it', async () => {
@@ -207,7 +216,7 @@ test('an accept is undone: the ingredient is to review again, with the focus on 
   await page.user.click(button('Accept for Egg'))
   await page.user.click(await screen.findByRole('button', { name: 'Undo for Egg' }))
   expect(page.sent.at(-1)!.body).toEqual({
-    suggestions: [{ product_id: 3, conversion: { unit: 'st', factor: '58' } }], ingredient_unit: 'g', default_product_id: null,
+    answer: 'accept', product_id: 3, was: 'suggested', conversion: { unit: 'st', factor: '58' }, ingredient_unit: 'g', default_product_id: null, searched: true,
   })
   await waitFor(() => expect(answerOf('Egg')).toBeNull())
   expect(counts()).toEqual(['2 to review', 'none done'])
@@ -233,16 +242,19 @@ test('None of these, and its undo with the conversions', async () => {
   })
   await page.user.click(button('None of these for Egg'))
   await waitFor(() => expect(answerOf('Egg')).toBe('None of these'))
+  expect(page.sent.at(-1)!.body).toEqual({ product_ids: [3] })
   expect(counts()).toEqual(['1 to review', '1 without a match', 'none done'])
   await page.user.click(button('Undo for Egg'))
-  expect(page.sent.at(-1)!.body).toMatchObject({ suggestions: [{ product_id: 3, conversion: { unit: 'st', factor: '58' } }] })
+  expect(page.sent.at(-1)!.body).toEqual({
+    answer: 'none', suggestions: [{ product_id: 3, conversion: { unit: 'st', factor: '58' } }], ingredient_unit: 'g',
+  })
   await waitFor(() => expect(counts()).toEqual(['2 to review', 'none done']))
 })
 
 test('No product needed, set and cleared, also a mark from before', async () => {
   const page = await openPage(review({ to_review: [onion], no_product: [water] }), {
-    'PUT /api/ingredients/1/no-product': { body: whole(onion) },
-    'PUT /api/ingredients/5/no-product': { body: whole(water) },
+    'PUT /api/ingredients/1/no-product': (body) => ({ body: { ...whole(onion), ...((body as { no_product_needed: boolean }).no_product_needed ? { no_product_needed: true, review_group: 'done' } : {}) } }),
+    'PUT /api/ingredients/5/no-product': { body: whole(water, []) },
   })
   await page.user.click(button('No product needed for Onion'))
   await waitFor(() => expect(answerOf('Onion')).toBe('No product needed'))
@@ -280,7 +292,7 @@ test('an accept whose answer was lost counts when it is there after all', async 
 test('changed in another tab: the row shows the ingredient as it is now, or that it is gone', async () => {
   const page = await openPage(review({ to_review: [egg, oats, onion] }), {
     [ACCEPT(2)]: refusal(409, 'unit_changed', ['body', 'ingredient_unit']),
-    'GET /api/ingredients/2': { body: ingredient({ id: 2, name: 'Egg', unit: 'kg', products: [{ ...eggs, conversion: { unit: 'st', factor: '0.058' } }] }) },
+    'GET /api/ingredients/2': { body: ingredient({ id: 2, name: 'Egg', unit: 'kg', ...grouped([{ ...eggs, conversion: { unit: 'st', factor: '0.058' } }]) }) },
     [ACCEPT(3)]: 404,
     'GET /api/ingredients/3': 404,
     [ACCEPT(1)]: refusal(422, 'unknown_product', ['body', 'product_id']),
@@ -295,6 +307,186 @@ test('changed in another tab: the row shows the ingredient as it is now, or that
   await page.user.click(button('Accept for Onion'))
   expect((await within(row('Onion')).findByRole('alert')).textContent).toContain('no longer suggested')
   expect(within(row('Onion')).getAllByRole('radio')).toHaveLength(1)
+})
+
+/** Lost on the way back: the server has it, the page isn't told. */
+const LOST = () => Promise.reject(new TypeError('no connection'))
+const UNSURE = 'It couldn’t be told whether this was saved.'
+
+test('None of these with suggestions the page had not shown: those are shown, not rejected', async () => {
+  const late = suggestion(9, 'Fabel Silverlök')
+  const page = await openPage(review({ to_review: [onion] }), { 'POST /api/ingredients/1/products/reject': { body: whole(onion, [late]) } })
+  await page.user.click(button('None of these for Onion'))
+  expect(await screen.findByText('None of those is suggested any more. These were added meanwhile.')).toBeDefined()
+  expect(page.sent[0]!.body).toEqual({ product_ids: [1, 2] })
+  expect([answerOf('Onion'), radio('Fabel Silverlök').checked, counts()[0]]).toEqual([null, true, '1 to review'])
+})
+
+test('a search again whose answer was lost shows the suggestions it stored', async () => {
+  const page = await openPage(review({ without_match: [saffron] }), {
+    'POST /api/ingredients/4/products/suggest': LOST, 'GET /api/ingredients/4': { body: whole(saffron, [suggestion(30, 'Fabel Saffran')]) },
+  })
+  const sheet = await searchAgain(page, 'Saffron', 'saffran')
+  await within(sheet).findByRole('alert')
+  await page.user.keyboard('{Escape}')
+  await sheetGone()
+  expect(radio('Fabel Saffran').checked).toBe(true)
+})
+
+test.each([
+  ['Accept for Onion', ACCEPT(1), 'Accepted', { products: [accept(yellow)], review_group: 'done' }],
+  ['No product needed for Onion', 'PUT /api/ingredients/1/no-product', 'No product needed', { no_product_needed: true, review_group: 'done' }],
+  ['None of these for Onion', 'POST /api/ingredients/1/products/reject', 'None of these', { products: [], review_group: 'without_match' }],
+] as const)('an answer lost on its way back: %s', async (name, call, said, after) => {
+  const now = { ...whole(onion), ...after } as Ingredient
+  const server: FakeServer = { [call]: LOST, 'GET /api/ingredients/1': { body: now } }
+  const page = await openPage(review({ to_review: [onion] }), server)
+  await page.user.click(button(name))
+  await waitFor(() => expect(answerOf('Onion')).toBe(said))
+  expect(within(row('Onion')).queryByRole('alert')).toBeNull()
+})
+
+test('when the ingredient can’t be read either, the row says so, and nothing else can be done until it is known', async () => {
+  let up = false
+  const page = await openPage(review({ to_review: [onion] }), {
+    [ACCEPT(1)]: LOST, 'GET /api/ingredients/1': () => (up ? { body: whole(onion, [accept(yellow)]) } : 500),
+  })
+  await page.user.click(button('Accept for Onion'))
+  expect((await within(row('Onion')).findByRole('alert')).textContent).toBe(UNSURE)
+  const usable = () => within(row('Onion')).getAllByRole('button').filter((b) => !b.closest('[inert]')).map((b) => b.textContent)
+  expect(usable()).toEqual(['Check again'])
+  await page.user.click(button('Check again for Onion'))
+  await waitFor(() => expect(button('Check again for Onion').getAttribute('aria-busy')).not.toBe('true'))
+  expect(answerOf('Onion')).toBe(UNSURE)
+  up = true
+  await page.user.click(button('Check again for Onion'))
+  await waitFor(() => expect(answerOf('Onion')).toBe('Accepted'))
+  expect(counts()).toEqual(['nothing to review', '1 done'])
+})
+
+test('checked, an answer that was not stored opens the ingredient again and says so', async () => {
+  let up = false
+  const page = await openPage(review({ to_review: [onion] }), { [ACCEPT(1)]: LOST, 'GET /api/ingredients/1': () => (up ? { body: whole(onion) } : 500) })
+  await page.user.click(button('Accept for Onion'))
+  up = true
+  await page.user.click(await screen.findByRole('button', { name: 'Check again for Onion' }))
+  await waitFor(() => expect(answerOf('Onion')).toBeNull())
+  expect(within(row('Onion')).getByRole('alert').textContent).toBe('Could not save. Try again.')
+})
+
+test('an undo lost on its way back is seen to be stored', async () => {
+  const page = await openPage(review({ to_review: [onion] }), {
+    'POST /api/ingredients/1/products/reject': { body: { ...whole(onion, []), rejected_product_ids: [1, 2] } },
+    'POST /api/ingredients/1/products/reopen': LOST, 'GET /api/ingredients/1': { body: whole(onion) },
+  })
+  await page.user.click(button('None of these for Onion'))
+  await page.user.click(await screen.findByRole('button', { name: 'Undo for Onion' }))
+  await waitFor(() => expect(answerOf('Onion')).toBeNull())
+  expect([within(row('Onion')).queryByRole('alert'), counts()]).toEqual([null, ['1 to review', 'none done']])
+})
+
+const taken = { ...accept(bag), name: 'Fabel Gul Lök Påse' }
+
+test.each([
+  ['removed in another tab', whole(onion), null],
+  ['another one is the default', whole(onion, [taken, yellow]), 'Fabel Gul Lök Påse is the default now'],
+  ['the others have no default', whole(onion, [{ ...taken, is_default: false }, yellow]), 'Fabel Gul Lök Påse is accepted but isn’t the default, so its price isn’t used'],
+])('after an undo the row says how the ingredient is: %s', async (_, after, said) => {
+  const page = await openPage(review({ to_review: [onion] }), {
+    [ACCEPT(1)]: { body: whole(onion, [accept(yellow), bag]) }, 'POST /api/ingredients/1/products/reopen': { body: after },
+  })
+  await page.user.click(button('Accept for Onion'))
+  await page.user.click(await screen.findByRole('button', { name: 'Undo for Onion' }))
+  await waitFor(() => expect(answerOf('Onion')).toBe(said))
+  expect(screen.queryByRole('button', { name: 'Undo for Onion' })).toBeNull()
+  expect(counts()).toEqual(said ? ['nothing to review', '1 done'] : ['1 to review', 'none done'])
+  expect(!!screen.queryByRole('link', { name: 'Open Onion' })).toBe(said?.includes('isn’t the default') ?? false)
+})
+
+test('answered in another tab: a refusal shows what the ingredient has, and the counts follow it', async () => {
+  const page = await openPage(review({ to_review: [onion, oats] }), {
+    'POST /api/ingredients/1/products/reject': { body: whole(onion, [taken]) },
+  })
+  await page.user.click(button('None of these for Onion'))
+  await waitFor(() => expect(answerOf('Onion')).toBe('Fabel Gul Lök Påse is the default now'))
+  expect(counts()).toEqual(['1 to review', '1 done'])
+})
+
+test('a hit that had been rejected is rejected again by the undo', async () => {
+  const picked = accept(product({ product_id: 30, name: 'Fabel Saffran' }))
+  const page = await openPage(review({ without_match: [saffron] }), {
+    'POST /api/ingredients/4/products/suggest': { body: { ingredient: { ...whole(saffron), rejected_product_ids: [30] }, hits, ranked: false, reason: 'ai_limit' } },
+    [ACCEPT(4)]: { body: whole(saffron, [picked]) }, 'POST /api/ingredients/4/products/reopen': { body: whole(saffron) },
+  })
+  const sheet = await searchAgain(page, 'Saffron', 'saffran')
+  await page.user.click(await within(sheet).findByRole('button', { name: 'Accept Fabel Saffran' }))
+  await waitFor(() => expect(answerOf('Saffron')).toBe('Accepted Fabel Saffran'))
+  await sheetGone()
+  await page.user.click(button('Undo for Saffron'))
+  expect(page.sent.at(-1)!.body).toMatchObject({ product_id: 30, was: 'rejected', searched: true })
+})
+
+test('an accept from a sheet that was closed shows on the row while it is under way', async () => {
+  const answer = later()
+  const page = await openPage(review({ to_review: [egg] }), { [ACCEPT(2)]: () => answer.reply })
+  await page.user.click(button('Change the number for Egg'))
+  const sheet = await screen.findByRole('dialog')
+  await page.user.click(within(sheet).getByRole('button', { name: 'Accept' }))
+  await page.user.click(within(sheet).getByRole('button', { name: 'Cancel' }))
+  await sheetGone()
+  expect(answerOf('Egg')).toBe('Accepting…')
+  expect(row('Egg').querySelector('.rev-actions')!.hasAttribute('inert')).toBe(true)
+  await answer.release({ body: whole(egg, [accept(eggs)]) })
+  expect(answerOf('Egg')).toBe('Accepted')
+})
+
+/** Six ingredients whose accepts are answered by the test. */
+function six() {
+  const foods = [1, 2, 3, 4, 5, 6].map((id) => food(id, `Food ${id}`, [suggestion(id * 10, `P${id}`)]))
+  const waits = foods.map(() => later())
+  const server = Object.fromEntries(foods.map((f, i) => [ACCEPT(f.id), () => waits[i]!.reply]))
+  const release = (id: number, reply?: FakeReply) => waits[id - 1]!.release(reply ?? { body: whole(foods[id - 1]!, [accept(foods[id - 1]!.products[0]!)]) })
+  return { foods, server, release }
+}
+
+test('many quick accepts: four are sent, the rest wait and can be taken back', async () => {
+  const { foods, server, release } = six()
+  const page = await openPage(review({ to_review: foods }), server)
+  for (const { name } of foods) await page.user.click(button(`Accept for ${name}`))
+  expect(page.sent).toHaveLength(4)
+  expect(foods.map((f) => answerOf(f.name))).toEqual(foods.map(() => 'Accepting…'))
+  await page.user.click(button('Undo for Food 5'))
+  expect([answerOf('Food 5'), document.activeElement]).toEqual([null, radio('P5')])
+  await release(1)
+  expect(page.sent.map((s) => s.call)).toEqual([1, 2, 3, 4, 6].map(ACCEPT))
+})
+
+test('accepts go on while the user is elsewhere; failures are told in one message', async () => {
+  const { foods, server, release } = six()
+  const left = foods.filter((f) => f.id > 2)
+  let lists = 0
+  const page = await openPage(review({ to_review: foods }), {
+    ...server, 'GET /api/ingredients/1': { body: whole(foods[0]!) }, 'GET /api/ingredients/2': { body: whole(foods[1]!) },
+    'GET /api/products/review': () => ({ body: review({ to_review: lists++ ? left : foods }, 0, lists > 1 ? 2 : 0) }),
+  })
+  for (const { name } of foods) await page.user.click(button(`Accept for ${name}`))
+  await act(() => page.router.navigate('/tags'))
+  await release(1, 500)
+  await screen.findByText('Food 1: the answer could not be saved. See Products.')
+  await release(2, 500)
+  await screen.findByText('2 products could not be saved. See Products.')
+  expect(page.sent).toHaveLength(6)
+  await act(() => page.router.navigate('/products'))
+  await waitFor(() => expect(answerOf('Food 6')).toBe('Accepting…'))
+  await release(6)
+  await waitFor(() => expect(answerOf('Food 6')).toBe('Accepted'))
+  expect(button('Undo for Food 6')).toBeDefined()
+})
+
+test('a conversion the ingredient has already can be left out without losing the price', async () => {
+  await openPage(review({ to_review: [{ ...egg, conversions: [{ unit: 'st', factor: '60' }] }] })).then((page) => page.user.click(screen.getByRole('checkbox')))
+  expect(row('Egg').textContent).toContain('The product’s price can be used without this too.')
+  expect(row('Egg').textContent).not.toContain('isn’t used')
 })
 
 test('five ingredients by keyboard only: Enter accepts and goes on, the arrows choose', async () => {
@@ -353,7 +545,7 @@ test('a hit accepted from the sheet answers the ingredient, and its undo removes
   const page = await openPage(review({ without_match: [saffron] }), {
     [SUGGEST]: { body: { ingredient: whole(saffron), hits, ranked: false, reason: 'ai_limit' } },
     [ACCEPT(4)]: { body: whole(saffron, [picked]) },
-    'DELETE /api/ingredients/4/products/30': { body: whole(saffron) },
+    'POST /api/ingredients/4/products/reopen': { body: whole(saffron) },
   })
   const sheet = await searchAgain(page, 'Saffron', 'saffran')
   expect((await within(sheet).findByText(/^Today’s AI calls are used up/)).textContent).toContain('not ranked')
@@ -362,7 +554,7 @@ test('a hit accepted from the sheet answers the ingredient, and its undo removes
   expect(page.sent.at(-1)!.body).toEqual({ hit: hits[1], make_default: null })
   await sheetGone()
   await page.user.click(button('Undo for Saffron'))
-  expect(page.calls).toContain('DELETE /api/ingredients/4/products/30?new_default=none')
+  expect(page.sent.at(-1)!.body).toMatchObject({ answer: 'accept', product_id: 30, was: null })
   await waitFor(() => expect(counts()).toEqual(['nothing to review', '1 without a match', 'none done']))
 })
 

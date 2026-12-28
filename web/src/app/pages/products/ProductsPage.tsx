@@ -1,4 +1,4 @@
-import { useCallback, useId, useMemo, useRef, useState, type RefObject } from 'react'
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { api } from '../../../api/client'
 import type { ProductReview } from '../../../api/types'
 import { useLoad } from '../../hooks/useLoad'
@@ -6,8 +6,11 @@ import { useStoreConfigured } from '../../hooks/useStoreConfigured'
 import { useT } from '../../i18n/i18n'
 import { Button } from '../../ui/button/Button'
 import { LoadState } from '../../ui/loadState/LoadState'
-import { countsNow, reviewRows, type Answer, type Group, type ReviewRow, type Section } from './reviewRows'
-import { Row, type ChangeRow } from './Row'
+import * as answers from '../../stores/reviewAnswers'
+import type { Answer, Writing } from '../../stores/reviewAnswers'
+import { answerText } from './answerText'
+import { countsNow, merged, NOTHING, withResult, type Group, type ReviewRow, type ReviewState, type Section } from './reviewRows'
+import { Row } from './Row'
 import './review.css'
 
 /** How many unanswered ingredients of a section are drawn at a time. */
@@ -17,7 +20,11 @@ const BATCH = 20
  * ingredient at a time. */
 export function ProductsPage() {
   const t = useT()
-  const page = useLoad((signal) => api.GET('/api/products/review', { signal }))
+  const page = useLoad(async (signal): Promise<{ data?: Loaded }> => {
+    const at = answers.mark()
+    const { data } = await api.GET('/api/products/review', { signal })
+    return { data: data && { review: data, at } }
+  })
   return (
     <article className="rev">
       <div className="cover rev-cover">
@@ -28,24 +35,49 @@ export function ProductsPage() {
         {/* ticket 15: Find products */}
         {/* ticket 16: Refresh prices */}
       </div>
-      {page.data ? <Review review={page.data} /> : <LoadState of={page} message={t('review.loadFailed')} />}
+      {page.data ? <Review loaded={page.data} /> : <LoadState of={page} message={t('review.loadFailed')} />}
     </article>
   )
 }
 
-function Review({ review }: { review: ProductReview }) {
+/** The server's list, asked for `at` a mark: answers since then may not be in it. */
+interface Loaded {
+  review: ProductReview
+  at: number
+}
+
+const opened = (state: ReviewState, { review, at }: Loaded) => answers.since(at).reduce(withResult, merged(state, review))
+
+/** The list. When `page` is loaded again it is merged into what is there. */
+function Review({ loaded }: { loaded: Loaded }) {
   const t = useT()
   const storeOff = useStoreConfigured() === false
-  const [rows, setRows] = useState(() => reviewRows(review))
+  const [shown, setShown] = useState(() => ({ loaded, state: opened(NOTHING, loaded), writing: answers.getSnapshot().writing }))
+  if (shown.loaded !== loaded) setShown({ ...shown, loaded, state: opened(shown.state, loaded) })
+  const { state, writing } = shown
+  const { rows } = state
   const [said, setSaid] = useState<{ name: string; answer: string } | null>(null)
-  const counts = useMemo(() => countsNow(review.counts, rows), [review, rows])
-  const change = useCallback<ChangeRow>(
-    (id, fields) => setRows((all) => all.map((row) => (row.id === id ? { ...row, ...fields } : row))),
-    [],
+  const counts = useMemo(() => countsNow(state), [state])
+
+  // A layout effect, so that no answer comes between the drawing and this.
+  useLayoutEffect(
+    () =>
+      answers.attend((result) => {
+        // In one go, so that a row is never drawn between its answer being
+        // on its way and being there.
+        setShown((last) => ({ ...last, writing: answers.getSnapshot().writing, state: result ? withResult(last.state, result) : last.state }))
+        if (!result) return
+        const { write, outcome, unsure, now, deleted } = result
+        if (deleted && write) setSaid({ name: write.food.name, answer: t('review.answered.deleted') })
+        else if (write?.meant && now && outcome === null && !unsure) {
+          setSaid({ name: write.food.name, answer: answerText(t, write.meant, write.food, now) })
+        }
+      }),
+    [t],
   )
-  const say = useCallback((name: string, answer: string) => setSaid({ name, answer }), [])
+
   const of = (section: Section) => rows.filter((row) => row.section === section)
-  const shared = { storeOff, change, say }
+  const shared = { storeOff, writing }
   const toReview = of('to_review')
 
   return (
@@ -98,7 +130,8 @@ function RowList({
   title,
   lead,
   end,
-  ...shared
+  storeOff,
+  writing,
 }: {
   rows: readonly ReviewRow[]
   title: string
@@ -106,8 +139,7 @@ function RowList({
   /** What stands after the last one once all are answered. */
   end?: string
   storeOff: boolean
-  change: ChangeRow
-  say: (name: string, answer: string) => void
+  writing: ReadonlyMap<number, Writing>
 }) {
   const t = useT()
   const [batches, setBatches] = useState(1)
@@ -116,9 +148,10 @@ function RowList({
   const endRef = useRef<HTMLParagraphElement>(null)
   const headRef = useRef<HTMLHeadingElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
+  const fallback = useCallback(() => endRef.current ?? headRef.current, [])
   if (rows.length === 0) return null
 
-  const isOpen = ({ answer }: ReviewRow) => answer === null || isMark(answer)
+  const isOpen = ({ id, answer }: ReviewRow) => (answer === null && !writing.has(id)) || (answer !== null && isMark(answer))
   const answered = rows.length - rows.filter(isOpen).length
   const shown = rows.slice(0, batches * BATCH + answered)
   const more = Math.min(BATCH, rows.length - shown.length)
@@ -131,7 +164,7 @@ function RowList({
       {lead ? <p className="rev-lead">{lead}</p> : null}
       <ul ref={listRef} className="rev-list">
         {shown.map((row) => (
-          <Row key={row.id} row={row} fallback={end ? endRef : headRef} {...shared} />
+          <Row key={row.id} row={row} writing={writing.get(row.id)} storeOff={storeOff} fallback={fallback} />
         ))}
       </ul>
       {more > 0 ? (
@@ -145,7 +178,7 @@ function RowList({
           {t('review.more', { n: more })}
         </Button>
       ) : null}
-      {end && answered === rows.length ? (
+      {end && answered === rows.length && !rows.some((row) => row.answer?.kind === 'unsure') ? (
         <p ref={endRef} className="rev-end" tabIndex={-1}>
           {end}
         </p>

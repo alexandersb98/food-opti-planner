@@ -2,33 +2,29 @@
 suggestions other than Accept (`products.py`): none of them, no product needed,
 and taking an answer back. None of these asks the store."""
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, status
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, Field, StringConstraints
 
 from .. import models, product_review, products
 from ..db import DbSession
 from .conversions import ConversionFields
 from .ingredients import Ingredient, get_ingredient
-from .product_answers import IngredientProduct, ProductConversion, ingredient_products
+from .product_answers import ProductConversion, ProductState, product_state
 
 router = APIRouter(tags=["products"])
 
 NOT_FOUND = {404: {"description": "No such ingredient"}}
 
 
-class ReviewIngredient(BaseModel):
-    """An ingredient with what is needed to choose a product for it."""
+class ReviewIngredient(ProductState):
+    """What an ingredient's own answer says that choosing a product takes."""
 
     id: int
     name: str
     unit: str
     conversions: list[ProductConversion]  # its own
-    # As the ingredient's own answer gives them.
-    products: list[IngredientProduct]
-    # Whether products were searched for; not if its default was removed since.
-    searched: bool
 
 
 class ReviewCounts(BaseModel):
@@ -53,30 +49,56 @@ class NoProduct(BaseModel):
     no_product_needed: bool
 
 
+class RejectProducts(BaseModel):
+    product_ids: list[int]  # the suggestions the user saw
+
+
 class Suggestion(BaseModel):
     product_id: int
     conversion: ConversionFields | None = None
 
 
-class Reopen(BaseModel):
-    """The suggestions an answer was about, as they were before it."""
-
-    suggestions: list[Suggestion]
-    # The unit their conversions are for. If the ingredient has another by now
+class UndoneAnswer(BaseModel):
+    # The unit the conversions are for. If the ingredient has another by now
     # they are left out.
     ingredient_unit: Annotated[str, StringConstraints(max_length=models.UNIT_LENGTH)]
-    # The default before the answer, which it is again if the answer replaced it.
+
+    def typed(self, conversion: ConversionFields | None) -> products.Conversion | None:
+        if conversion is None:
+            return None
+        return products.Conversion(conversion.unit, conversion.factor, typed_for=self.ingredient_unit)
+
+
+class UndoNone(UndoneAnswer):
+    """Undo a None of these: the suggestions it rejected, as they were."""
+
+    answer: Literal["none"]
+    suggestions: list[Suggestion]
+
+
+class UndoAccept(UndoneAnswer):
+    """Undo an Accept: one product, as it was before."""
+
+    answer: Literal["accept"]
+    product_id: int
+    # Null: the ingredient had no match with it, as for a hit of a search.
+    was: Literal["suggested", "rejected"] | None
+    conversion: ConversionFields | None = None  # of the suggestion
+    # The default before, which it is again if the accept replaced it.
     default_product_id: int | None = None
+    searched: bool  # the ingredient's `products_searched` before
 
 
-def _review_ingredient(ingredient: models.Ingredient) -> ReviewIngredient:
+Reopen = Annotated[UndoNone | UndoAccept, Field(discriminator="answer")]
+
+
+def _review_ingredient(ingredient: models.Ingredient, group: product_review.Group) -> ReviewIngredient:
     return ReviewIngredient(
         id=ingredient.id,
         name=ingredient.name,
         unit=ingredient.unit,
         conversions=[ProductConversion(unit=c.unit, factor=c.factor) for c in ingredient.conversions],
-        products=ingredient_products(ingredient),
-        searched=ingredient.products_searched_at is not None,
+        **dict(product_state(ingredient, group)),
     )
 
 
@@ -86,9 +108,9 @@ def product_review_page(db: DbSession) -> ProductReview:
     those marked No product needed, so that a mistake can be undone."""
     found = product_review.review(db)
     return ProductReview(
-        to_review=[_review_ingredient(row) for row in found.to_review],
-        without_match=[_review_ingredient(row) for row in found.without_match],
-        no_product=[_review_ingredient(row) for row in found.no_product],
+        to_review=[_review_ingredient(row, "to_review") for row in found.to_review],
+        without_match=[_review_ingredient(row, "without_match") for row in found.without_match],
+        no_product=[_review_ingredient(row, "done") for row in found.no_product],
         counts=ReviewCounts(
             to_review=len(found.to_review),
             without_match=len(found.without_match),
@@ -103,11 +125,11 @@ def _no_such_ingredient() -> HTTPException:
 
 
 @router.post("/ingredients/{ingredient_id}/products/reject", responses=NOT_FOUND)
-def reject_products(ingredient_id: int, db: DbSession) -> Ingredient:
-    """None of these: reject all its suggestions, which are then not suggested
-    again. The accepted products stay."""
+def reject_products(ingredient_id: int, body: RejectProducts, db: DbSession) -> Ingredient:
+    """None of these: reject the suggestions the user saw, which are then not
+    suggested again. Others, stored since, and the accepted products stay."""
     try:
-        products.reject_suggestions(db, ingredient_id)
+        products.reject_suggestions(db, ingredient_id, set(body.product_ids))
     except products.NoSuchRow:
         raise _no_such_ingredient() from None
     return get_ingredient(ingredient_id, db)
@@ -115,16 +137,17 @@ def reject_products(ingredient_id: int, db: DbSession) -> Ingredient:
 
 @router.post("/ingredients/{ingredient_id}/products/reopen", responses=NOT_FOUND)
 def reopen_products(ingredient_id: int, body: Reopen, db: DbSession) -> Ingredient:
-    """Undo an Accept or a None of these: the products are suggestions again.
-    One the ingredient has no match with any more is left out."""
-    suggestions = {
-        s.product_id: None
-        if s.conversion is None
-        else products.Conversion(s.conversion.unit, s.conversion.factor, typed_for=body.ingredient_unit)
-        for s in body.suggestions
-    }
+    """Undo an Accept or a None of these. What was answered or chosen since,
+    in another tab, stays; so undoing twice does nothing more."""
     try:
-        products.reopen(db, ingredient_id, suggestions, body.default_product_id)
+        if isinstance(body, UndoNone):
+            suggestions = {s.product_id: body.typed(s.conversion) for s in body.suggestions}
+            products.undo_reject(db, ingredient_id, suggestions)
+        else:
+            products.undo_accept(
+                db, ingredient_id, body.product_id, was=body.was, conversion=body.typed(body.conversion),
+                default_product_id=body.default_product_id, searched=body.searched,
+            )
     except products.NoSuchRow:
         raise _no_such_ingredient() from None
     return get_ingredient(ingredient_id, db)

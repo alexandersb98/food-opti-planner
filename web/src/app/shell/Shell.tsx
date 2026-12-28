@@ -12,6 +12,7 @@ import { pageFor } from './registry'
 import { createRunningHeadOverride, RunningHeadContext } from './runningHead'
 import { loginPath } from './session'
 import { Toast } from './Toast'
+import { useMissedAnswers } from './useMissedAnswers'
 import './shell.css'
 
 /** The app shell every page but the login page sits in: the masthead, the
@@ -41,6 +42,8 @@ export function Shell() {
     setUnauthorizedHandler(() => void navigate(loginPath(here.current)))
     return () => setUnauthorizedHandler(() => {})
   }, [navigate])
+
+  useMissedAnswers()
 
   function closeContents(how: ContentsClose) {
     // closed at once, so the page is no longer inert and can take focus

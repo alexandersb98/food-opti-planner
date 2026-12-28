@@ -1,6 +1,7 @@
 """The Products page (/api/products/review) and its answers: none of these, no
 product needed, and undoing one."""
 
+from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 
 import pytest
@@ -112,9 +113,7 @@ def test_an_ingredient_has_its_products_as_its_own_answer_gives_them(client, cat
     [row] = review(client)["to_review"]
     assert row["products"] == client.get(f"/api/ingredients/{egg}").json()["products"]
     assert [p["store_id"] for p in row.pop("products")] == ["1", "2"]
-    assert row == {
-        "id": egg, "name": "Egg", "unit": "g", "conversions": [{"unit": "dl", "factor": "60"}], "searched": False,
-    }  # fmt: skip
+    assert [(c["unit"], c["factor"]) for c in row["conversions"]] == [("dl", "60")]
 
 
 def test_as_many_queries_however_many_ingredients(client, catalog, db):
@@ -133,17 +132,54 @@ def test_as_many_queries_however_many_ingredients(client, catalog, db):
     assert [queries_with(n) for n in (2, 3, 4)] == [first] * 3
 
 
-def test_none_of_these_rejects_the_suggestions_with_their_conversions_and_keeps_the_accepted(client, catalog, db):
+def accept(client, ingredient, **body):
+    response = client.post(f"/api/ingredients/{ingredient}/products", json=body)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def undo_none(client, ingredient, *suggestions, unit="g"):
+    return post(client, ingredient, "reopen", answer="none", suggestions=list(suggestions), ingredient_unit=unit)
+
+
+def undo_accept(client, ingredient, product_id, *, was="suggested", unit="g", searched=True, **body):
+    fields = {"product_id": product_id, "was": was, "ingredient_unit": unit, "searched": searched, **body}
+    return post(client, ingredient, "reopen", answer="accept", **fields)
+
+
+def ingredient(client, ingredient_id):
+    return client.get(f"/api/ingredients/{ingredient_id}").json()
+
+
+def test_an_ingredients_own_answer_says_which_group_it_is_in(client, catalog, db):
+    ids = {name: catalog.ingredient(name) for name in ("to_review", "without_match", "never_searched", "done")}
+    searched(db, ids["to_review"], ids["without_match"])
+    product_match(db, ids["to_review"], "1", status="suggested", rank=1)
+    rejected = product_match(db, ids["to_review"], "2", status="rejected").product_id
+    no_product(client, ids["done"], True)
+    listed = {row["name"]: row for row in client.get("/api/ingredients").json()}
+    for name, id_ in ids.items():
+        row = ingredient(client, id_)
+        assert row == listed[name]
+        assert (row["review_group"], row["products_searched"], row["no_product_needed"]) == (
+            name, name in ("to_review", "without_match"), name == "done",
+        )  # fmt: skip
+    assert ingredient(client, ids["to_review"])["rejected_product_ids"] == [rejected]
+    [row] = review(client)["to_review"]
+    assert row.items() <= listed["to_review"].items()
+
+
+def test_none_of_these_rejects_the_ones_that_were_shown_only(client, catalog, db):
     egg = catalog.ingredient("Egg")
     searched(db, egg)
-    product_match(db, egg, "1", is_default=True, conversion=("st", "60"))
-    product_match(db, egg, "2", status="suggested", rank=1, conversion=("st", "58"))
-    product_match(db, egg, "3", status="suggested", rank=2)
-    assert [p["store_id"] for p in post(client, egg, "reject")] == ["1"]
+    default = product_match(db, egg, "1", is_default=True, conversion=("st", "60")).product_id
+    shown = product_match(db, egg, "2", status="suggested", rank=1, conversion=("st", "58")).product_id
+    product_match(db, egg, "3", status="suggested", rank=2)  # after the page was loaded
+    # One accepted meanwhile is not a suggestion any more.
+    assert [p["store_id"] for p in post(client, egg, "reject", product_ids=[shown, default, 999])] == ["1", "3"]
     assert matches(db, egg) == {
-        "1": ("accepted", True, ("st", Decimal(60))), "2": ("rejected", False, None), "3": ("rejected", False, None),
+        "1": ("accepted", True, ("st", Decimal(60))), "2": ("rejected", False, None), "3": ("suggested", False, None),
     }  # fmt: skip
-    post(client, egg, "reject")  # nothing left to reject: no error
 
 
 def test_a_rejected_answer_is_undone_with_its_conversions(client, catalog, db):
@@ -154,13 +190,27 @@ def test_a_rejected_answer_is_undone_with_its_conversions(client, catalog, db):
         product_match(db, egg, "2", status="suggested", rank=2).product_id,
     ]
     product_match(db, egg, "3", status="rejected")
-    before = client.get(f"/api/ingredients/{egg}").json()["products"]
-    post(client, egg, "reject")
+    before = ingredient(client, egg)["products"]
+    post(client, egg, "reject", product_ids=ids)
     assert groups(client)["without_match"] == ["Egg"]
-    suggestions = [{"product_id": ids[0], "conversion": {"unit": "st", "factor": "58"}}, {"product_id": ids[1]}]
-    assert post(client, egg, "reopen", suggestions=suggestions, ingredient_unit="g") == before
+    back = [{"product_id": ids[0], "conversion": {"unit": "st", "factor": "58"}}, {"product_id": ids[1]}]
+    assert undo_none(client, egg, *back) == before
     assert matches(db, egg)["3"][0] == "rejected"
     assert groups(client)["to_review"] == ["Egg"]
+
+
+def test_undoing_none_of_these_leaves_a_product_accepted_since(client, catalog, db):
+    onion = catalog.ingredient("Onion", unit="kg", basis="1")
+    searched(db, onion)
+    first = product_match(db, onion, "1", status="suggested", rank=1).product_id
+    second = product_match(db, onion, "2", status="suggested", rank=2).product_id
+    post(client, onion, "reject", product_ids=[first, second])
+    accept(client, onion, product_id=first)
+    # Its unit was g when the conversion was there.
+    undo_none(
+        client, onion, {"product_id": first}, {"product_id": second, "conversion": {"unit": "st", "factor": "58"}}
+    )
+    assert matches(db, onion) == {"1": ("accepted", True, None), "2": ("suggested", False, None)}
 
 
 @pytest.mark.parametrize("make_default", [True, False])
@@ -168,45 +218,104 @@ def test_an_accept_is_undone_and_the_default_is_as_it_was(client, catalog, db, m
     onion = catalog.ingredient("Onion")
     old = product_match(db, onion, "1", is_default=True).product_id
     new = product_match(db, onion, "2", status="suggested", rank=1).product_id
-    before = client.get(f"/api/ingredients/{onion}").json()["products"]
-    accept = client.post(f"/api/ingredients/{onion}/products", json={"product_id": new, "make_default": make_default})
-    assert accept.status_code == 200, accept.text
-    after = post(client, onion, "reopen", suggestions=[{"product_id": new}], ingredient_unit="g", default_product_id=old)
-    assert [(p["product_id"], p["status"], p["is_default"]) for p in after] == [
-        (p["product_id"], p["status"], p["is_default"]) for p in before
-    ]
+    accept(client, onion, product_id=new, make_default=make_default)
+    undo_accept(client, onion, new, conversion={"unit": "st", "factor": "58"}, default_product_id=old)
+    assert matches(db, onion) == {"1": ("accepted", True, None), "2": ("suggested", False, ("st", Decimal(58)))}
 
 
-def test_undoing_leaves_what_someone_else_did(client, catalog, db):
-    onion = catalog.ingredient("Onion", unit="kg", basis="1")
-    gone = product_match(db, catalog.ingredient("Other"), "9").product_id
-    rejected = product_match(db, onion, "1", status="rejected").product_id
-    other = product_match(db, onion, "2", is_default=True).product_id
-    third = product_match(db, onion, "3").product_id
-    # Its unit was g when it was answered, and another default was chosen since.
-    suggestions = [{"product_id": gone}, {"product_id": rejected, "conversion": {"unit": "st", "factor": "58"}}]
-    post(client, onion, "reopen", suggestions=suggestions, ingredient_unit="g", default_product_id=third)
+def test_undoing_an_accept_twice_or_too_late_changes_nothing(client, catalog, db):
+    onion = catalog.ingredient("Onion")
+    old = product_match(db, onion, "1").product_id  # was the default
+    rejected = product_match(db, onion, "2", status="rejected").product_id
+    product_match(db, onion, "3", is_default=True)
+    before = matches(db, onion)
+    undo_accept(client, onion, rejected, default_product_id=old)
+    undo_accept(client, onion, 999, default_product_id=old)
+    assert matches(db, onion) == before
+
+
+def test_undoing_an_accept_leaves_a_default_chosen_since(client, catalog, db):
+    onion = catalog.ingredient("Onion")
+    old = product_match(db, onion, "1").product_id
+    mine = product_match(db, onion, "2").product_id
+    product_match(db, onion, "3", is_default=True)
+    undo_accept(client, onion, mine, default_product_id=old)
     assert matches(db, onion) == {
-        "1": ("suggested", False, None), "2": ("accepted", True, None), "3": ("accepted", False, None),
+        "1": ("accepted", False, None), "2": ("suggested", False, None), "3": ("accepted", True, None),
     }  # fmt: skip
-    # The default goes back to one that is no longer accepted: then there is none.
-    post(client, onion, "reopen", suggestions=[{"product_id": other}], ingredient_unit="kg", default_product_id=rejected)
-    assert not any(is_default for _, is_default, _ in matches(db, onion).values())
+
+
+def test_the_default_before_is_not_restored_when_it_is_not_accepted_any_more(client, catalog, db):
+    onion = catalog.ingredient("Onion")
+    old = product_match(db, onion, "1", status="rejected").product_id
+    mine = product_match(db, onion, "2", is_default=True).product_id
+    undo_accept(client, onion, mine, default_product_id=old)
+    assert matches(db, onion) == {"1": ("rejected", False, None), "2": ("suggested", False, None)}
+
+
+@pytest.mark.parametrize(("was", "left"), [("rejected", {"1": ("rejected", False, None)}), (None, {})])
+def test_undoing_an_accept_of_a_hit_leaves_the_match_as_it_was(client, catalog, db, was, left):
+    onion = catalog.ingredient("Onion")
+    searched(db, onion)
+    hit = product_match(db, onion, "1", is_default=True, conversion=("st", "58")).product_id
+    undo_accept(client, onion, hit, was=was)
+    assert matches(db, onion) == left
+
+
+@pytest.mark.parametrize("was_searched", [True, False])
+def test_undoing_an_accept_restores_whether_it_was_searched(client, catalog, db, was_searched):
+    onion = catalog.ingredient("Onion")
+    if was_searched:
+        searched(db, onion)
+    product = product_match(db, onion, "1", status="suggested", rank=1).product_id
+    accept(client, onion, product_id=product)
+    undo_accept(client, onion, product, searched=was_searched)
+    assert ingredient(client, onion)["products_searched"] is was_searched
+
+
+def test_answers_at_the_same_time_leave_the_ingredient_whole(client, catalog, db):
+    egg = catalog.ingredient("Egg")
+    searched(db, egg)
+    ids = [
+        product_match(db, egg, str(n), status="suggested", rank=n, conversion=("st", "58")).product_id for n in (1, 2, 3)
+    ]
+    conversion = {"unit": "st", "factor": "58"}
+    calls = [
+        ("/reject", {"product_ids": ids}),
+        ("/reopen", {"answer": "none", "ingredient_unit": "g",
+                     "suggestions": [{"product_id": id_, "conversion": conversion} for id_ in ids]}),
+        ("/reopen", {"answer": "accept", "product_id": ids[0], "was": "suggested", "conversion": conversion,
+                     "ingredient_unit": "g", "default_product_id": ids[1], "searched": True}),
+        ("", {"product_id": ids[0], "make_default": True}),
+        ("", {"product_id": ids[1], "make_default": True}),
+    ]  # fmt: skip
+
+    def repeat(call):
+        path, body = call
+        return [client.post(f"/api/ingredients/{egg}/products{path}", json=body).status_code for _ in range(10)]
+
+    with ThreadPoolExecutor(len(calls)) as pool:
+        assert {code for codes in pool.map(repeat, calls) for code in codes} == {200}
+    stored = matches(db, egg)
+    assert len(stored) == 3
+    assert sum(is_default for _, is_default, _ in stored.values()) <= 1
 
 
 def test_no_product_needed_is_set_and_cleared(client, catalog, db):
     water = catalog.ingredient("Tap water")
     searched(db, water)
     product_match(db, water, "1", status="suggested", rank=1, conversion=("st", "500"))
-    before = no_product(client, water, True)
+    before = no_product(client, water, True)["products"]
     assert (groups(client)["no_product"], groups(client)["n_done"]) == (["Tap water"], 1)
-    assert no_product(client, water, False) == before
+    assert no_product(client, water, False)["products"] == before
     assert groups(client)["to_review"] == ["Tap water"]
 
 
 def test_an_unknown_ingredient(client):
-    assert client.post("/api/ingredients/99/products/reject").status_code == 404
-    assert client.post("/api/ingredients/99/products/reopen", json={"suggestions": [], "ingredient_unit": "g"}).status_code == 404
+    assert client.post("/api/ingredients/99/products/reject", json={"product_ids": []}).status_code == 404
+    for body in ({"answer": "none", "suggestions": []}, {"answer": "accept", "product_id": 1, "was": None, "searched": True}):
+        answer = client.post("/api/ingredients/99/products/reopen", json={"ingredient_unit": "g", **body})
+        assert answer.status_code == 404
     assert client.put("/api/ingredients/99/no-product", json={"no_product_needed": True}).status_code == 404
 
 

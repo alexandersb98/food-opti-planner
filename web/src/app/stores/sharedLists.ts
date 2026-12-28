@@ -63,8 +63,7 @@ const CHANGES: Partial<Record<Write, readonly Invalidates[]>> = {
   'POST /api/ingredients/{ingredient_id}/products/reject': [ingredientsList],
   'POST /api/ingredients/{ingredient_id}/products/reopen': [ingredientsList],
   'POST /api/products/refresh': [ingredientsList],
-  // The mark that no product is needed is in no list.
-  'PUT /api/ingredients/{ingredient_id}/no-product': [],
+  'PUT /api/ingredients/{ingredient_id}/no-product': [ingredientsList],
   // A recipe counts in its ingredients (and their conversions' use, and may
   // add conversions, which values in use go through) and in the tags added to
   // it by hand.

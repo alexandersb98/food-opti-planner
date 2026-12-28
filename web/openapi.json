@@ -1440,6 +1440,10 @@
             "title": "Name",
             "type": "string"
           },
+          "no_product_needed": {
+            "title": "No Product Needed",
+            "type": "boolean"
+          },
           "products": {
             "items": {
               "$ref": "#/components/schemas/IngredientProduct"
@@ -1447,9 +1451,30 @@
             "title": "Products",
             "type": "array"
           },
+          "products_searched": {
+            "title": "Products Searched",
+            "type": "boolean"
+          },
           "recipe_count": {
             "title": "Recipe Count",
             "type": "integer"
+          },
+          "rejected_product_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Rejected Product Ids",
+            "type": "array"
+          },
+          "review_group": {
+            "enum": [
+              "to_review",
+              "without_match",
+              "never_searched",
+              "done"
+            ],
+            "title": "Review Group",
+            "type": "string"
           },
           "source": {
             "anyOf": [
@@ -1497,6 +1522,11 @@
           }
         },
         "required": [
+          "products",
+          "rejected_product_ids",
+          "products_searched",
+          "no_product_needed",
+          "review_group",
           "name",
           "unit",
           "basis",
@@ -1507,8 +1537,7 @@
           "source",
           "conversions",
           "updated_values",
-          "values_in_use",
-          "products"
+          "values_in_use"
         ],
         "title": "Ingredient",
         "type": "object"
@@ -3346,38 +3375,20 @@
         "title": "RefreshProducts",
         "type": "object"
       },
-      "Reopen": {
-        "description": "The suggestions an answer was about, as they were before it.",
+      "RejectProducts": {
         "properties": {
-          "default_product_id": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Default Product Id"
-          },
-          "ingredient_unit": {
-            "maxLength": 20,
-            "title": "Ingredient Unit",
-            "type": "string"
-          },
-          "suggestions": {
+          "product_ids": {
             "items": {
-              "$ref": "#/components/schemas/Suggestion"
+              "type": "integer"
             },
-            "title": "Suggestions",
+            "title": "Product Ids",
             "type": "array"
           }
         },
         "required": [
-          "suggestions",
-          "ingredient_unit"
+          "product_ids"
         ],
-        "title": "Reopen",
+        "title": "RejectProducts",
         "type": "object"
       },
       "ResultAttribute": {
@@ -3689,7 +3700,7 @@
         "type": "object"
       },
       "ReviewIngredient": {
-        "description": "An ingredient with what is needed to choose a product for it.",
+        "description": "What an ingredient's own answer says that choosing a product takes.",
         "properties": {
           "conversions": {
             "items": {
@@ -3706,6 +3717,10 @@
             "title": "Name",
             "type": "string"
           },
+          "no_product_needed": {
+            "title": "No Product Needed",
+            "type": "boolean"
+          },
           "products": {
             "items": {
               "$ref": "#/components/schemas/IngredientProduct"
@@ -3713,9 +3728,26 @@
             "title": "Products",
             "type": "array"
           },
-          "searched": {
-            "title": "Searched",
+          "products_searched": {
+            "title": "Products Searched",
             "type": "boolean"
+          },
+          "rejected_product_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Rejected Product Ids",
+            "type": "array"
+          },
+          "review_group": {
+            "enum": [
+              "to_review",
+              "without_match",
+              "never_searched",
+              "done"
+            ],
+            "title": "Review Group",
+            "type": "string"
           },
           "unit": {
             "title": "Unit",
@@ -3723,12 +3755,15 @@
           }
         },
         "required": [
+          "products",
+          "rejected_product_ids",
+          "products_searched",
+          "no_product_needed",
+          "review_group",
           "id",
           "name",
           "unit",
-          "conversions",
-          "products",
-          "searched"
+          "conversions"
         ],
         "title": "ReviewIngredient",
         "type": "object"
@@ -4303,6 +4338,103 @@
           "missing_ingredient_ids"
         ],
         "title": "Total",
+        "type": "object"
+      },
+      "UndoAccept": {
+        "description": "Undo an Accept: one product, as it was before.",
+        "properties": {
+          "answer": {
+            "const": "accept",
+            "title": "Answer",
+            "type": "string"
+          },
+          "conversion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConversionFields"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "default_product_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Product Id"
+          },
+          "ingredient_unit": {
+            "maxLength": 20,
+            "title": "Ingredient Unit",
+            "type": "string"
+          },
+          "product_id": {
+            "title": "Product Id",
+            "type": "integer"
+          },
+          "searched": {
+            "title": "Searched",
+            "type": "boolean"
+          },
+          "was": {
+            "anyOf": [
+              {
+                "enum": [
+                  "suggested",
+                  "rejected"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Was"
+          }
+        },
+        "required": [
+          "ingredient_unit",
+          "answer",
+          "product_id",
+          "was",
+          "searched"
+        ],
+        "title": "UndoAccept",
+        "type": "object"
+      },
+      "UndoNone": {
+        "description": "Undo a None of these: the suggestions it rejected, as they were.",
+        "properties": {
+          "answer": {
+            "const": "none",
+            "title": "Answer",
+            "type": "string"
+          },
+          "ingredient_unit": {
+            "maxLength": 20,
+            "title": "Ingredient Unit",
+            "type": "string"
+          },
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/Suggestion"
+            },
+            "title": "Suggestions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ingredient_unit",
+          "answer",
+          "suggestions"
+        ],
+        "title": "UndoNone",
         "type": "object"
       },
       "UnitCatalogue": {
@@ -5904,7 +6036,7 @@
     },
     "/api/ingredients/{ingredient_id}/products/reject": {
       "post": {
-        "description": "None of these: reject all its suggestions, which are then not suggested\nagain. The accepted products stay.",
+        "description": "None of these: reject the suggestions the user saw, which are then not\nsuggested again. Others, stored since, and the accepted products stay.",
         "operationId": "reject_products_api_ingredients__ingredient_id__products_reject_post",
         "parameters": [
           {
@@ -5917,6 +6049,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectProducts"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -5950,7 +6092,7 @@
     },
     "/api/ingredients/{ingredient_id}/products/reopen": {
       "post": {
-        "description": "Undo an Accept or a None of these: the products are suggestions again.\nOne the ingredient has no match with any more is left out.",
+        "description": "Undo an Accept or a None of these. What was answered or chosen since,\nin another tab, stays; so undoing twice does nothing more.",
         "operationId": "reopen_products_api_ingredients__ingredient_id__products_reopen_post",
         "parameters": [
           {
@@ -5967,7 +6109,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/Reopen"
+                "discriminator": {
+                  "mapping": {
+                    "accept": "#/components/schemas/UndoAccept",
+                    "none": "#/components/schemas/UndoNone"
+                  },
+                  "propertyName": "answer"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/UndoNone"
+                  },
+                  {
+                    "$ref": "#/components/schemas/UndoAccept"
+                  }
+                ],
+                "title": "Body"
               }
             }
           },

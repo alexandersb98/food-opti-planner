@@ -64,6 +64,9 @@
 .rev-answered { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s5); align-self: start; min-height: var(--touch); }
 .rev-answer { flex: 1; min-width: 0; font-family: var(--serif); font-style: italic; font-size: 18px; line-height: 24px; color: var(--good); overflow-wrap: anywhere; }
 .rev-row:not([data-answered="accepted"]) .rev-answer, .rev-answer[data-pending] { color: var(--ink-2); }
+/* a long answer with a link: side by side only where there is room */
+.rev-answer:has(~ .rev-open) { flex-basis: 18em; }
+.rev-open { display: inline-flex; align-items: center; min-height: var(--touch); font-family: var(--sans); font-size: var(--fs-sm); line-height: var(--lh-sm); }
 .rev-alert { margin: var(--s1) 0 var(--s2); }
 
 /* marked before: one line, with its Undo at the end */

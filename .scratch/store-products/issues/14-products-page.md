@@ -30,15 +30,18 @@ Status: done
 What differs from the text above, or was added:
 
 - An answered ingredient stays where it is, equally high, with its answer and **Undo**, instead of vanishing: nothing moves under the finger, and a mistake is one tap to correct. It is gone at the next visit. The focus goes to the next ingredient at once, and the counts follow.
-- `POST /api/ingredients/{id}/products/reopen` is an addition, for that Undo: the answered products are suggested again with their conversions, and the default is as it was.
+- `POST /api/ingredients/{id}/products/reopen` is an addition, for that Undo. The request says which answer it undoes: a None of these (only products that are still rejected) or an Accept (only that product, if it is still accepted, and the default it changed). It also restores a rejection from before, and whether the ingredient was searched for.
 - "To review" leaves out an ingredient with a default that is still sold, even if suggestions are left over from before the accept. An ingredient whose default the store has removed is to review again as soon as it has suggestions.
-- **None of these** rejects every suggestion the ingredient has on the server, also one that a run added after the page was loaded.
+- **None of these** sends the ids of the suggestions shown, and only those are rejected. If there are others, the row shows them.
+- What an ingredient has is always the server's word: its answers carry `review_group`, so the rule for the counts exists once. An answer that no longer stands goes from the row. If the ingredient was answered somewhere else the row says so, without Undo; also when an Undo leaves accepted products without a default.
+- When neither an answer nor the ingredient can be read, the row says that it can't be told whether it was saved, and offers only **Check again**.
+- At most 4 accepts are sent at a time, as each holds a thread on the server while it waits for the store. The rest wait in the browser, where Undo cancels them, and go on while the user is elsewhere in the app. Closing the tab warns while any wait. Failures after leaving the page come in one toast.
 - 20 unanswered ingredients of a section are drawn at a time. With 300 ingredients and 3 suggestions each the answer is 387 kB (12 kB compressed, with near-identical test products), in about 65 ms on SQLite.
 
 For ticket 15 (Find products) and 16 (Refresh prices), in `web/src/app/pages/products/`:
 
-- The marked lines are in the cover of `ProductsPage`. The rows and counts live in `Review`, one level down, which reads the server's answer once. A run needs to add rows while the user is answering: append with `reviewRows` and leave the rows that are there, or an answer and its Undo are lost. Reloading `page` alone does not change the rows.
+- The marked lines are in the cover of `ProductsPage`. To add what a run found, call `page.reload()`: the fresh list is merged into the one on the page (see ticket 15's Comments).
 - `counts.never_searched` is not the number of ingredients a run will take. Take that from `remaining` of `POST /api/products/find`.
 - While a run is going, Search again answers 409 and says so; accepting and the other answers work.
 - The texts for an empty page (`review.emptyNever`, `review.emptySome`) should point to Find products once it is there.
-- A refresh changes prices of products on the page. The rows show the prices from when the page was loaded.
+- A refresh changes prices of products on the page. `page.reload()` shows them in the unanswered rows; the answered ones keep theirs.

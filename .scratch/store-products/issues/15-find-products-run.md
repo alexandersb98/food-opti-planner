@@ -18,3 +18,12 @@ Status: ready-for-agent
 
 - [ ] Store tests: three calls to the end; every `stopped` reason; `skip` grows and the run ends; 409; a second start while running does nothing
 - [ ] App tests: progress and the growing list; each message; the disabled button; one call for an ingredient created in each of the three ways, and none when AI or Mathem is off
+
+## Comments
+
+From ticket 14, the base for the growing list is there (`web/src/app/pages/products/reviewRows.ts`, tests beside it):
+
+- `merged(state, review)` is a pure function that merges a fresh answer of `GET /api/products/review` into the page's rows and counts. New ingredients go last in their section. One that has a row keeps its place, is updated if it is unanswered, and is never there twice. An answer that still stands keeps its Undo. An ingredient missing from the fresh list was changed somewhere else, and its row offers **Check again**, unless it was accepted here.
+- `ProductsPage` does this whenever `page` is loaded again, so after each call of a run it is enough to call `page.reload()`. It also applies the answers that came while the list was being read, so none is lost and the counts are right.
+- `stores/reviewAnswers.ts` holds the answers on their way, outside the page. The run's own store can be read beside it in the same way.
+- An ingredient in "Without a match" that gets suggestions shows them there; it moves to "To review" at the next visit.

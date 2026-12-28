@@ -1200,6 +1200,7 @@
     "weighsOnly": "1 {unit} weighs {factor} {own}.",
     "makesOnly": "1 {unit} is {factor} {own}.",
     "unticked": "Without this, the product’s price isn’t used.",
+    "untickedStill": "The product’s price can be used without this too.",
     "change": "Change the number…",
     "changeOf": "Change the number for {name}",
     "willAsk": "Its price can’t be used yet: {from} doesn’t convert to {to}. Accept asks for what is missing.",
@@ -1216,19 +1217,29 @@
     "noMatch": "No match found.",
     "saving": "Saving…",
     "accepting": "Accepting…",
+    "check": "Check again",
+    "checkOf": "Check again for {name}",
+    "open": "Open the ingredient",
+    "openOf": "Open {name}",
     "answered": {
       "accepted": "Accepted",
       "acceptedName": "Accepted {product}",
       "acceptedNotDefault": "Accepted; {current} is still the default",
       "none": "None of these",
       "noProduct": "No product needed",
-      "deleted": "Deleted somewhere else"
+      "deleted": "Deleted somewhere else",
+      "settled": "{current} is the default now",
+      "noDefault": "{product} is accepted but isn’t the default, so its price isn’t used",
+      "unsure": "It couldn’t be told whether this was saved.",
+      "moved": "Changed somewhere else."
     },
     "said": "{name}: {answer}. {left}.",
     "failure": {
       "unit": "The ingredient’s unit was changed somewhere else, so nothing was saved. This is how it is now.",
       "gone": "That product is no longer suggested; this was changed somewhere else. Nothing was saved.",
-      "elsewhere": "{name}: the answer could not be saved."
+      "added": "None of those is suggested any more. These were added meanwhile.",
+      "elsewhere": "{name}: the answer could not be saved. See Products. | {n} products could not be saved. See Products.",
+      "elsewhereUnsure": "{name}: the answer may not have been saved. See Products. | {n} answers may not have been saved. See Products."
     }
   },
   "import": {

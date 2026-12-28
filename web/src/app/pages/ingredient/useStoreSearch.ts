@@ -27,7 +27,9 @@ export interface Suggesting {
   ingredientId: number
   /** The ingredient with its new suggestions, also when no one waits any more. */
   onSuggested: (ingredient: Ingredient) => void
-  onDeleted: () => void
+  /** The ingredient is gone, or has new suggestions though the answer was
+   * lost: it must be read to know. */
+  onUnsure: () => void
 }
 
 export type StoreSearch =
@@ -61,12 +63,12 @@ export function useStoreSearch(suggesting: Suggesting | null = null) {
       if (data) result = { state: 'found', phrase, ...data }
       else if (suggesting && response.status === 404) {
         result = { state: 'failed', phrase, failure: 'deleted' }
-        suggesting.onDeleted()
       }
       if (!data && type && SAID.includes(type)) result = { state: 'failed', phrase, failure: type as SearchFailure }
     } catch {
       // No connection; or dropped, and then no one is waiting.
     }
+    if (suggesting && result.state === 'failed' && (result.failure === 'deleted' || result.failure === 'search')) suggesting.onUnsure()
     if (controller.signal.aborted) return
     running.current = null
     setSearch(result)

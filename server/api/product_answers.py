@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from .. import models
+from ..product_review import Group
 from ..fields import Number
 from ..stores.base import Availability
 
@@ -49,6 +50,30 @@ class IngredientProduct(ProductHit):
     conversion: ProductConversion | None
     fetched_at: datetime | None  # when its page was last read, in UTC; null: never
     removed_at: datetime | None  # when the store was found not to have it any more
+
+
+class ProductState(BaseModel):
+    """What an ingredient's answers say of its products."""
+
+    # The accepted products, the default first, then the suggested, the best first.
+    products: list[IngredientProduct]
+    # Those the user said none of these to, which are not suggested again.
+    rejected_product_ids: list[int]
+    # Whether products were searched for; not if its default was removed since.
+    products_searched: bool
+    no_product_needed: bool
+    # Its place on the Products page. Done: nothing is left to answer.
+    review_group: Group
+
+
+def product_state(ingredient: models.Ingredient, group: Group) -> ProductState:
+    return ProductState(
+        products=ingredient_products(ingredient),
+        rejected_product_ids=[m.product_id for m in ingredient.product_matches if m.status == "rejected"],
+        products_searched=ingredient.products_searched_at is not None,
+        no_product_needed=ingredient.no_product_needed,
+        review_group=group,
+    )
 
 
 def ingredient_products(ingredient: models.Ingredient) -> list[IngredientProduct]:

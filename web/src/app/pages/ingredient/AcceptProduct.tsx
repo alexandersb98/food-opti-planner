@@ -46,7 +46,7 @@ export function acceptCall(ingredient: ProductFood, product: Candidate, { conver
 
 /** Whether the accept is there after all when its answer was lost. */
 export function acceptStored(product: Candidate, { conversion, makeDefault }: AcceptAnswers) {
-  return (now: Ingredient): boolean | 'changed' => {
+  return (now: Pick<Ingredient, 'products'>): boolean | 'changed' => {
     const found = now.products.find((p) => p.store_id === product.store_id && p.status === 'accepted')
     if (!found) return false
     const asAsked =
