@@ -2,12 +2,15 @@
 // for screenshot checks: attributes, ingredients (with conversions and tags, one
 // added from the test data source), tags with a tag group, recipes with sections
 // and instructions, a plan setup with Must and Prefer goals and a recipe filter,
-// and one solved, saved plan used for today.
+// and one solved, saved plan used for today. With the fake store on
+// (STORE_FAKE=true) also products: some accepted, one waiting for review, costs
+// that some ingredients have of their own, one without any price and a goal on the cost.
 //
 // Usage (backend started as in the README, with DATA_SOURCES_DIR=tests/data/data_sources):
 //   npm run sample-data
 // Settings: PLANNER_API (default http://localhost:8000), PLANNER_PASSWORD (default "sample").
-// Refuses any host but localhost, and any database that already has catalogue rows.
+// Refuses any host but localhost, and any database that holds more than a first
+// start puts there. Never asks a real store for anything.
 
 const api = new URL(process.env.PLANNER_API ?? 'http://localhost:8000')
 const password = process.env.PLANNER_PASSWORD ?? 'sample'
@@ -38,6 +41,14 @@ const put = <T>(path: string, body: unknown) => call<T>('PUT', path, body)
 const get = <T>(path: string) => call<T>('GET', path)
 
 interface Row { id: number; name: string }
+interface Attribute extends Row {
+  unit: string; decimals: number; ingredient_count: number; goal_count: number; mapping_count: number; is_price: boolean
+}
+interface Plan {
+  days: number; meals: { name: string }[]; skips: unknown[]; minimums: unknown[]; goals: unknown[]; tag_filters: unknown[]
+}
+interface Hit { store_id: string; name: string; price: string; [field: string]: unknown }
+interface Product { product_id: number; name: string }
 interface Tag extends Row { source: unknown }
 interface DataSource { key: string; columns: { id: number; key: string }[] }
 interface Food { id: number; name: string }
@@ -48,20 +59,56 @@ function localDate(): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }
 
+/** The Cost attribute as the first start with the store on makes it: Mathem's
+ * price is mapped to it and nothing else uses it. */
+const isMadeAtStartup = (row: Attribute) =>
+  row.name === 'Cost' && row.unit === 'kr' && row.decimals === 2 && row.is_price &&
+  row.mapping_count === 1 && row.ingredient_count === 0 && row.goal_count === 0
+
+/** Whether the plan's setup, which the sample data replaces, is the one a new database has. */
+const isFirstPlan = (plan: Plan) =>
+  plan.days === 7 && plan.meals.map((meal) => meal.name).join() === 'Breakfast,Lunch,Dinner' &&
+  [plan.skips, plan.minimums, plan.goals, plan.tag_filters].every((rows) => rows.length === 0)
+
+/** What the fake store calls yellow onion. The store that the server uses
+ * must have this address among its own, which only the fake one does: Mathem's
+ * reader refuses it without asking anyone. */
+const FAKE_ONION: Hit = {
+  store_id: '1', name: 'Fabel Gul Lök', brand: 'Fabel', pack_text: 'Sverige, 200 g', pack_amount: '200', pack_unit: 'g',
+  price: '4', unit_price: '20', unit_price_unit: 'kg', availability: 'available', url: 'https://store.invalid/products/1/',
+}
+
+/** Accepts the fake store's onion: false if the server's store is off or a real one. */
+async function hasFakeStore(onion: number): Promise<boolean> {
+  const { store_configured } = await get<{ store_configured: boolean }>('/api/health')
+  if (!store_configured) return false
+  try {
+    await post(`/api/ingredients/${onion}/products`, { hit: FAKE_ONION })
+    return true
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('not_a_store_address')) return false
+    throw error
+  }
+}
+
 async function main() {
   await post('/api/login', { password })
 
-  const [attributes, ingredients, recipes, tags] = await Promise.all([
-    get<Row[]>('/api/attributes'),
+  const [attributes, ingredients, recipes, tags, plan, plans] = await Promise.all([
+    get<Attribute[]>('/api/attributes'),
     get<Row[]>('/api/ingredients'),
     get<Row[]>('/api/recipes'),
     get<Tag[]>('/api/tags'),
+    get<Plan>('/api/plan'),
+    get<{ unsaved: unknown; saved: unknown[] }>('/api/plan-results'),
   ])
+  const ownAttributes = attributes.filter((row) => !isMadeAtStartup(row))
   const ownTags = tags.filter((tag) => tag.source === null)
-  if (attributes.length || ingredients.length || recipes.length || ownTags.length) {
+  const hasPlans = plans.unsaved !== null || plans.saved.length > 0 || !isFirstPlan(plan)
+  if (ownAttributes.length || ingredients.length || recipes.length || ownTags.length || hasPlans) {
     console.log(
-      'This database already has catalogue rows, so nothing was changed. The sample data goes into an empty ' +
-        'database only: stop the backend, delete its SQLite file (planner.db by default) and start it again.',
+      'This database is in use already, so nothing was changed. The sample data goes into an empty database only: ' +
+        'start the backend with a new one, such as DATABASE_URL=sqlite:///./sample.db.',
     )
     return
   }
@@ -165,6 +212,40 @@ async function main() {
     }
   }
 
+  // Products of the fake store. Baby spinach stays without a price, and the
+  // others get a cost of their own, in kr per the basis above.
+  const cost = attributes.find((row) => row.is_price)
+  const withProducts = cost !== undefined && (await hasFakeStore(ingredient['Yellow onion']))
+  if (withProducts) {
+    /** Accepts the first product found for `phrase`, and gives it. */
+    const accept = async (name: string, phrase: string) => {
+      const [hit] = await get<Hit[]>(`/api/products/search?q=${encodeURIComponent(phrase)}`)
+      const { products } = await post<{ products: Product[] }>(`/api/ingredients/${ingredient[name]}/products`, { hit })
+      return products.find((product) => product.name === hit!.name)!
+    }
+    await accept('Eggs', 'ägg')
+    await accept('Milk', 'mjölk')
+    await accept('Rolled oats', 'havregryn')
+    await accept('Crushed tomatoes', 'krossade tomater')
+    await accept('Chicken breast', 'kycklingfilé') // sold out
+    // One to review. Without asking an AI the way to a suggestion is to accept
+    // it and take that back, as if it had been one before.
+    const rice = await accept('Basmati rice', 'jasminris')
+    await post(`/api/ingredients/${ingredient['Basmati rice']}/products/reopen`, {
+      answer: 'accept', product_id: rice.product_id, was: 'suggested', ingredient_unit: 'g', searched: true,
+    })
+    for (const [name, value] of [
+      ['Wholemeal bread', 5], ['Cheddar', 12], ['Chickpeas, cooked', 3], ['Basmati rice', 3], ['Salmon fillet', 25],
+      ['Olive oil', 10], ['Red lentils', 4], ['Banana', 2.5], ['Greek yoghurt', 4],
+    ] as const) {
+      const stored = await get<Record<string, unknown> & { values: object[] }>(`/api/ingredients/${ingredient[name]}`)
+      await put(`/api/ingredients/${ingredient[name]}`, {
+        name, unit: stored.unit, basis: stored.basis, tag_ids: stored.tag_ids,
+        values: [...stored.values, { attribute_id: cost.id, value: String(value) }],
+      })
+    }
+  }
+
   // Recipes: sections (named when there are several) of [ingredient, amount, unit ('' = the ingredient's own), original text].
   type Line = [string, number, string, string]
   const book: { name: string; servings: number; extra?: string[]; sections: [string, Line[]][]; instructions: string }[] = [
@@ -259,7 +340,7 @@ async function main() {
   }
 
   // The plan setup: a week of three meals from today, lunch skipped at the weekend's end,
-  // a Must and two Prefer goals, and no fish.
+  // a Must and two Prefer goals (three with products), and no fish.
   const goal = (name: string, changes: Record<string, unknown>) => ({
     attribute_id: attribute[name], min: null, max: null, applies_to: 'day', must: false, importance: 3,
     zero_reference: null, ...changes,
@@ -274,6 +355,7 @@ async function main() {
       goal('Energy', { min: '1600', max: '2800', must: true }),
       goal('Protein', { min: '90', importance: 4 }),
       goal('Fibre', { min: '25', applies_to: 'daily_average' }),
+      ...(withProducts ? [{ ...goal('Energy', { max: '60', applies_to: 'daily_average' }), attribute_id: cost.id }] : []),
     ],
     tag_filters: [{ tag_id: tag.Fish, mode: 'never' }],
     solve_time_limit: 10,
@@ -289,7 +371,8 @@ async function main() {
 
   console.log(
     `Sample data added to ${api.origin}: ${Object.keys(attribute).length} attributes, ${Object.keys(tag).length} tags, ` +
-      `${Object.keys(ingredient).length} ingredients, ${book.length} recipes and a saved plan (id ${outcome.plan.id}) used for today.`,
+      `${Object.keys(ingredient).length} ingredients, ${book.length} recipes and a saved plan (id ${outcome.plan.id}) used for today. ` +
+      (withProducts ? 'With products of the fake store.' : 'No products: they need a backend started with STORE_FAKE=true.'),
   )
 }
 
