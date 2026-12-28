@@ -194,6 +194,26 @@ export function secondsLeft({ worked, done, failed, remaining }: RunState<RunAns
   return remaining === null || taken === 0 ? null : (worked / 1000 / taken) * remaining
 }
 
+/** What to tell those who listen instead of look: the progress at the first
+ * answer and at each quarter after it, so a long run doesn't talk all the time. */
+export function milestone(answers: readonly RunAnswer[]): { done: number; total: number } | null {
+  let said: { done: number; total: number } | null = null
+  let quarter = -1
+  let done = 0
+  let taken = 0
+  for (const answer of answers) {
+    done += answer.done
+    taken += answer.done + answer.failed.length
+    const total = taken + answer.remaining
+    const at = total === 0 ? 4 : Math.floor((4 * taken) / total)
+    if (at > quarter) {
+      quarter = at
+      said = { done, total }
+    }
+  }
+  return said
+}
+
 // --- Find products --------------------------------------------------------------
 
 const find = (ingredient_ids: number[] | null): RunCall<FoundProducts> => (skip) => api.POST('/api/products/find', { body: { ingredient_ids, skip } })

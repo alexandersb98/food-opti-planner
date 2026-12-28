@@ -4,6 +4,7 @@ import { api } from '../../../api/client'
 import { fieldErrors } from '../../../api/errors'
 import type { DataSourceSummary, FoodPreview, FoodSummary } from '../../../api/types'
 import { useLoad } from '../../hooks/useLoad'
+import { findNew } from '../../stores/productRun'
 import { useT } from '../../i18n/i18n'
 import { buttonClass } from '../../ui/button/Button'
 import { Chip, Chips } from '../../ui/chips/Chips'
@@ -70,6 +71,7 @@ export function FoodToAdd({ source, food, onBack }: { source: DataSourceSummary;
         },
       })
       if (added) {
+        findNew(added.id)
         void navigate(`/ingredients/${added.id}`)
         return
       }

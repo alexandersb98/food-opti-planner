@@ -234,3 +234,10 @@ test('whoever shows products hears of every answer of any run', async () => {
   stop()
   expect(heard).toHaveBeenCalledTimes(3)
 })
+
+test('a long run is told at its first answer and at each quarter', () => {
+  const all = Array.from({ length: 30 }, (_, i) => ({ done: 10, failed: [], remaining: 290 - i * 10, stopped: null }))
+  const said = all.map((_, i) => runs.milestone(all.slice(0, i + 1))!.done)
+  expect([...new Set(said)]).toEqual([10, 80, 150, 230, 300])
+  expect(runs.milestone([])).toBeNull()
+})

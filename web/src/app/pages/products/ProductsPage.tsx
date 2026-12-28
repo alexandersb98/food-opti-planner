@@ -1,57 +1,98 @@
-import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
 import { api } from '../../../api/client'
 import type { ProductReview } from '../../../api/types'
 import { useLoad } from '../../hooks/useLoad'
-import { useStoreConfigured } from '../../hooks/useStoreConfigured'
 import { useT } from '../../i18n/i18n'
 import { Button } from '../../ui/button/Button'
 import { LoadState } from '../../ui/loadState/LoadState'
 import * as answers from '../../stores/reviewAnswers'
-import type { Answer, Writing } from '../../stores/reviewAnswers'
+import { answered, findRun } from '../../stores/productRun'
+import type { Answer, Food, Writing } from '../../stores/reviewAnswers'
+import { ingredientsList } from '../../stores/sharedLists'
 import { answerText } from './answerText'
+import { FindProducts } from './FindProducts'
 import { countsNow, merged, NOTHING, withResult, type Group, type ReviewRow, type ReviewState, type Section } from './reviewRows'
 import { Row } from './Row'
+import { isLeft, listsRemaining } from './runEnd'
+import { Steady } from './Steady'
 import './review.css'
 
 /** How many unanswered ingredients of a section are drawn at a time. */
 const BATCH = 20
 
 /** The Products page: the suggestions from the store, reviewed one
- * ingredient at a time. */
+ * ingredient at a time, while a run finds more of them. */
 export function ProductsPage() {
   const t = useT()
-  const page = useLoad(async (signal): Promise<{ data?: Loaded }> => {
-    const at = answers.mark()
-    const { data } = await api.GET('/api/products/review', { signal })
-    return { data: data && { review: data, at } }
-  })
+  const page = useLoad(load)
+  const run = useSyncExternalStore(findRun.subscribe, findRun.getSnapshot)
+  const { reload } = page
+
+  // After each answer of a run, what it stored is merged into the list.
+  const heard = useSyncExternalStore(answered.subscribe, answered.getSnapshot)
+  const read = useRef(heard)
+  useEffect(() => {
+    if (read.current === heard) return
+    read.current = heard
+    reload()
+  }, [heard, reload])
+
+  // Until this answers, and if it can't be read, nobody has said that
+  // anything is off: a run or a search then says what is wrong itself.
+  const health = useLoad((signal) => api.GET('/api/health', { signal })).data
+  const off = health?.store_configured === false ? 'store' : health?.ai_configured === false ? 'ai' : null
+  const running = run.phase !== 'idle'
+
   return (
-    <article className="rev">
+    <Steady>
       <div className="cover rev-cover">
         <h1 className="cover-title display rev-title">
           <em>{t('shell.pages.products.title')}</em>
         </h1>
         <p className="standfirst">{t('review.intro')}</p>
-        {/* ticket 15: Find products */}
+        {page.data || running ? <FindProducts counts={page.data?.review.counts ?? NOTHING.counts} off={off} /> : null}
         {/* ticket 16: Refresh prices */}
       </div>
-      {page.data ? <Review loaded={page.data} /> : <LoadState of={page} message={t('review.loadFailed')} />}
-    </article>
+      {page.data && page.failed ? <LoadState of={page} message={t('review.reloadFailed')} /> : null}
+      {page.data ? <Review loaded={page.data} storeOff={off === 'store'} finding={running ? 'now' : off ? 'off' : 'ready'} /> : <LoadState of={page} message={t('review.loadFailed')} />}
+    </Steady>
   )
 }
 
-/** The server's list, asked for `at` a mark: answers since then may not be in it. */
+/** The server's list, asked for `at` a mark: answers since then may not be in
+ * it. `notSearched`: those the last run couldn't get, which it only counts. */
 interface Loaded {
   review: ProductReview
+  notSearched: readonly Food[]
   at: number
 }
 
-const opened = (state: ReviewState, { review, at }: Loaded) => answers.since(at).reduce(withResult, merged(state, review))
+async function load(signal: AbortSignal): Promise<{ data?: Loaded }> {
+  const at = answers.mark()
+  const { data: review } = await api.GET('/api/products/review', { signal })
+  const run = findRun.getSnapshot()
+  if (!review || !listsRemaining(run)) return { data: review && { review, notSearched: [], at } }
+  const { data: foods } = await ingredientsList.loadCall()
+  const listed = new Set([review.to_review, review.without_match, review.no_product].flat().map((food) => food.id))
+  const notSearched = foods?.filter((food) => food.review_group === 'never_searched' && !listed.has(food.id) && isLeft(run, food))
+  return { data: notSearched && { review, notSearched, at } }
+}
+
+const opened = (state: ReviewState, { review, notSearched, at }: Loaded) =>
+  answers.since(at).reduce(withResult, merged(state, review, notSearched))
 
 /** The list. When `page` is loaded again it is merged into what is there. */
-function Review({ loaded }: { loaded: Loaded }) {
+function Review({
+  loaded,
+  storeOff,
+  finding,
+}: {
+  loaded: Loaded
+  storeOff: boolean
+  /** Whether products are being searched for, can be, or can't. */
+  finding: 'now' | 'ready' | 'off'
+}) {
   const t = useT()
-  const storeOff = useStoreConfigured() === false
   const [shown, setShown] = useState(() => ({ loaded, state: opened(NOTHING, loaded), writing: answers.getSnapshot().writing }))
   if (shown.loaded !== loaded) setShown({ ...shown, loaded, state: opened(shown.state, loaded) })
   const { state, writing } = shown
@@ -86,24 +127,27 @@ function Review({ loaded }: { loaded: Loaded }) {
       <p className="visually-hidden" role="status">
         {said ? t('review.said', { ...said, left: t('review.count.to_review', counts.to_review) }) : ''}
       </p>
-      {storeOff ? <p className="rev-off">{t('review.off')}</p> : null}
       {toReview.length > 0 ? (
         <RowList {...shared} rows={toReview} title={t('review.toReview')} end={t('review.allDone')} />
       ) : (
         <div className="empty-state">
           <p>{t('review.emptyTitle')}</p>
           <p className="empty-state-hint">
-            {t(`review.${emptyHint(counts)}`)}
+            {t(`review.${emptyHint(counts, finding)}`)}
           </p>
         </div>
       )}
+      <RowList {...shared} rows={of('not_searched')} title={t('review.notSearched')} lead={t('review.notSearchedLead')} />
       <RowList {...shared} rows={of('without_match')} title={t('review.withoutMatch')} />
       <RowList {...shared} rows={of('no_product')} title={t('review.noProduct')} lead={t('review.noProductLead')} />
     </>
   )
 }
 
-function emptyHint({ without_match, never_searched, done }: ProductReview['counts']) {
+function emptyHint({ without_match, never_searched, done }: ProductReview['counts'], finding: 'now' | 'ready' | 'off') {
+  if (finding === 'now') return 'emptyNow'
+  if (without_match + never_searched + done === 0) return 'emptyNone'
+  if (finding === 'off' && never_searched > 0) return 'emptyOff'
   if (without_match + done === 0) return 'emptyNever'
   if (never_searched > 0) return 'emptySome'
   return without_match > 0 ? 'emptyRest' : 'emptyDone'

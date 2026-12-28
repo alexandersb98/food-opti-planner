@@ -173,7 +173,7 @@ export const Row = memo(function Row({
               onChange={() => show({ sheet: 'accept', product: chosen })}
             />
           </>
-        ) : section === 'without_match' ? null : ( // the section says so already
+        ) : section === 'without_match' || !food.products_searched ? null : ( // the section says so already
           <p className="rev-no-match">{t('review.noMatch')}</p>
         )}
         <div className="rev-answers">

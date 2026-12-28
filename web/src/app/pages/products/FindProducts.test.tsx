@@ -1,0 +1,273 @@
+import { act, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, expect, test, vi } from 'vitest'
+import type { Ingredient, IngredientProduct, ProductReview, ReviewIngredient } from '../../../api/types'
+import { ingredient, product } from '../../../test-data'
+import { fakeServer, mountApp, unitRoutes, type FakeReply, type FakeServer } from '../../test-app'
+
+// Find products on the Products page: the run, seen by who started it.
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+const FIND = 'POST /api/products/find'
+const REVIEW = 'GET /api/products/review'
+const suggestion = (id: number, name: string): IngredientProduct => product({ product_id: id, name, status: 'suggested', fetched_at: null })
+const food = (id: number, name: string, fields: Partial<ReviewIngredient> = {}): ReviewIngredient => ({
+  id, name, unit: 'g', conversions: [], rejected_product_ids: [], no_product_needed: false,
+  products: [suggestion(id * 10, `Fabel ${name}`)], products_searched: true, review_group: 'to_review', ...fields,
+})
+const unmatched = (id: number, name: string) => food(id, name, { products: [], review_group: 'without_match' })
+const never = (id: number, name: string): Ingredient => ingredient({ id, name, products: [], products_searched: false, review_group: 'never_searched' })
+const onion = food(1, 'Onion')
+const egg = food(2, 'Egg')
+const salt = unmatched(3, 'Salt')
+
+function review(foods: ReviewIngredient[], never_searched: number, done = 0): ProductReview {
+  const of = (group: string) => foods.filter((f) => f.review_group === group)
+  const [to_review, without_match] = [of('to_review'), of('without_match')]
+  return { to_review, without_match, no_product: [], counts: { to_review: to_review.length, without_match: without_match.length, never_searched, done } }
+}
+const found = (fields: object): FakeReply => ({ body: { done: 0, with_suggestions: 0, failed: [], remaining: 0, stopped: null, ...fields } })
+const refusal = (status: number, type: string): FakeReply => ({ status, body: { detail: [{ loc: ['store'], type, msg: 'x' }] } })
+const settle = () => act(async () => {
+  await new Promise((resolve) => setTimeout(resolve, 0))
+})
+
+/** The page on a server whose list the test replaces, and whose calls of the
+ * run it answers one by one. */
+async function openPage(first: ProductReview, server: FakeServer = {}, health = {}) {
+  let list = first
+  let answered = 0
+  const asked: { body: unknown; release: (reply: FakeReply) => void }[] = []
+  const calls = fakeServer({
+    'GET /api/session': 204,
+    'GET /api/health': { body: { database: true, ai_configured: true, store_configured: true, ...health } },
+    ...unitRoutes(),
+    [REVIEW]: () => ({ body: list }),
+    [FIND]: (body) => new Promise<FakeReply>((release) => asked.push({ body, release })),
+    ...server,
+  })
+  const app = await mountApp('/products')
+  await screen.findByText(/^(nothing|\d+) to review$/, {}, { timeout: 5000 })
+  await waitFor(() => expect(calls).toContain('GET /api/health'))
+  await settle()
+  /** Answers the call on its way, the list being `next` from then on. */
+  async function answer(reply: FakeReply, next?: ProductReview) {
+    await waitFor(() => expect(asked.length).toBeGreaterThan(answered))
+    if (next) list = next
+    asked[answered++]!.release(reply)
+    await settle()
+    await settle()
+  }
+  return { ...app, calls, asked, answer }
+}
+
+const place = () => screen.getByRole('group', { name: 'Find products' })
+const find = () => within(place()).getByRole<HTMLButtonElement>('button', { name: 'Find products' })
+const names = (region: string) => within(screen.getByRole('region', { name: region })).getAllByRole('form').map((form) => form.querySelector('h3')!.textContent)
+const counts = () => [...document.querySelectorAll('.rev-counts > li')].map((li) => li.textContent)
+const outcome = () => place().querySelector('.run-outcome')?.textContent
+const count = () => place().querySelector('.run-count')?.textContent
+const told = () => within(place()).getByRole('status').textContent
+const radio = (name: string) => screen.getByRole<HTMLInputElement>('radio', { name })
+
+test('first use: what the button does and takes, then the run with its progress, and the list that grows', async () => {
+  const page = await openPage(review([], 25))
+  expect(place().textContent).toContain('AI looks at Mathem for the 25 ingredients not searched for yet')
+  expect(place().textContent).toContain('about 6 of the day’s AI calls')
+  await page.user.click(find())
+  // at once, before anything is known
+  expect(within(place()).getByRole('progressbar').getAttribute('aria-valuenow')).toBeNull()
+  expect(count()).toBe('Searching Mathem…')
+  expect(place().textContent).toContain('If you close this tab the search stops, and what it has found is kept.')
+  expect(screen.getByText('Suggestions turn up here as they are found.')).toBeDefined()
+
+  await page.answer(found({ done: 10, with_suggestions: 1, remaining: 14 }), review([onion, salt], 14))
+  // of what the server says is left, not of what the page thought
+  expect(count()).toBe('10 of 24 searched')
+  expect(place().textContent).toContain('Less than a minute left.')
+  expect(within(place()).getByRole('progressbar').getAttribute('aria-valuenow')).toBe('10')
+  await waitFor(() => expect(names('To review')).toEqual(['Onion']))
+  expect(counts()).toEqual(['1 to review', '1 without a match', '14 not searched', 'none done'])
+
+  await page.answer(found({ done: 10, with_suggestions: 1, failed: [8], remaining: 3 }), review([onion, egg, salt], 4))
+  await page.answer(found({ done: 3 }), review([onion, egg, salt], 1))
+  expect(page.asked.map((a) => a.body)).toEqual([[], [], [8]].map((skip) => ({ ingredient_ids: null, skip })))
+  expect(outcome()).toBe('23 ingredients were searched for. 2 got suggestions. Mathem’s answer couldn’t be read for 1 more, which is under Not searched.')
+  expect(find().disabled).toBe(false)
+})
+
+test('new ingredients come last, and the one being answered keeps its choice and the focus', async () => {
+  const two = { ...onion, products: [...onion.products, suggestion(11, 'Fabel Silverlök')] }
+  const page = await openPage(review([two], 5))
+  await page.user.click(find())
+  await page.user.click(radio('Fabel Silverlök'))
+  await page.answer(found({ done: 5, with_suggestions: 1 }), review([egg, two], 0))
+  await waitFor(() => expect(names('To review')).toEqual(['Onion', 'Egg']))
+  expect([radio('Fabel Silverlök').checked, document.activeElement]).toEqual([true, radio('Fabel Silverlök')])
+})
+
+test('the page is scrolled by as much as was added above the ingredient in use', async () => {
+  const page = await openPage(review([onion, salt], 5))
+  await page.user.click(find())
+  act(() => screen.getByRole('button', { name: 'Search again for Salt' }).focus())
+  const scrollBy = vi.fn()
+  vi.stubGlobal('scrollBy', scrollBy)
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(() => {
+    const top = 100 * document.querySelectorAll('.rev-row').length
+    return { top, bottom: top + 50 } as DOMRect
+  })
+  await page.answer(found({ done: 5 }), review([onion, egg, salt], 0))
+  await waitFor(() => expect(names('To review')).toEqual(['Onion', 'Egg']))
+  expect(scrollBy.mock.calls).toEqual([[{ top: 100, behavior: 'instant' }]])
+})
+
+test.each([
+  ['ai_limit', 'Today’s AI calls are used up, so go on another day.'],
+  ['ai_failed', 'The search stopped, as the AI’s answer couldn’t be used. Try again.'],
+  ['unreachable', 'The search stopped, as Mathem can’t be reached. Try again later.'],
+  ['blocked', 'The search stopped, as Mathem refuses the app for now. Wait a while before you try again.'],
+  ['unreadable', 'The search stopped, as Mathem’s last answers couldn’t be read. Try again.'],
+])('why it stopped, and how many remain: %s', async (stopped, said) => {
+  const page = await openPage(review([], 40))
+  await page.user.click(find())
+  await page.answer(found({ done: 10, with_suggestions: 7, remaining: 30, stopped }), review([], 30))
+  expect(outcome()).toBe(`${said} 10 ingredients were searched for. 7 got suggestions. 30 remain: Find products goes on with them.`)
+  expect(place().querySelector('[data-problem]')).not.toBeNull()
+  expect(page.asked).toHaveLength(1)
+})
+
+test('when nothing at all could be read the site may have changed, and nothing is listed', async () => {
+  const page = await openPage(review([], 40))
+  await page.user.click(find())
+  await page.answer(found({ failed: [1, 2, 3], remaining: 37, stopped: 'unreadable' }))
+  expect(outcome()).toBe('The search stopped, as Mathem’s answers couldn’t be read. Mathem’s site may have changed. 37 remain: Find products goes on with them.')
+  expect(screen.queryByRole('region', { name: 'Not searched' })).toBeNull()
+})
+
+test.each([
+  ['no key', refusal(503, 'ai_not_configured'), 'The search stopped, as the server has no AI key any more.'],
+  ['a failure', 500, 'The search stopped, as something went wrong on the server. Try again.'],
+  ['another tab', refusal(409, 'already_running'), 'Products are already being searched for or refreshed, in another tab or by a search that was cut off. What it finds is kept. Try again in a few minutes.'],
+])('a call that is refused: %s', async (what, reply, said) => {
+  const page = await openPage(review([], 40))
+  await page.user.click(find())
+  await page.answer(reply)
+  expect(outcome()).toBe(said)
+  expect(place().querySelector('[data-problem]') === null).toBe(what === 'another tab')
+})
+
+test('ten or fewer left when the AI’s answer can’t be used: they are listed, to be searched for one at a time', async () => {
+  const page = await openPage(review([onion], 12), {
+    'GET /api/ingredients': { body: [never(9, 'Tofu'), never(8, 'Saffron'), ingredient({ id: 1, name: 'Onion', review_group: 'to_review' })] },
+    'POST /api/ingredients/8/products/suggest': { body: { ingredient: ingredient({ ...food(8, 'Saffron'), conversions: [] }), hits: [], ranked: true, reason: null } },
+  })
+  await page.user.click(find())
+  await page.answer(found({ done: 10, remaining: 2, stopped: 'ai_failed' }), review([onion], 2))
+  expect(outcome()).toContain('One of the 2 that remain may be the cause: use Search again on them one at a time, under Not searched.')
+  await screen.findByRole('region', { name: 'Not searched' })
+  expect(names('Not searched')).toEqual(['Saffron', 'Tofu'])
+  expect(counts()).toEqual(['1 to review', '2 not searched', 'none done'])
+  await page.user.click(screen.getByRole('button', { name: 'Search again for Saffron' }))
+  await page.user.type(await screen.findByRole('searchbox'), '{Enter}')
+  await waitFor(() => expect(counts()).toEqual(['2 to review', '1 not searched', 'none done']))
+})
+
+test('Stop finishes the call on its way, says so, and Find products goes on later', async () => {
+  const page = await openPage(review([], 25))
+  await page.user.click(find())
+  await page.user.click(within(place()).getByRole('button', { name: 'Stop' }))
+  expect(place().textContent).toContain('Those being searched for now are finished first, and kept.')
+  await page.answer(found({ done: 10, with_suggestions: 1, remaining: 15 }), review([onion], 15))
+  expect(outcome()).toBe('Stopped. 10 ingredients were searched for. 1 got suggestions. 15 remain: Find products goes on with them.')
+  await waitFor(() => expect(names('To review')).toEqual(['Onion']))
+  await page.user.click(find())
+  expect(outcome()).toBeUndefined()
+  await waitFor(() => expect(page.asked).toHaveLength(2))
+})
+
+test('by keyboard: the focus stays in place when its button goes', async () => {
+  const page = await openPage(review([], 5))
+  act(() => find().focus())
+  await page.user.keyboard('{Enter}')
+  expect(document.activeElement).toBe(place())
+  await page.user.tab()
+  expect(document.activeElement).toBe(within(place()).getByRole('button', { name: 'Stop' }))
+  await page.answer(found({ done: 5 }))
+  expect(document.activeElement).toBe(place())
+  await page.user.tab()
+  expect(document.activeElement).toBe(find())
+})
+
+test('screen readers hear of a long run at its quarters only', async () => {
+  const page = await openPage(review([], 100))
+  await page.user.click(find())
+  expect(told()).toBe('Searching Mathem…')
+  const heard: (string | null)[] = []
+  for (let i = 1; i <= 5; i++) {
+    await page.answer(found({ done: 10, remaining: 100 - i * 10 }))
+    heard.push(told())
+  }
+  expect(heard).toEqual([10, 10, 30, 30, 50].map((n) => `${n} of 100 searched`))
+})
+
+test('it goes on while the user is elsewhere, who is told when it ends', async () => {
+  const page = await openPage(review([], 15))
+  await page.user.click(find())
+  await act(() => page.router.navigate('/tags'))
+  await page.answer(found({ done: 10, remaining: 5 }))
+  await act(() => page.router.navigate('/products'))
+  await waitFor(() => expect(count()).toBe('10 of 15 searched'))
+  await act(() => page.router.navigate('/tags'))
+  await page.answer(found({ done: 5, with_suggestions: 1 }), review([onion], 0))
+  expect(await screen.findByText('The search for products is done. See Products.')).toBeDefined()
+  await act(() => page.router.navigate('/products'))
+  await waitFor(() => expect(outcome()).toContain('15 ingredients were searched for.'))
+})
+
+test.each([
+  ['AI', { ai_configured: false }, 'Finding products for all ingredients in one go needs an AI key'],
+  ['Mathem', { store_configured: false }, 'Mathem is turned off on the server'],
+])('the button is off without %s and says why, once', async (_, health, said) => {
+  await openPage(review([], 5), {}, health)
+  await waitFor(() => expect(find().disabled).toBe(true))
+  expect(document.getElementById(find().getAttribute('aria-describedby')!)!.textContent).toContain(said)
+  expect(screen.getAllByText(new RegExp(said))).toHaveLength(1)
+})
+
+test('when all is searched the button says so and is quiet', async () => {
+  const page = await openPage(review([onion], 0, 4))
+  expect(place().textContent).toContain('Every ingredient has been searched for.')
+  expect(find().className).not.toContain('btn-primary')
+  await page.user.click(find())
+  await page.answer(found({}))
+  expect(outcome()).toBe('There was nothing left to search for.')
+})
+
+test('without ingredients there is nothing to press', async () => {
+  await openPage(review([], 0))
+  expect(place().textContent).toBe('There are no ingredients yet. Once you have added some, their products are found here.')
+})
+
+test('a list that can’t be read again keeps what is there and says so', async () => {
+  let up = true
+  const page = await openPage(review([onion], 5), { [REVIEW]: () => (up ? { body: review([onion], 5) } : 500) })
+  await page.user.click(find())
+  up = false
+  await page.answer(found({ done: 5 }))
+  expect((await screen.findByRole('alert')).textContent).toContain('Could not load the newest suggestions.')
+  expect(names('To review')).toEqual(['Onion'])
+  up = true
+  await page.user.click(screen.getByRole('button', { name: 'Try again' }))
+  await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+})
+
+test('logged out in the middle: the login page, and nothing more is sent', async () => {
+  const page = await openPage(review([], 25))
+  await page.user.click(find())
+  await page.answer(401)
+  await waitFor(() => expect(page.router.state.location.pathname).toBe('/login'))
+  expect(page.asked).toHaveLength(1)
+})

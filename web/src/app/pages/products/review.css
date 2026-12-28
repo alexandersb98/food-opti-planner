@@ -2,6 +2,9 @@
    and its answers (store products). It uses ticket 07's product facts, in the
    same list idiom. Class prefix: rev-. */
 
+/* `Steady` keeps the rows in place */
+.rev { overflow-anchor: none; }
+
 .rev-counts {
   display: flex; flex-wrap: wrap; gap: 0 var(--s2); list-style: none; padding: 0 0 var(--s3); margin: 0;
   font-family: var(--serif); font-size: var(--fs-text); line-height: var(--lh-text); color: var(--ink-2);

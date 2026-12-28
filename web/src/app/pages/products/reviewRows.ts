@@ -6,11 +6,13 @@ import type { Answer, Check, Food, Result } from '../../stores/reviewAnswers'
 // The Products page's list as plain data: how the server's answers change it.
 // Which group an ingredient is in is the server's to say (`review_group`).
 
-export type Section = 'to_review' | 'without_match' | 'no_product'
+/** `not_searched`: only those the last run couldn't get, to be searched for
+ * one at a time. */
+export type Section = 'to_review' | 'not_searched' | 'without_match' | 'no_product'
 export type Counts = ProductReview['counts']
 export type Group = keyof Counts
 
-const SECTIONS: readonly Section[] = ['to_review', 'without_match', 'no_product']
+const SECTIONS: readonly Section[] = ['to_review', 'not_searched', 'without_match', 'no_product']
 
 /** One ingredient on the page. It keeps its place for as long as the page is
  * open, answered or not, so that nothing moves under the finger. */
@@ -64,15 +66,16 @@ export function countsNow({ counts, rows }: ReviewState): Counts {
  * - One that the fresh list lacks is done, if it was accepted. Else it was
  *   answered or deleted somewhere else, and the row offers to look.
  */
-export function merged({ rows }: ReviewState, review: ProductReview): ReviewState {
-  const fresh = new Map(SECTIONS.flatMap((section) => review[section].map((food) => [food.id, { section, food }] as const)))
+export function merged({ rows }: ReviewState, review: ProductReview, notSearched: readonly Food[] = []): ReviewState {
+  const lists = { ...review, not_searched: notSearched }
+  const fresh = new Map(SECTIONS.flatMap((section) => lists[section].map((food) => [food.id, { section, food }] as const)))
   const known = new Set(rows.map((row) => row.id))
   const kept = rows.map((row) => {
     const food = fresh.get(row.id)?.food
     return food ? stood({ ...row, counted: food.review_group }, row.answer, row.food, food) : withdrawn(row)
   })
   const added = SECTIONS.flatMap((section) =>
-    sortByName(review[section])
+    sortByName(lists[section])
       .filter((food) => !known.has(food.id))
       .map((food): ReviewRow => ({
         id: food.id,

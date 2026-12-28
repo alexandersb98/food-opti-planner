@@ -6,6 +6,7 @@ import { loadAll } from '../../../load'
 import { useFreshIngredient } from '../../hooks/useFreshIngredient'
 import { useLoad } from '../../hooks/useLoad'
 import { useUnits } from '../../hooks/useUnits'
+import { findNew } from '../../stores/productRun'
 import { useT } from '../../i18n/i18n'
 import { useRunningHead } from '../../shell/runningHead'
 import { preferencesStore } from '../../stores/preferences'
@@ -213,6 +214,7 @@ function IngredientEditor({
         ? await api.PUT('/api/ingredients/{ingredient_id}', { params: { path: { ingredient_id: stored.id } }, body: fields })
         : await api.POST('/api/ingredients', { body: fields })
       if (saved) {
+        if (!stored) findNew(saved.id)
         setStored(saved)
         onSaved(saved)
         return
