@@ -1058,6 +1058,8 @@
     "title": "Products",
     "empty": "No products yet. Until there is one, recipes and plans use the values above.",
     "listLabel": "Accepted products",
+    "noNutrition": "Mathem’s nutrition fills no attribute yet, so none comes from a product.",
+    "chooseFills": "Choose what Mathem fills",
     "off": "Mathem is turned off on the server, so products can’t be searched for or accepted. To turn it on, set MATHEM_CONTACT there to your email address, which Mathem is sent with every request.",
     "find": "+ Find a product",
     "newTab": "(opens in a new tab)",
@@ -1152,7 +1154,8 @@
       "other": "Its price and nutrition aren’t in use now, so no numbers change.",
       "only": "It is the only product. Recipes and plans go back to the ingredient’s own values.",
       "heir": "It is the default. Which product takes over?",
-      "none": "None: use the ingredient’s own values"
+      "none": "None: use the ingredient’s own values",
+      "off": "Mathem is turned off on the server, so this product can’t be accepted again until it is on."
     },
     "unitChanged": "The ingredient is now measured in {own}, changed somewhere else. Nothing was saved: enter the number again.",
     "failure": {
@@ -1173,7 +1176,14 @@
     }
   },
   "review": {
-    "intro": "An ingredient’s price and nutrition come from the product you accept for it. Suggestions count for nothing until then.",
+    "intro": "Accept a product for an ingredient, and recipes and plans use its values. Suggestions count for nothing until then.",
+    "fills": {
+      "price": "Prices fill {attribute}.",
+      "noPrice": "Prices fill no attribute, so they aren’t used.",
+      "nutrition": "Nutrition fills the attributes chosen for it.",
+      "noNutrition": "Nutrition fills no attribute yet, so it isn’t used.",
+      "choose": "Choose what Mathem fills"
+    },
     "loadFailed": "Could not load the products to review.",
     "reloadFailed": "Could not load the newest suggestions.",
     "find": {
@@ -1272,7 +1282,7 @@
       "warning": "{name} is no longer sold at Mathem.",
       "inUse": "Its last known values stay in use until another product takes over.",
       "now": "Replacements turn up here as they are found.",
-      "ready": "Find products, above, looks for a replacement, and so does Search again.",
+      "ready": "Search again looks for a replacement. Find products, above, does so for those not searched for yet.",
       "off": "Use Search again to find a replacement."
     },
     "soldOut": {

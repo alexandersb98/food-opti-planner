@@ -31,7 +31,7 @@ class ReviewIngredient(ProductState):
 class ReviewCounts(BaseModel):
     """Every ingredient is in one of these."""
 
-    to_review: int
+    to_review: int  # those to replace included
     without_match: int
     never_searched: int
     done: int  # those that need no product included
@@ -46,11 +46,11 @@ class AcceptedProducts(BaseModel):
 class ProductReview(BaseModel):
     """The lists are by name."""
 
-    to_review: list[ReviewIngredient]
+    to_review: list[ReviewIngredient]  # those with suggestions, apart from `to_replace`
     without_match: list[ReviewIngredient]
     no_product: list[ReviewIngredient]
-    # Among those never searched for: the store no longer has the default, and
-    # replacements have not been looked for yet.
+    # The store no longer has the default, with suggestions for another or
+    # without, searched for or not. Their group is `to_review`.
     to_replace: list[ReviewIngredient]
     sold_out: list[ReviewIngredient]  # the default is sold out, and stays in use; among the done
     accepted: AcceptedProducts
@@ -124,13 +124,13 @@ def product_review_page(db: DbSession) -> ProductReview:
         to_review=[_review_ingredient(row, "to_review") for row in found.to_review],
         without_match=[_review_ingredient(row, "without_match") for row in found.without_match],
         no_product=[_review_ingredient(row, "done") for row in found.no_product],
-        to_replace=[_review_ingredient(row, "never_searched") for row in found.to_replace],
+        to_replace=[_review_ingredient(row, "to_review") for row in found.to_replace],
         sold_out=[_review_ingredient(row, "done") for row in found.sold_out],
         accepted=AcceptedProducts(
             products=found.accepted_products, never_read=found.never_read, oldest=as_utc(found.oldest_check)
         ),
         counts=ReviewCounts(
-            to_review=len(found.to_review),
+            to_review=len(found.to_review) + len(found.to_replace),
             without_match=len(found.without_match),
             never_searched=found.never_searched,
             done=found.done,

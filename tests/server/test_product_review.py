@@ -41,9 +41,12 @@ def groups(client):
     """The names in each list by group, and the counts."""
     found = review(client)
     counts = found.pop("counts")
-    for other in ("to_replace", "sold_out", "accepted"):
+    for other in ("sold_out", "accepted"):
         found.pop(other)
-    assert client.get("/api/counts").json()["to_review"] == counts["to_review"] == len(found["to_review"])
+    waiting = len(found["to_review"]) + len(found["to_replace"])
+    assert client.get("/api/counts").json()["to_review"] == counts["to_review"] == waiting
+    if not found["to_replace"]:
+        found.pop("to_replace")
     return {**{name: [row["name"] for row in rows] for name, rows in found.items()}, **{f"n_{k}": n for k, n in counts.items()}}
 
 
@@ -95,8 +98,8 @@ def test_every_ingredient_is_in_one_group(client, catalog, db):
     product_match(db, butter, "9", status="suggested", rank=1)
     removed(db, product_match(db, oil, "10", is_default=True))
     assert groups(client) == {
-        "to_review": ["Butter", "Egg", "yellow onion"], "without_match": ["Oil", "Saffron"], "no_product": ["Tap water"],
-        "n_to_review": 3, "n_without_match": 2, "n_never_searched": 1, "n_done": 3,
+        "to_review": ["Egg", "yellow onion"], "to_replace": ["Butter", "Oil"], "without_match": ["Saffron"],
+        "no_product": ["Tap water"], "n_to_review": 4, "n_without_match": 1, "n_never_searched": 1, "n_done": 3,
     }  # fmt: skip
 
 
@@ -130,11 +133,46 @@ def test_defaults_that_are_removed_or_sold_out(client, catalog, db):
         no_product(client, ingredient, True)
     removed(db, sold_out(product_match(db, egg, "10", is_default=True)))  # sold out before it went
     found = review(client)
-    assert [row["name"] for row in found["to_replace"]] == ["Egg", "Milk"]
-    assert {row["review_group"] for row in found["to_replace"]} == {"never_searched"}
+    assert [(row["name"], row["products_searched"]) for row in found["to_replace"]] == [
+        ("Butter", False), ("Egg", False), ("Milk", False), ("Oil", True),
+    ]  # fmt: skip
+    assert {row["review_group"] for row in found["to_replace"]} == {"to_review"}
+    assert (found["to_review"], found["without_match"]) == ([], [])
     assert [row["name"] for row in found["sold_out"]] == ["Rice"]
     assert [row["review_group"] for row in found["sold_out"]] == ["done"]
-    assert found["counts"]["never_searched"] == 2
+    assert found["counts"] == {"to_review": 4, "without_match": 0, "never_searched": 0, "done": 4}
+
+
+def replaceable(client):
+    """What is under No longer sold, and the number in the Contents."""
+    return [row["name"] for row in review(client)["to_replace"]], client.get("/api/counts").json()["to_review"]
+
+
+@pytest.mark.parametrize("was_searched", [True, False])
+@pytest.mark.parametrize("way", ["another default", "removed", "no product needed"])
+def test_a_removed_default_is_listed_until_it_is_dealt_with(client, catalog, db, was_searched, way):
+    egg = catalog.ingredient("Egg")
+    old = product_match(db, egg, "1", is_default=True)
+    removed(db, old)
+    if was_searched:
+        searched(db, egg)
+    assert replaceable(client) == (["Egg"], 1)
+    # A replacement is no answer, and neither is turning it down, or accepting it beside the old one.
+    new = product_match(db, egg, "2", status="suggested", rank=1).product_id
+    assert replaceable(client) == (["Egg"], 1)
+    post(client, egg, "reject", product_ids=[new])
+    assert replaceable(client) == (["Egg"], 1)
+    accept(client, egg, product_id=new, make_default=False)
+    assert replaceable(client) == (["Egg"], 1)
+    if way == "another default":
+        response = client.put(f"/api/ingredients/{egg}/products/{new}", json={"make_default": True})
+    elif way == "removed":
+        response = client.delete(f"/api/ingredients/{egg}/products/{old.product_id}?new_default=none")
+    else:
+        response = client.put(f"/api/ingredients/{egg}/no-product", json={"no_product_needed": True})
+    assert response.status_code == 200, response.text
+    assert response.json()["review_group"] == "done"
+    assert replaceable(client) == ([], 0)
 
 
 def test_how_many_products_are_accepted_and_the_oldest_check(client, catalog, db):

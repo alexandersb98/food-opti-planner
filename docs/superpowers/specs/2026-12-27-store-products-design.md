@@ -268,6 +268,8 @@ checked against a schema.
 - A 429 or 5xx backs off once: it waits as long as `Retry-After` says, or 5
   seconds, and tries again. A second failure, or a wait of more than 30 seconds,
   ends the run with a message.
+- Once Mathem refuses the app (403, or 429 at the end), nothing is sent for as long as
+  `Retry-After` says, at most an hour, or 10 minutes if it doesn't say.
 - Reading a page is one module behind a small store interface: search, and get
   one product. A second store would be another implementation.
 - A page that can't be read never changes stored values. If a whole run can't be

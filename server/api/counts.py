@@ -15,7 +15,7 @@ class Counts(BaseModel):
     ingredients: int
     attributes: int
     tags: int
-    to_review: int  # ingredients with product suggestions to review
+    to_review: int  # ingredients with suggestions to review, or whose product is no longer sold
 
 
 @router.get("/counts")

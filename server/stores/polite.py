@@ -1,7 +1,8 @@
 """Fetch Mathem's pages politely (store products spec, "Fetching from Mathem").
 
 `PoliteFetcher` is a `PageFetcher` that may only reach `HOST`, says who it is,
-starts at most one request a second and backs off when asked to. The pace is
+starts at most one request a second and backs off when asked to. Once the store
+refuses it, nothing is sent for a while, whoever asks. The pace is
 kept at the transport, so redirects and further addresses count as requests
 too, and so does the `robots.txt` rule."""
 
@@ -25,17 +26,22 @@ HOST = "www.mathem.se"
 SECONDS_BETWEEN_REQUESTS = 1.0
 DEFAULT_BACKOFF_SECONDS = 5.0
 MAX_BACKOFF_SECONDS = 30.0
+# How long the store is left alone once it has refused us: as long as it says,
+# up to the second number, or the first when it doesn't say.
+DEFAULT_BLOCK_SECONDS = 600.0
+MAX_BLOCK_SECONDS = 3600.0
 
 _UNREACHABLE = ("timeout", "network", "unresolved", "refused_address")
 
 
 class Pace:
-    """When the last request started, and the lock a fetch holds from its start
-    to its end, back-off included."""
+    """When the last request started, until when the store is left alone, and
+    the lock a fetch holds from its start to its end, back-off included."""
 
     def __init__(self) -> None:
         self.lock = threading.Lock()
         self.last_start: float | None = None
+        self.blocked_until: float | None = None
 
 
 _process_pace = Pace()  # one for the whole process, however many fetchers there are
@@ -85,6 +91,7 @@ class PoliteFetcher:
         if not contact.strip() or not re.fullmatch(r"[\x20-\x7e]+", contact):
             raise ValueError("The contact for the store must be printable ASCII text")
         self._pace = pace or _process_pace
+        self._clock = clock
         self._sleep = sleep
         self._now = now
         self._fetcher = PageFetcher(
@@ -99,23 +106,42 @@ class PoliteFetcher:
     def close(self) -> None:
         self._fetcher.close()
 
+    def is_left_alone(self) -> bool:
+        """Whether the store refused us and the time to wait hasn't passed."""
+        until = self._pace.blocked_until
+        return until is not None and self._clock() < until
+
     def get(self, url: str) -> FetchedPage:
         """The page. Raises `ProductNotFound`, `StoreUnavailable`, or
         `PageUnreadable` when only this page is the problem: its URL is refused,
-        it redirects elsewhere, or what came is not a page we read."""
+        it redirects elsewhere, or what came is not a page we read. While the
+        store is left alone it raises `StoreUnavailable("blocked")` at once."""
         with self._pace.lock:
+            if self.is_left_alone():
+                raise StoreUnavailable("blocked")
             try:
                 return self._fetcher.fetch(url)
             except PageUnreadable as exc:
                 wait = self._backoff(exc)
                 if wait is None:
-                    raise _store_error(exc) from None
+                    raise self._failure(exc) from None
                 log.info("store answered %s, trying again in %.0f s", exc.status, wait)
             self._sleep(wait)
             try:
                 return self._fetcher.fetch(url)
             except PageUnreadable as exc:
-                raise _store_error(exc) from None
+                raise self._failure(exc) from None
+
+    def _failure(self, exc: PageUnreadable) -> Exception:
+        """What a call that ends with `exc` raises. After a refusal the whole
+        process leaves the store alone."""
+        error = _store_error(exc)
+        if isinstance(error, StoreUnavailable) and error.reason == "blocked":
+            wait = _retry_after_seconds(exc.retry_after, self._now())
+            wait = DEFAULT_BLOCK_SECONDS if wait is None else min(wait, MAX_BLOCK_SECONDS)
+            self._pace.blocked_until = self._clock() + wait
+            log.warning("store answered %s, leaving it alone for %.0f s", exc.status, wait)
+        return error
 
     def _backoff(self, exc: PageUnreadable) -> float | None:
         """Seconds to wait before the second try, or None for no second try."""

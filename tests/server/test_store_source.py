@@ -5,7 +5,7 @@ import logging
 from threading import Barrier, Thread
 
 import pytest
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -156,6 +156,62 @@ def test_two_starts_at_the_same_time_make_it_once(engine, monkeypatch, caplog):
         assert [s.key for s in db.scalars(select(models.DataSource))] == ["mathem"]
         assert len(db.scalars(select(models.SourceColumn)).all()) == len(MATHEM_COLUMNS)
         assert [a.name for a in db.scalars(select(models.Attribute))] == ["Cost"]
+
+
+def forget(engine, *keys):
+    """Take columns out, as if the source was made before the app had them."""
+    with Session(engine) as db:
+        db.execute(delete(models.SourceColumn).where(models.SourceColumn.key.in_(keys)))
+        db.commit()
+
+
+def test_columns_added_later_arrive_unmapped_and_change_nothing_else(start):
+    with start() as client:
+        [cost] = client.get("/api/attributes").json()
+        client.patch("/api/data-sources/mathem", json={"colour": "#123456"})
+        energy = client.post("/api/attributes", json={"name": "Energy", "unit": "kcal", "decimals": 0}).json()["id"]
+        column = next(c for c in mathem(client)["columns"] if c["key"] == "energy_kcal")
+        client.put(f"/api/data-sources/mathem/columns/{column['id']}", json={"attribute_id": energy})
+        client.delete(f"/api/attributes/{cost['id']}")
+        forget(client.app.state.engine, "salt", "protein")
+        before = mathem(client)
+        kept = {c["key"]: c for c in before.pop("columns")}
+    with start() as client:
+        after = mathem(client)
+        columns = {c["key"]: c for c in after.pop("columns")}
+        assert attributes(client) == [("Energy", "kcal", 0, 1)]
+        assert after == before | {"column_count": len(MATHEM_COLUMNS)}
+        assert {key: c for key, c in columns.items() if key in kept} == kept
+        added = {key: (c["name"], c["unit"], c["attribute_id"]) for key, c in columns.items() if key not in kept}
+        assert added == {c.key: (c.name, c.unit, None) for c in MATHEM_COLUMNS if c.key in ("salt", "protein")}
+        again = mathem(client)
+    with start() as client:
+        assert mathem(client) == again
+
+
+def test_two_starts_at_the_same_time_add_a_column_once(engine, monkeypatch, caplog):
+    store_source.ensure_mathem(engine)
+    forget(engine, "salt", "protein")
+    both_looked, missing, looks = Barrier(2, timeout=10), store_source._missing, []
+
+    def look(db):
+        found = missing(db)
+        looks.append(len(found))
+        if len(looks) <= 2:
+            both_looked.wait()  # neither has written anything yet
+        return found
+
+    monkeypatch.setattr(store_source, "_missing", look)
+    starts = [Thread(target=store_source.ensure_mathem, args=(engine,)) for _ in range(2)]
+    with caplog.at_level(logging.WARNING, logger="uvicorn.error"):
+        for thread in starts:
+            thread.start()
+        for thread in starts:
+            thread.join(30)
+    assert looks == [2, 2, 0]  # the later one looked again
+    assert caplog.records == []
+    with Session(engine) as db:
+        assert sorted(db.scalars(select(models.SourceColumn.key))) == sorted(c.key for c in MATHEM_COLUMNS)
 
 
 @pytest.mark.parametrize("error", [IntegrityError("", {}, Exception()), RuntimeError("no luck")])

@@ -1,7 +1,8 @@
 """Mathem's row among the data sources (store products spec, "Data model"):
 made once, by the first start with the store on, with its columns, and with
 Price mapped to a cost attribute. From then on all of it is the user's: what
-they unmap or delete does not come back. No FastAPI."""
+they unmap or delete does not come back. A column that the app reads since is
+added by the next start, unmapped. No FastAPI."""
 
 import logging
 from itertools import chain, count
@@ -22,19 +23,21 @@ ATTEMPTS = 3
 
 
 def ensure_mathem(engine: Engine) -> None:
-    """Make the source if it is not there. Never stops the app, like a data
+    """Make the source if it is not there, or add the columns it lacks. Never stops the app, like a data
     file that does not load: a failure is logged, and the next start tries
     again."""
     for _ in range(ATTEMPTS):
         try:
             with Session(engine) as db:
-                if not _exists(db):
+                if _exists(db):
+                    db.add_all(_missing(db))
+                else:
                     _create(db)
-                    db.commit()
+                db.commit()
             return
         except IntegrityError:
-            # Another start made the source, or someone the attribute, in the
-            # meantime: look again.
+            # Another start made the source or added the columns, or someone the
+            # attribute, in the meantime: look again.
             continue
         except Exception:
             logger.exception("could not make the data source %s", NAME)
@@ -44,6 +47,17 @@ def ensure_mathem(engine: Engine) -> None:
 
 def _exists(db: Session) -> bool:
     return db.scalar(select(models.DataSource.id).where(models.DataSource.key == MATHEM_KEY)) is not None
+
+
+def _missing(db: Session) -> list[models.SourceColumn]:
+    """The columns that the source was made without."""
+    source_id = db.scalars(select(models.DataSource.id).where(models.DataSource.key == MATHEM_KEY)).one()
+    there = set(db.scalars(select(models.SourceColumn.key).where(models.SourceColumn.source_id == source_id)))
+    return [
+        models.SourceColumn(source_id=source_id, key=column.key, name=column.name, unit=column.unit)
+        for column in MATHEM_COLUMNS
+        if column.key not in there
+    ]
 
 
 def _create(db: Session) -> None:

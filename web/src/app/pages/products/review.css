@@ -12,6 +12,9 @@
 .rev-counts > li:not(:last-child)::after { content: " \00b7"; content: " \00b7" / ""; color: var(--muted); font-weight: 400; }
 .rev-off { font-family: var(--serif); font-style: italic; font-size: 16px; line-height: 24px; color: var(--ink-2); max-width: 36em; padding-bottom: var(--s4); }
 
+/* what the products fill, under the standfirst */
+.rev-fills { font-family: var(--serif); font-size: 16px; line-height: 24px; color: var(--ink-2); max-width: 36em; padding-top: var(--s2); overflow-wrap: anywhere; }
+
 .rev-section { margin-top: var(--s4); }
 .rev-section + .rev-section, .empty-state + .rev-section { margin-top: var(--s7); }
 .rev-section-title { font-size: var(--fs-h3); line-height: var(--lh-h3); padding-bottom: var(--s2); border-bottom: 3px double var(--rule-strong); }

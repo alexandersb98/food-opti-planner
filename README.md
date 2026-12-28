@@ -130,7 +130,9 @@ until then, as above.
 **The Cost attribute** (kr) is made the first time the server starts with the
 contact, and Mathem's price fills it. Which of your attributes the nutrients fill
 (protein, fat, fibre and so on) you choose once, under Settings, Data sources, **Mathem**.
-Until then a product gives only its price.
+Until then a product gives only its price. An attribute named Cost in kr is used if you
+have one. If your prices are in an attribute with another name, you get two: map
+**Price** to your own on the same page, then delete Cost. It doesn't come back.
 
 **AI calls.** Find products uses two AI calls for every 10 ingredients, from the same
 daily limit as recipe import (`AI_DAILY_LIMIT`, 50 unless you set it). So 300
