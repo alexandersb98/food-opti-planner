@@ -152,6 +152,15 @@ test('a product no longer sold: its ingredient is listed with the warning, and r
   expect(screen.getByRole('button', { name: 'Accept for Onion' })).toBeDefined()
 })
 
+test('a product the search finds to be sold after all: its row warns no more', async () => {
+  const page = await openPage(review({ to_replace: [onion] }))
+  expect(document.querySelector('.rev-row .prod-warning')).not.toBeNull()
+  await page.user.click(refresh())
+  await page.answer(read({ done: 64 }), review())
+  expect(await screen.findByRole('button', { name: 'Check again for Onion' })).toBeDefined()
+  expect(document.querySelector('.rev-row .prod-warning')).toBeNull()
+})
+
 test('without AI it waits as never searched, and the page says what to do', async () => {
   const page = await openPage(review(), {}, { ai_configured: false })
   expect(refresh().disabled).toBe(false)

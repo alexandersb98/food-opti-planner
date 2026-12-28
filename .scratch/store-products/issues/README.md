@@ -114,6 +114,8 @@ Names that more than one ticket uses. The owning ticket creates them exactly lik
 **Runs in the browser (15),** `web/src/app/stores/productRun.ts`
 - `createRun<Answer>()`: a run with `start(call)`, `stop()` and a state (`phase`, `answers`, `done`, `failed`, `remaining`, `end`, and `unsure` when the last call may still be stored). The runs of a tab take turns. `findRun` and `findProducts(ids?)` are the one on the Products page, `findNew(id)` searches for a new ingredient in the background, and `answered` changes after each answer and each end of any run.
 - `RunPlace` (`pages/products/RunProgress.tsx`) shows a run.
+- `stores/productRefresh.ts` (16): `opened()` refreshes what is due, quietly and once per visit; `refreshPrices()` and `refreshRun` are the refresh on the Products page.
+- `GET /api/products/review` also answers `to_replace`, `sold_out` and `accepted` (16).
 
 **Value rule (06),** `server/values_in_use.py`
 - `Origin = Literal["product", "generic", "missing"]`

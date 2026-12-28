@@ -33,6 +33,7 @@ export function RefreshPrices({
     if (!accepted?.products) return null
     const { products, oldest } = accepted
     const age = oldest ? t('review.refresh.oldest', { date: shortDay(oldest, locale.code) }) : t('review.refresh.unread')
+    if (run.end) return age // how it ended says the rest
     // A second for each, as the store is asked no faster.
     return `${age} ${t('review.refresh.lead', { time: t('review.find.time', Math.ceil(products / 60)) }, products)}`
   }

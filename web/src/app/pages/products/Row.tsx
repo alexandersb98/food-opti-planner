@@ -53,6 +53,8 @@ export const Row = memo(function Row({
   const isOpen = answer === null && !writing
   const options = suggestions(food)
   const current = defaultProduct(food)
+  // What the row last knew is then out of date.
+  const isMoved = answer?.kind === 'unsure' && answer.moved === true
   const chosen = options.find((product) => product.product_id === chosenId) ?? options[0]
   const agreed = chosen !== undefined && !unticked.has(chosen.product_id)
   const mark = answer?.kind === 'noProduct' && answer.earlier === true
@@ -158,7 +160,7 @@ export const Row = memo(function Row({
             {food.unit}
           </span>
         </div>
-        {!mark && current?.removed_at ? <NoLongerSold product={current} /> : null}
+        {!mark && !isMoved && current?.removed_at ? <NoLongerSold product={current} /> : null}
         {mark ? null : chosen ? (
           <>
             <Options food={food} options={options} chosen={chosen} disabled={!isOpen} onChoose={setChosenId} />
