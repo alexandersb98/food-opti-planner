@@ -40,7 +40,12 @@ async function mountReview(unpriced: FakeServer[string], server: FakeServer = {}
 }
 
 const composeButton = () => screen.getByRole('button', { name: /^Compose (now|the week)$/ })
-const note = () => screen.findByRole('note')
+/** The note, once its sentence has come. */
+async function note() {
+  const sentence = await screen.findByText(/^\d+ ingredients? the plan could use/)
+  return sentence.parentElement!
+}
+const noNote = () => expect(screen.queryByText(/the plan could use/)).toBeNull()
 const links = (within_: HTMLElement) =>
   within(within_).getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])
 
@@ -50,6 +55,26 @@ test('the review names the ingredients without a price, by name, each with a lin
   expect(links(await note())).toEqual([['apple', '/ingredients/2'], ['Saffron', '/ingredients/1']])
   expect(screen.queryByText(/^and \d+ more$/)).toBeNull()
   expect(screen.queryByRole('alert')).toBeNull()
+})
+
+test('the sentence alone is announced, by a live region that is there before it', async () => {
+  let answer!: (reply: FakeReply) => void
+  await mountReview(() => new Promise<FakeReply>((resolve) => (answer = resolve)))
+  const status = () => within(screen.getByRole('main')).getByRole('status') // not the toast's
+  const region = status()
+  expect(region.textContent).toBe('')
+  await act(async () => answer({ body: named('Saffron') }))
+  await note()
+  expect(status()).toBe(region)
+  expect(region.textContent).toBe('1 ingredient the plan could use has no price, so Cost counts it as free.')
+})
+
+test('the note comes after Compose and Back, so it moves neither when it arrives', async () => {
+  await mountReview({ body: named('Saffron') })
+  const shown = await note()
+  for (const before of [composeButton(), screen.getByRole('link', { name: 'Back' })]) {
+    expect(before.compareDocumentPosition(shown) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  }
 })
 
 test('one ingredient is told in the singular', async () => {
@@ -77,7 +102,7 @@ test.each<[string, FakeReply]>([
   const { calls } = await mountReview(answer)
   await waitFor(() => expect(calls).toContain('GET /api/plan/unpriced'))
   await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
-  expect(screen.queryByRole('note')).toBeNull()
+  noNote()
   expect(screen.queryByRole('alert')).toBeNull()
   expect(composeButton()).toHaveProperty('disabled', false)
 })
@@ -104,7 +129,7 @@ test('back from an ingredient given a price, the note no longer names it', async
   })
   await user.click(within(await note()).getByRole('link', { name: 'Apple' }))
   await waitFor(() => expect(router.state.location.pathname).toBe('/ingredients/1'))
-  expect(screen.queryByRole('note')).toBeNull()
+  noNote()
   answer = { attribute: 'Cost', ingredients: [{ id: 2, name: 'Saffron' }] }
   await act(() => router.navigate(-1))
   expect(links(await note())).toEqual([['Saffron', '/ingredients/2']])

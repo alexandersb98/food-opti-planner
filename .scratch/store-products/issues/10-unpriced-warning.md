@@ -23,6 +23,7 @@ Status: done
 - An ingredient whose product has a price that doesn't convert is unpriced.
 - The web part is `web/src/app/pages/brief/Unpriced.tsx`. It asks each time the review opens, after the setup's changes are saved, and shares nothing with other pages, so a write needs no line in `sharedLists.ts` for it.
 - Five names are shown; the rest open under "and 12 more", which is the `Disclosure` primitive (it closes again too).
-- The note comes after the page has opened, so Compose moves down when it does.
+- The note comes after the page has opened, so it stands last, below Compose and Back (rendered by `PlanSteps`, on the review only). Measured in a browser with a delayed answer at 390 × 844 and 1280 × 800: no link or button moves when it arrives, and its sentence is on the screen without scrolling. Keep anything tappable above it.
+- Only its sentence is announced (`role="status"`); that element is there, empty, before the answer.
 - **For ticket 17:** `npm run sample-data` needs a database without the Cost attribute. For the screenshots it was filled first, and the server then started again with `STORE_FAKE=true`.
 - Screenshots checked at 390 × 844 and 1280 × 800 in both editions, with 3 and 203 unpriced ingredients and long names: nothing is wider than the page.
