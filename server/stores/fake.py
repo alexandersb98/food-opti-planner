@@ -86,6 +86,9 @@ PRODUCTS = (
 class FakeStore:
     key = MATHEM_KEY
 
+    def is_left_alone(self) -> bool:
+        return False
+
     def search(self, phrase: str) -> list[ProductHit]:
         if "[fake:down]" in phrase:
             raise StoreUnavailable("unreachable")

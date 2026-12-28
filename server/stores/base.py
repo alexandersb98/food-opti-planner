@@ -81,3 +81,8 @@ class Store(Protocol):
         """The id in the address of a product's page at this store, or None for
         any other address. Fetches nothing."""
         ...
+
+    def is_left_alone(self) -> bool:
+        """Whether the store refused us so lately that a call now would only
+        raise `StoreUnavailable("blocked")`. Fetches nothing."""
+        ...

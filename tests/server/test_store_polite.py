@@ -290,10 +290,11 @@ def blocked_until(r, seconds):
             with pytest.raises(StoreUnavailable) as caught:
                 fetcher.get(URL)
             assert caught.value.reason == "blocked"
-    assert len(r.requests) == sent
+    assert len(r.requests) == sent and all(fetcher.is_left_alone() for fetcher in fetchers)
     slept = len(r.sleeps)
     r.time = answered + seconds
     for fetcher in fetchers:
+        assert not fetcher.is_left_alone()
         fetcher.get(URL)
     assert len(r.requests) == sent + 2 and len(r.sleeps) == slept + 1  # the pace between the two
 

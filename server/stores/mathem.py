@@ -69,8 +69,9 @@ _NUTRIENTS = {
 class MathemStore:
     key = MATHEM_KEY
 
-    def __init__(self, get: Callable[[str], str]):
+    def __init__(self, get: Callable[[str], str], is_left_alone: Callable[[], bool] = lambda: False):
         self._get = get  # an address in, the page's HTML out
+        self.is_left_alone = is_left_alone
 
     def search(self, phrase: str) -> list[ProductHit]:
         page = self._get(f"{BASE_URL}/se/search/products/?{urlencode({'q': phrase})}")

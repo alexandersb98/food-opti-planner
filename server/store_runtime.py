@@ -38,4 +38,4 @@ def mathem_store(fetcher: PoliteFetcher) -> MathemStore:
         except PageUnreadable as exc:
             raise StoreUnreadable(f"the page could not be fetched: {exc}") from None
 
-    return MathemStore(get)
+    return MathemStore(get, fetcher.is_left_alone)

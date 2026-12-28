@@ -20,7 +20,7 @@ from typing import Literal
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from . import line_units, models, products
+from . import line_units, models, product_review, products
 from .ai.draft import IngredientToFind, Offer, OfferedProduct, Pick, ProductMatcher
 from .ai.errors import AIServiceError, BadAnswerError
 from .ai_usage import DailyLimitReached
@@ -91,12 +91,15 @@ def find(
     """Suggest products for up to `BATCH` ingredients that are due, among
     `ingredient_ids` if given: at most two AI calls. What stops it is in the
     answer, with what was stored before that. When the searches take too long,
-    the rest of the batch is left for the next call. `waited`: how many seconds
+    the rest of the batch is left for the next call. While the store is left
+    alone nothing is asked, as the AI's calls are counted. `waited`: how many seconds
     of its time the call has used already."""
     search_until = monotonic() + SEARCH_SECONDS - waited
     wanted = None if ingredient_ids is None else set(ingredient_ids)
     skipped = set(skip)
     due = _due(db, wanted, skipped)
+    if due and store.is_left_alone():
+        return Found(remaining=len(due), stopped="blocked")
     # In random order: an ingredient that always ends the run, by its search or by
     # the AI's answer, must not be what every later run starts with.
     batch = _read(db, store.key, random.sample(due, min(BATCH, len(due))))
@@ -108,7 +111,7 @@ def find(
 def _due(db: Session, wanted: set[int] | None, skipped: set[int]) -> list[int]:
     ids = db.scalars(
         select(models.Ingredient.id)
-        .where(models.Ingredient.products_searched_at.is_(None), models.Ingredient.no_product_needed.is_(False))
+        .where(product_review.DUE)
         .order_by(models.Ingredient.id)
     ).all()
     db.commit()
@@ -203,7 +206,7 @@ def _store_found(
 
     def change() -> int | None:
         row = products.locked_ingredient(db, asked.id)
-        if row.products_searched_at is not None or row.no_product_needed:
+        if not product_review.is_due(db, row.id):
             return None
         row.products_searched_at = models.now()
         return _store(db, store_key, row, asked, hits, picks, replace=False)

@@ -33,6 +33,14 @@ def test_a_page_that_fails_is_one_of_three_errors(reply, error):
         store(reply).product(URL)
 
 
+def test_the_store_says_when_it_is_left_alone():
+    mathem = store(httpx.Response(403))
+    assert not mathem.is_left_alone()
+    with pytest.raises(StoreUnavailable):
+        mathem.product(URL)
+    assert mathem.is_left_alone()
+
+
 def test_closing_closes_the_fetcher(monkeypatch):
     closed = []
     monkeypatch.setattr(PoliteFetcher, "close", lambda self: closed.append(self))

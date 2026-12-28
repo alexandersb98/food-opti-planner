@@ -106,13 +106,18 @@ class PoliteFetcher:
     def close(self) -> None:
         self._fetcher.close()
 
+    def is_left_alone(self) -> bool:
+        """Whether the store refused us and the time to wait hasn't passed."""
+        until = self._pace.blocked_until
+        return until is not None and self._clock() < until
+
     def get(self, url: str) -> FetchedPage:
         """The page. Raises `ProductNotFound`, `StoreUnavailable`, or
         `PageUnreadable` when only this page is the problem: its URL is refused,
         it redirects elsewhere, or what came is not a page we read. While the
         store is left alone it raises `StoreUnavailable("blocked")` at once."""
         with self._pace.lock:
-            if self._pace.blocked_until is not None and self._clock() < self._pace.blocked_until:
+            if self.is_left_alone():
                 raise StoreUnavailable("blocked")
             try:
                 return self._fetcher.fetch(url)

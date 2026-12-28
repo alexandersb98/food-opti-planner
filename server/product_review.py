@@ -40,6 +40,8 @@ TO_REVIEW = and_(_open, or_(_suggested, _gone))
 WITHOUT_MATCH = and_(_open, not_(_suggested), not_(_gone), _searched)
 NEVER_SEARCHED = and_(_open, not_(_suggested), not_(_gone), not_(_searched))
 NO_PRODUCT = Ingredient.no_product_needed
+# What Find products takes: open, and not searched for since its default went.
+DUE = and_(_open, not_(_searched))
 SOLD_OUT = and_(
     not_(NO_PRODUCT),
     _has(
@@ -74,6 +76,10 @@ class Review:
     accepted_products: int  # different ones, those removed included
     never_read: int  # those of them whose page was never read
     oldest_check: datetime | None  # when the one read longest ago was read
+
+
+def is_due(db: Session, ingredient_id: int) -> bool:
+    return db.scalar(select(Ingredient.id).where(Ingredient.id == ingredient_id, DUE)) is not None
 
 
 def count_to_review(db: Session) -> int:

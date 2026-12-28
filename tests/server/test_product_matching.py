@@ -213,6 +213,51 @@ def test_what_is_due(client, catalog, db, store):
     assert store.searches == ["mjölk", "ägg"]
 
 
+def dealt_with(client, db, ingredient, way):
+    """A default the store has removed, for which another accepted product, or
+    the store, then takes over, before anything was searched for."""
+    old = product_match(db, ingredient, "31", is_default=True)
+    other = product_match(db, ingredient, "32") if way != "sold again" else None
+    old.product.removed_at = models.now()
+    db.commit()
+    url = f"/api/ingredients/{ingredient}/products"
+    yield
+    if way == "another default":
+        response = client.put(f"{url}/{other.product_id}", json={"make_default": True})
+    elif way == "another takes over":
+        response = client.delete(f"{url}/{old.product_id}?new_default={other.product_id}")
+    elif way == "no default":
+        response = client.delete(f"{url}/{old.product_id}?new_default=none")
+    else:
+        old.product.removed_at = None
+        db.commit()
+        return
+    assert response.status_code == 200, response.text
+
+
+@pytest.mark.parametrize("way", ["another default", "another takes over", "no default", "sold again"])
+def test_an_ingredient_that_was_dealt_with_is_not_due(client, catalog, chat, store, db, way):
+    onion = catalog.ingredient("Onion")
+    steps = dealt_with(client, db, onion, way)
+    next(steps)
+    assert product_matching._due(db, None, set()) == [onion]
+    next(steps, None)
+    db.commit()
+    assert client.get("/api/products/review").json()["counts"]["done"] == 1
+    assert not searched(db, onion)
+    assert product_matching._due(db, None, set()) == []
+    assert find(client) == find(client, ingredient_ids=[onion]) == found()
+    assert (chat.calls, store.searches) == ([], [])
+    # The user can still search again for it.
+    assert suggested(client, onion)["ranked"]
+
+
+def test_a_replacement_is_looked_for_when_asked_for(client, catalog, db):
+    onion = catalog.ingredient("Onion")
+    next(dealt_with(client, db, onion, "another default"))
+    assert find(client, ingredient_ids=[onion]) == found(done=1, with_suggestions=1)
+
+
 def test_an_ingredient_without_a_phrase_is_searched_by_its_name(client, catalog, chat, store):
     ids = [catalog.ingredient(name) for name in ("Paprika", "Ägg", "Smör", "Lök", "Rapsolja")]
     phrases = [
@@ -351,6 +396,16 @@ def test_a_store_that_fails_midway_keeps_what_was_found(client, catalog, chat, s
     assert [searched(db, i) for i in (onion, red, eggs)] == [True, False, False]
 
 
+def test_while_the_store_is_left_alone_the_ai_is_not_asked(client, catalog, chat, store, monkeypatch):
+    assert find(client) == found()
+    onion, red = catalog.ingredient("Onion"), catalog.ingredient("Red onion")
+    monkeypatch.setattr(store, "is_left_alone", lambda: True)
+    assert find(client) == found(remaining=2, stopped="blocked")
+    assert find(client, ingredient_ids=[red], skip=[]) == found(remaining=1, stopped="blocked")
+    assert find(client, ingredient_ids=[onion], skip=[onion]) == found()  # nothing to search for
+    assert (chat.calls, store.searches) == ([], [])
+
+
 def test_a_store_that_fails_at_once_asks_for_no_ranking(client, catalog, chat, store):
     catalog.ingredient("Onion")
     store.answers["lök"] = StoreUnavailable("unreachable")
@@ -457,6 +512,15 @@ def test_an_ingredient_that_is_not_due_any_more_is_left_alone(client, catalog, c
         db.commit()
 
     store.on_search = settle
+    assert find(client) == found()
+    assert matches(client, onion) == []
+
+
+def test_one_dealt_with_during_its_search_is_left_alone(client, catalog, chat, store, db):
+    onion = catalog.ingredient("Onion")
+    steps = dealt_with(client, db, onion, "another default")
+    next(steps)
+    store.on_search = lambda: next(steps, None)
     assert find(client) == found()
     assert matches(client, onion) == []
 
@@ -699,7 +763,8 @@ def test_a_fresh_hit_updates_a_product_that_was_read(client, catalog, chat, stor
 @pytest.mark.parametrize("way", ["find", "suggest", "suggest without AI"])
 def test_a_search_that_finds_an_accepted_product_updates_it(client, catalog, chat, store, db, way):
     onion = catalog.ingredient("Onion")
-    accepted, rejected = product_match(db, onion, ONION).product, product_match(db, onion, "20", status="rejected").product
+    accepted = product_match(db, onion, ONION, is_default=True).product
+    rejected = product_match(db, onion, "20", status="rejected").product
     accepted.fetched_at = accepted.removed_at = rejected.removed_at = models.now().replace(year=2020)
     db.commit()
     store.answers["lök"] = [hit(ONION, price=Decimal("5.5")), hit("20", price=Decimal("5.5")), hit(RED_ONION)]
@@ -719,7 +784,8 @@ def test_a_search_that_finds_an_accepted_product_updates_it(client, catalog, cha
 
 def test_an_ingredients_products_are_locked_in_one_order(client, catalog, chat, store, db, monkeypatch):
     onion, save_hit, saved = catalog.ingredient("Onion"), products.save_hit, []
-    product_match(db, onion, "12")
+    product_match(db, onion, "12", is_default=True).product.removed_at = models.now()  # so another is looked for
+    db.commit()
     store.answers["lök"] = [hit(i) for i in ("3", "12", "2", "11")]
     chat.pick(onion, "3", "11", "2")
 
