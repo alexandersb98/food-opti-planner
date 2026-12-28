@@ -14,10 +14,10 @@ Spec: decision 12; "Finding matches"; "Errors".
 
 Blocked by: 11, 14
 
-Status: ready-for-agent
+Status: done
 
-- [ ] Store tests: three calls to the end; every `stopped` reason; `skip` grows and the run ends; 409; a second start while running does nothing
-- [ ] App tests: progress and the growing list; each message; the disabled button; one call for an ingredient created in each of the three ways, and none when AI or Mathem is off
+- [x] Store tests: three calls to the end; every `stopped` reason; `skip` grows and the run ends; 409; a second start while running does nothing
+- [x] App tests: progress and the growing list; each message; the disabled button; one call for an ingredient created in each of the three ways, and none when AI or Mathem is off
 
 ## Comments
 
@@ -27,3 +27,24 @@ From ticket 14, the base for the growing list is there (`web/src/app/pages/produ
 - `ProductsPage` does this whenever `page` is loaded again, so after each call of a run it is enough to call `page.reload()`. It also applies the answers that came while the list was being read, so none is lost and the counts are right.
 - `stores/reviewAnswers.ts` holds the answers on their way, outside the page. The run's own store can be read beside it in the same way.
 - An ingredient in "Without a match" that gets suggestions shows them there; it moves to "To review" at the next visit.
+
+What differs from the text above, or was added:
+
+- **409 in the middle of a run** is tried again every 3 seconds for about a minute, as it may be one short search (Search again, or a new ingredient in another tab). Such a try costs no AI call. At the first call it is said at once: "Products are already being searched for or refreshed…".
+- **Not searched** is a new section on the page, for what the last run couldn't get: the ingredients whose search couldn't be read, and all that remain when `ai_failed` comes with 10 or fewer. Without it there was nowhere to use Search again on them. `pages/products/runEnd.ts` says when; the names come from `GET /api/ingredients`.
+- "Mathem's site may have changed" is said only when nothing in the run was read, as ticket 16 asks for the refresh.
+- **Stop** lets the call on its way finish, and keeps it. Nothing warns when the tab is closed, as nothing is lost; the page says beforehand what happens.
+- The time left is the pace of the answered calls times `remaining`, so it is not shown before the first answer.
+- A run that ends while the user is elsewhere in the app is told in a toast (`shell/useRunEnd.ts`), unless they stopped it or were logged out.
+- A new ingredient waits 2 seconds for others to share its call. The server's health is asked first, so nothing is sent when AI or Mathem is off.
+- `Steady` on the Products page scrolls it by as much as a drawing adds above the ingredient in use, so that new rows don't move it. It turns off the browser's own scroll anchoring there.
+
+For ticket 16:
+
+- `createRun<ProductsRefreshed>()` gives a run of its own. `start(call)` takes the call: `(skip, last) => api.POST('/api/products/refresh', { body: { force, cutoff: last?.cutoff, skip } })`. All `answers` are kept in its state, for the sums of `removed` and the `rematch`. Its failures come as the `end`, never as an error thrown.
+- Runs made with `createRun` take turns in a tab already; one that waits has the phase `waiting`.
+- For `rematch`, `findProducts(ids)` is the run shown on the page, and it answers null, doing nothing, if that run is going on.
+- `RunPlace` (`RunProgress.tsx`) draws any run: the progress and Stop, or how it ended and the button given as its children. Its words are `review.run.*`; "searched" in `progress`, `starting` and `first` are about finding, so a refresh needs its own.
+- The page reloads its list after each answer of any run (`answered`).
+
+Not verified: a real store or AI, Safari, and a real screen reader.
