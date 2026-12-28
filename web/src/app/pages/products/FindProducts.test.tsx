@@ -28,7 +28,7 @@ const salt = unmatched(3, 'Salt')
 function review(foods: ReviewIngredient[], never_searched: number, done = 0): ProductReview {
   const of = (group: string) => foods.filter((f) => f.review_group === group)
   const [to_review, without_match] = [of('to_review'), of('without_match')]
-  return { to_review, without_match, no_product: [], counts: { to_review: to_review.length, without_match: without_match.length, never_searched, done } }
+  return { to_review, without_match, no_product: [], to_replace: [], sold_out: [], accepted: { products: 0, oldest: null }, counts: { to_review: to_review.length, without_match: without_match.length, never_searched, done } }
 }
 const found = (fields: object): FakeReply => ({ body: { done: 0, with_suggestions: 0, failed: [], remaining: 0, stopped: null, ...fields } })
 const refusal = (status: number, type: string): FakeReply => ({ status, body: { detail: [{ loc: ['store'], type, msg: 'x' }] } })

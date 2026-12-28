@@ -6,6 +6,7 @@ import { useT } from '../i18n/i18n'
 import { Contents, type ContentsClose } from './Contents'
 import { Masthead } from './Masthead'
 import { PageFoot, SkipLink } from './PageTurn'
+import * as productRefresh from '../stores/productRefresh'
 import { usePageTurns } from './turning'
 import { planStepIndex } from './planSteps'
 import { pageFor } from './registry'
@@ -46,6 +47,8 @@ export function Shell() {
 
   useMissedAnswers()
   useRunEnd(page?.id === 'products')
+  // The shell opens only for someone logged in.
+  useEffect(() => productRefresh.opened(), [])
 
   function closeContents(how: ContentsClose) {
     // closed at once, so the page is no longer inert and can take focus

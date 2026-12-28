@@ -38,9 +38,9 @@ const water = food(5, 'Tap water', [], { no_product_needed: true, review_group: 
 
 /** What the page answers with, `done` being the ingredients that aren't listed. */
 function review(lists: Partial<Omit<ProductReview, 'counts'>>, never_searched = 0, done = 0): ProductReview {
-  const { to_review = [], without_match = [], no_product = [] } = lists
+  const { to_review = [], without_match = [], no_product = [], to_replace = [], sold_out = [] } = lists
   return {
-    to_review, without_match, no_product,
+    to_review, without_match, no_product, to_replace, sold_out, accepted: { products: 0, oldest: null },
     counts: { to_review: to_review.length, without_match: without_match.length, never_searched, done: done + no_product.length },
   }
 }
@@ -207,6 +207,51 @@ test.each([
   expect(page.sent.at(-1)!.body).toEqual({
     answer: 'accept', product_id: 1, was: 'suggested', conversion: null, ingredient_unit: 'g', default_product_id: 8, searched: true,
   })
+})
+
+test('replacing a product that is no longer sold: the row says so, and yes is the answer that is ready', async () => {
+  const old = product({ product_id: 8, name: 'Old onion', is_default: true, removed_at: '2026-12-20T12:00:00Z' })
+  const had = food(1, 'Onion', [old, yellow])
+  const page = await openPage(review({ to_review: [had, egg] }), {
+    [ACCEPT(1)]: { body: whole(had, [accept(yellow), { ...old, is_default: false }]) },
+  })
+  expect(row('Onion').querySelector('.prod-warning')!.textContent).toBe('Old onion is no longer sold at Mathem. Its last known values stay in use until another product takes over.')
+  expect(row('Egg').querySelector('.prod-warning')).toBeNull()
+  await page.user.click(button('Accept for Onion'))
+  const sheet = await screen.findByRole('dialog', { name: 'Accept a product' })
+  expect(sheet.textContent).toContain('Old onion is the default now, but Mathem no longer sells it. Should this product take over?')
+  const yes = within(sheet).getByRole('button', { name: 'Make this the default' })
+  await waitFor(() => expect(document.activeElement).toBe(yes))
+  expect(yes.className).toContain('btn-primary')
+  await page.user.keyboard('{Enter}')
+  await waitFor(() => expect(answerOf('Onion')).toBe('Accepted'))
+  expect(page.sent.map((s) => s.body)).toEqual([{ product_id: 1, make_default: true }])
+})
+
+test('with a number to type, Enter in it takes the replacement over too', async () => {
+  const old = product({ product_id: 8, name: 'Old eggs', is_default: true, removed_at: '2026-12-20T12:00:00Z' })
+  const had = food(2, 'Egg', [old, { ...eggs, conversion: null }])
+  const page = await openPage(review({ to_review: [had] }), { [ACCEPT(2)]: { body: whole(had, [accept(eggs), { ...old, is_default: false }]) } })
+  await page.user.click(button('Accept for Egg'))
+  await page.user.type(await screen.findByRole('textbox', { name: '1 st in g' }), '58{Enter}')
+  await waitFor(() => expect(page.sent).toHaveLength(1))
+  expect(page.sent[0]!.body).toMatchObject({ make_default: true, conversion: { unit: 'st', factor: '58' } })
+})
+
+test('one whose product is no longer sold, not searched for yet, and one whose product is sold out', async () => {
+  const old = product({ product_id: 8, name: 'Old saffron', is_default: true, removed_at: '2026-12-20T12:00:00Z' })
+  const out = product({ product_id: 9, name: 'Fabel Kyckling', is_default: true, availability: 'sold_out', fetched_at: '2026-12-14T12:00:00Z' })
+  const gone = food(4, 'Saffron', [old], { products_searched: false, review_group: 'never_searched' })
+  await openPage(review({ to_review: [onion], to_replace: [gone], sold_out: [food(6, 'Chicken', [out])] }, 1, 1))
+  const replace = screen.getByRole('region', { name: 'No longer sold' })
+  expect(replace.textContent).toContain('Old saffron is no longer sold at Mathem.')
+  expect(replace.querySelector('.rev-lead')!.textContent).toBe('Find products, above, looks for a replacement, and so does Search again.')
+  expect(within(replace).getByRole('button', { name: 'Search again for Saffron' })).toBeDefined()
+  expect(replace.textContent).not.toContain('No match found')
+  const soldOut = screen.getByRole('region', { name: 'Sold out' })
+  expect(within(soldOut).getByRole('link', { name: 'Chicken' }).getAttribute('href')).toBe('/ingredients/6')
+  expect(soldOut.textContent).toContain('Fabel Kyckling')
+  expect(soldOut.textContent).toContain('Checked 14 Dec')
 })
 
 test('an accept is undone: the ingredient is to review again, with the focus on it', async () => {
@@ -674,7 +719,7 @@ test.each([
 test('Search again while a run is going says so, keeps the phrase, and can be tried again', async () => {
   const page = await openPage(review({ without_match: [saffron] }), { [SUGGEST]: refusal(409, 'already_running') })
   const sheet = await searchAgain(page, 'Saffron', 'saffran')
-  expect((await within(sheet).findByRole('alert')).textContent).toBe('Products are being searched for. Try again when that is done.')
+  expect((await within(sheet).findByRole('alert')).textContent).toBe('Products are being searched for or refreshed. Try again when that is done.')
   expect(within(sheet).getByRole<HTMLInputElement>('searchbox').value).toBe('saffran')
   await page.user.click(within(sheet).getByRole('button', { name: 'Try again' }))
   expect(page.sent).toHaveLength(2)

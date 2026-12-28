@@ -54,6 +54,9 @@ export function FindProducts({
         starting: t('review.find.starting'),
         progress: (so) => t('review.find.progress', so),
         first: t('review.find.first'),
+        slow: t('review.find.slow'),
+        leave: t('review.find.leave'),
+        stopping: t('review.find.stopping'),
       }}
       run={run}
       onStop={findRun.stop}

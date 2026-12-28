@@ -245,8 +245,9 @@ let news: number[] = []
 let newTimer: ReturnType<typeof setTimeout> | undefined
 let sending = false
 
-/** Searches for an ingredient that was just made, in the background. Nothing
- * is said if that fails: the next run takes the ingredient. */
+/** Searches for an ingredient in the background: one that was just made, or
+ * whose product is no longer sold. Nothing is said if that fails: the next run
+ * takes the ingredient. */
 export function findNew(id: number) {
   news.push(id)
   clearTimeout(newTimer)
@@ -264,14 +265,20 @@ async function sendNew() {
   sending = false
 }
 
-/** Whether the server has both AI and the store. */
-async function canFind(): Promise<boolean> {
+/** What the server says it has: nothing, when it doesn't answer. */
+export async function serverHas(): Promise<{ ai: boolean; store: boolean }> {
   try {
     const { data } = await api.GET('/api/health')
-    return data?.ai_configured === true && data.store_configured === true
+    return { ai: data?.ai_configured === true, store: data?.store_configured === true }
   } catch {
-    return false
+    return { ai: false, store: false }
   }
+}
+
+/** Whether the server can find products: that takes both AI and the store. */
+export async function canFind(): Promise<boolean> {
+  const has = await serverHas()
+  return has.ai && has.store
 }
 
 /** For tests: nothing running, nothing waiting. */

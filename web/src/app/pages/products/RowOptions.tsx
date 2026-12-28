@@ -127,3 +127,21 @@ export function Conversion({
     </p>
   )
 }
+
+/** That the store no longer sells the product in use, which an accepted one
+ * can replace. It stays while the answer is given, so the row keeps its height. */
+export function NoLongerSold({ product }: { product: IngredientProduct }) {
+  const t = useT()
+  const [before, after] = t('review.toReplace.warning', { name: '\n' }).split('\n')
+  return (
+    <p className="prod-warning rev-gone">
+      <span>
+        {before}
+        <span lang="sv" translate="no">
+          {product.name}
+        </span>
+        {after}
+      </span>
+    </p>
+  )
+}

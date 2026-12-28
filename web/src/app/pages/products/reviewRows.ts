@@ -6,13 +6,14 @@ import type { Answer, Check, Food, Result } from '../../stores/reviewAnswers'
 // The Products page's list as plain data: how the server's answers change it.
 // Which group an ingredient is in is the server's to say (`review_group`).
 
-/** `left_over`: those never searched for that a run couldn't get, to be
- * searched for one at a time. They stay there when they have been. */
-export type Section = 'to_review' | 'left_over' | 'without_match' | 'no_product'
+/** `to_replace`: those whose product is no longer sold, not searched for since.
+ * `left_over`: those never searched for that a run couldn't get, to be
+ * searched for one at a time. Both stay there when they have been. */
+export type Section = 'to_review' | 'to_replace' | 'left_over' | 'without_match' | 'no_product'
 export type Counts = ProductReview['counts']
 export type Group = keyof Counts
 
-const SECTIONS: readonly Section[] = ['to_review', 'left_over', 'without_match', 'no_product']
+const SECTIONS: readonly Section[] = ['to_review', 'to_replace', 'left_over', 'without_match', 'no_product']
 
 /** One ingredient on the page. It keeps its place for as long as the page is
  * open, answered or not, so that nothing moves under the finger. */
@@ -68,7 +69,8 @@ export function countsNow({ counts, rows }: ReviewState): Counts {
  *   its answer no longer stands. An answer that stands keeps its Undo.
  * - One that the fresh list lacks is done, if it was accepted. Else it was
  *   answered or deleted somewhere else, and the row offers to look. But one
- *   never searched for is not in the server's lists, so it stays as it is.
+ *   never searched for is only in the server's lists if its product is no
+ *   longer sold, so any other stays as it is.
  */
 export function merged({ rows }: ReviewState, review: ProductReview, leftOver: readonly Food[] = []): ReviewState {
   const lists = { ...review, left_over: leftOver }
@@ -140,7 +142,7 @@ function stands(answer: Answer, now: Food): boolean {
 
 function withdrawn(row: ReviewRow): ReviewRow {
   const { id, food, answer } = row
-  if (row.group === 'never_searched') return { ...row, counted: row.group }
+  if (row.group === 'never_searched' && row.section !== 'to_replace') return { ...row, counted: row.group }
   if (answer?.kind === 'accepted' || answer?.kind === 'settled') return { ...row, counted: 'done', group: 'done' }
   const unknown = { ...row, message: null, counted: null, group: null }
   if (answer?.kind === 'deleted') return unknown
