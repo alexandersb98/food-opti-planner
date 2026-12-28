@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 import { fakeServer, type FakeReply } from '../../test-server'
+import { setUnauthorizedHandler } from '../../api/client'
 import * as runs from './productRun'
+import { ingredientsList } from './sharedLists'
 
 // A run of small calls: until nothing remains, or until something ends it.
 
@@ -314,4 +316,36 @@ test('a long run is told at its first answer and at each quarter', () => {
   const said = all.map((_, i) => runs.milestone(all.slice(0, i + 1))!.done)
   expect([...new Set(said)]).toEqual([10, 80, 150, 230, 300])
   expect(runs.milestone([])).toBeNull()
+})
+
+test('a run that took over counts what the other did from the start', () => {
+  const answer = (done: number, remaining: number) => ({ done, failed: [], remaining, stopped: null })
+  expect(runs.milestone([], 10)).toBeNull()
+  expect(runs.milestone([answer(10, 30)], 10)).toEqual({ done: 20, total: 50 })
+})
+
+test.each([
+  ['finished', 0, 0, true],
+  ['unreadable', 9, 0, true], // only the last one couldn't be read
+  ['unreadable', 9, 5, false],
+  ['unreadable', 0, 0, false],
+  ['stopped', 9, 0, false],
+  ['blocked', 9, 0, false],
+] as const)('whether nothing was left to do: %s, %i done, %i remaining', (end, done, remaining, is) => {
+  expect(runs.isDone({ ...state(), end, done, remaining })).toBe(is)
+})
+
+test('a new ingredient’s search doesn’t throw a user out whose session has ended, and the held list is asked for again', async () => {
+  const out = vi.fn()
+  setUnauthorizedHandler(out)
+  onTestFinished(() => setUnauthorizedHandler(() => {}))
+  const invalidate = vi.spyOn(ingredientsList, 'invalidate')
+  onTestFinished(() => invalidate.mockRestore())
+  answering(401, found({ done: 1 }))
+  runs.findNew(1)
+  await pass(runs.NEW_WAIT)
+  expect([out.mock.calls.length, invalidate.mock.calls.length]).toEqual([0, 0])
+  runs.findNew(2)
+  await pass(runs.NEW_WAIT)
+  expect(invalidate).toHaveBeenCalledOnce()
 })

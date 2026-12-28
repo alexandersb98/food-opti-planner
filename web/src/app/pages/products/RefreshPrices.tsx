@@ -4,7 +4,7 @@ import { shortDay } from '../../../dates'
 import type { Translate } from '../../../translator'
 import { useLocale, useT } from '../../i18n/i18n'
 import { refreshPrices, refreshRun } from '../../stores/productRefresh'
-import type { RunState } from '../../stores/productRun'
+import { isDone, type RunState } from '../../stores/productRun'
 import { Button } from '../../ui/button/Button'
 import { isBlocker } from './runEnd'
 import { RunPlace } from './RunProgress'
@@ -13,13 +13,13 @@ import { RunPlace } from './RunProgress'
  * one on opening the app takes only those over 7 days old. */
 export function RefreshPrices({
   accepted,
-  isListed,
+  toReplace,
   off,
 }: {
   /** Null until it is known. */
   accepted: ProductReview['accepted'] | null
-  /** Whether the page lists ingredients whose product is no longer sold. */
-  isListed: boolean
+  /** The ingredients that the page lists under No longer sold. */
+  toReplace: readonly number[]
   off: boolean
 }) {
   const t = useT()
@@ -31,8 +31,9 @@ export function RefreshPrices({
   function lead() {
     if (off) return t('review.refresh.off')
     if (!accepted?.products) return null
-    const { products, oldest } = accepted
-    const age = oldest ? t('review.refresh.oldest', { date: shortDay(oldest, locale.code) }) : t('review.refresh.unread')
+    const { products, never_read, oldest } = accepted
+    const unread = never_read > 0 ? ` ${t('review.refresh.neverRead', never_read)}` : ''
+    const age = oldest ? `${t('review.refresh.oldest', { date: shortDay(oldest, locale.code) })}${unread}` : t('review.refresh.unread')
     if (run.end) return age // how it ended says the rest
     // A second for each, as the store is asked no faster.
     return `${age} ${t('review.refresh.lead', { time: t('review.find.time', Math.ceil(products / 60)) }, products)}`
@@ -52,7 +53,7 @@ export function RefreshPrices({
       }}
       run={run}
       onStop={refreshRun.stop}
-      outcome={run.end && !off ? outcomeText(t, run, isListed) : null}
+      outcome={run.end && !off ? outcomeText(t, run, toReplace) : null}
       problem={isBlocker(run.end) && !isDone(run)}
     >
       {text ? (
@@ -67,24 +68,19 @@ export function RefreshPrices({
   )
 }
 
-/** Whether nothing was left to read: then a last page that can't be read
- * stopped nothing. */
-const isDone = ({ end, done, remaining }: RunState<ProductsRefreshed>) => end === 'finished' || (end === 'unreadable' && done > 0 && !remaining)
-
 /** How a run ended, worded from all of its answers. */
-function outcomeText(t: Translate, run: RunState<ProductsRefreshed>, isListed: boolean): string {
+function outcomeText(t: Translate, run: RunState<ProductsRefreshed>, toReplace: readonly number[]): string {
   const { end, done, failed, remaining, unsure } = run
   // Of a run in which some pages were read this isn't true.
   if (end === 'unreadable' && done === 0) return t('review.refresh.end.unreadable')
-  const removed = run.answers.reduce((sum, answer) => sum + answer.removed, 0)
-  const updated = done - removed
-  const came = [
-    ...(updated > 0 ? [t('review.refresh.updated', updated)] : []),
-    ...(removed > 0 ? [t('review.refresh.removed', removed)] : []),
-  ]
+  const answers = [...run.before, ...run.answers]
+  const removed = answers.reduce((sum, answer) => sum + answer.removed, 0)
+  // One searched for since the page read its lists went straight to To review.
+  const isListed = answers.some((answer) => answer.rematch.some((id) => toReplace.includes(id)))
   const closing = [
-    ...(came.length > 0 ? [`${came.join(', ')}.`] : []),
-    ...(removed > 0 && isListed ? [t('review.refresh.listed')] : []),
+    ...(done > 0 ? [t('review.refresh.checked', done)] : []),
+    ...(removed > 0 ? [t('review.refresh.removed', removed)] : []),
+    ...(isListed ? [t('review.refresh.listed')] : []),
     ...(failed.length > 0 ? [t('review.refresh.unread_pages', failed.length)] : []),
   ]
   if (isDone(run)) return closing.length > 0 ? closing.join(' ') : t('review.refresh.nothing')

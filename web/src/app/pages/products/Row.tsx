@@ -160,7 +160,7 @@ export const Row = memo(function Row({
             {food.unit}
           </span>
         </div>
-        {!mark && !isMoved && current?.removed_at ? <NoLongerSold product={current} /> : null}
+        {!mark && !isMoved && current?.removed_at ? <NoLongerSold product={current} inUse={defaultProduct(row.now)?.product_id === current.product_id} /> : null}
         {mark ? null : chosen ? (
           <>
             <Options food={food} options={options} chosen={chosen} disabled={!isOpen} onChoose={setChosenId} />

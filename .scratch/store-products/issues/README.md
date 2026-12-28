@@ -94,7 +94,7 @@ Names that more than one ticket uses. The owning ticket creates them exactly lik
 
 **Tables (04),** `server/models.py`: `Product`, `ProductValue`, `ProductMatch`; `Ingredient.product_matches`, `.products_searched_at`, `.no_product_needed`; `DataSource.kind` (`"file"` or `"store"`). `ProductMatch`: `status`, `rank`, `is_default`, `conversion_unit`, `conversion_factor` (the last two both set or both None, and None on a rejected match). `Settings.mathem_contact`, `.store_fake` and `.store_on` (either is set). `MATHEM_KEY` in `server/stores/base.py`.
 
-**App state (05):** `app.state.store: Store | None`, None when Mathem is off. Routes that need it answer 503 `store_not_configured`. `app.state.store_run`: one lock for matching and refresh runs; a second run answers 409 `already_running`. `/api/health` answers `store_configured` beside `ai_configured`: whether Mathem is on. `create_app(store=...)` is for tests.
+**App state (05):** `app.state.store: Store | None`, None when Mathem is off. Routes that need it answer 503 `store_not_configured`. `app.state.store_run`: one lock for matching and refresh runs; a second run answers 409 `already_running`, Find products and Search again only after waiting 20 s for it (16). `/api/health` answers `store_configured` beside `ai_configured`: whether Mathem is on. `create_app(store=...)` is for tests.
 
 **Products (05),** `server/products.py` (no FastAPI) and `server/api/products.py`
 - `search(store, phrase)`: the first 20 hits. `save_hit(db, store_key, hit) -> Product`: the hit's product, made if it is new; the hit fills it only as long as its page was never read. `apply_page(db, product, page)`: a fetched page in place of all the product had, with `fetched_at` set and `removed_at` cleared. The caller commits. `save_hit(..., fresh=True)` is for a hit the server has just fetched itself: it also fills a product whose page was read, and clears `removed_at` (11).
@@ -112,10 +112,10 @@ Names that more than one ticket uses. The owning ticket creates them exactly lik
 - `stores/productWrite.ts` (`carryOut`): one change of an ingredient's products and what came of it, also when its answer is lost. `stores/reviewAnswers.ts`: the Products page's answers on their way, at most 4 accepts at a time. `pages/products/reviewRows.ts` (`merged`, `withResult`, `countsNow`): the page's list as plain data.
 
 **Runs in the browser (15),** `web/src/app/stores/productRun.ts`
-- `createRun<Answer>()`: a run with `start(call)`, `stop()` and a state (`phase`, `answers`, `done`, `failed`, `remaining`, `end`, and `unsure` when the last call may still be stored). The runs of a tab take turns. `findRun` and `findProducts(ids?)` are the one on the Products page, `findNew(id)` searches for a new ingredient in the background, and `answered` changes after each answer and each end of any run.
+- `createRun<Answer>()`: a run with `start(call)`, `stop()` and a state (`phase`, `answers`, `done`, `failed`, `remaining`, `end`, and `unsure` when the last call may still be stored). The runs of a tab take turns; one made with `callByCall` does so for each of its calls, and doesn't go on after another met trouble at the store (16). `start(call, before)` counts the answers of a run it takes over from (`before` in the state). `isDone(state)`: nothing was left to do, though the last answer may have been unreadable; the page, the toast and the search for replacements all go by it. `quietly(call)` is for calls through `quietApi`, and `underWay` says how many calls are on their way. `findRun` and `findProducts(ids?)` are the one on the Products page, `findNew(id)` searches for a new ingredient in the background, and `answered` changes after each answer and each end of any run.
 - `RunPlace` (`pages/products/RunProgress.tsx`) shows a run.
-- `stores/productRefresh.ts` (16): `opened()` refreshes what is due, quietly and once per visit; `refreshPrices()` and `refreshRun` are the refresh on the Products page.
-- `GET /api/products/review` also answers `to_replace`, `sold_out` and `accepted` (16).
+- `stores/productRefresh.ts` (16): `opened()` refreshes what is due, quietly and once per visit; `refreshPrices()` and `refreshRun` are the refresh on the Products page. Two marks in local storage keep page loads from asking the store again: an hour after trouble, 10 minutes after a call whose end nobody saw.
+- `GET /api/products/review` also answers `to_replace`, `sold_out` and `accepted` (`products`, `never_read`, `oldest`) (16).
 
 **Value rule (06),** `server/values_in_use.py`
 - `Origin = Literal["product", "generic", "missing"]`
@@ -125,7 +125,7 @@ Names that more than one ticket uses. The owning ticket creates them exactly lik
 
 **Runs (11, 12).** Both work in small calls that the browser repeats, never in a server task. Common to both: the request has `skip: list[int]` (ids that failed earlier in this run, so one bad page cannot loop forever); the answer has `done: int`, `failed: list[int]`, `remaining: int` and `stopped` (null, or why the run must end). `remaining` leaves out what failed or was skipped, so a run is over at 0.
 - The refresh's answer (12) also has `cutoff`, `rematch` and `removed: int`: how many of `done` were newly marked as no longer sold.
-- `server/store_run.py`: `with only_run(app.state.store_run):` holds the lock for one call, or raises `AlreadyRunning`, which the route answers with 409 (loc `["store"]`, type `already_running`). Use it inside the route, not as a dependency: a dependency lets go only after the answer is sent.
+- `server/store_run.py`: `with only_run(app.state.store_run):` holds the lock for one call, or raises `AlreadyRunning`: at once, or with `wait=store_run.WAIT` after 20 s, which is for what the user waits for (16). Such a call must not have asked the database anything before. The route answers `AlreadyRunning` with 409 (loc `["store"]`, type `already_running`). Use it inside the route, not as a dependency: a dependency lets go only after the answer is sent.
 
 ## Conventions (all tickets)
 

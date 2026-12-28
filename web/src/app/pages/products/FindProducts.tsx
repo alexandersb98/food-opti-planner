@@ -1,7 +1,7 @@
 import { useId, useSyncExternalStore } from 'react'
 import type { Translate } from '../../../translator'
 import { useT } from '../../i18n/i18n'
-import { findProducts, findRun, type RunState } from '../../stores/productRun'
+import { findProducts, findRun, isDone, type RunState } from '../../stores/productRun'
 import type { FoundProducts } from '../../../api/types'
 import { Button } from '../../ui/button/Button'
 import type { Counts } from './reviewRows'
@@ -99,7 +99,7 @@ function outcomeText(t: Translate, run: RunState<FoundProducts>, never: number |
   const few = left ?? remaining ?? 0
   if (end === 'ai_failed' && listsRemaining(run) && few > 0) return [t('review.find.end.ai_failed_few', few), ...came].join(' ')
   // At the end there is nothing more to stop for.
-  if (end === 'unreadable' && done > 0 && !remaining) return [...came, ...unread].join(' ')
+  if (isDone(run)) return [...came, ...unread].join(' ')
   // One bad page is no sign that the site has changed.
   const why = end === 'unreadable' && done > 0 ? 'unreadable_some' : end
   // Some may have been searched for on their own since.

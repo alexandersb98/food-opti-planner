@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { useT } from '../i18n/i18n'
 import { refreshRun } from '../stores/productRefresh'
-import { findRun, type RunEnd } from '../stores/productRun'
+import { findRun, isDone, type RunEnd } from '../stores/productRun'
 import { toast } from './toast'
 
 // What the user did, or is told of by the login page.
@@ -29,7 +29,7 @@ export function useRunEnd(onPage: boolean) {
         if (end === last) return
         last = end
         if (seen.current || QUIET.includes(end)) return
-        toast(t(`review.${name}.${end === 'finished' ? 'elsewhere' : 'elsewhereStopped'}`))
+        toast(t(`review.${name}.${isDone(run.getSnapshot()) ? 'elsewhere' : 'elsewhereStopped'}`))
       })
     })
     return () => stops.forEach((stop) => stop())

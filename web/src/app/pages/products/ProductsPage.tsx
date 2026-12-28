@@ -73,6 +73,9 @@ export function ProductsPage() {
   }, [looksAgain, reload])
 
   const { rows } = review
+  const toReplace = rows.filter((row) => row.section === 'to_replace').map((row) => row.id)
+  // One replaced by a product that is sold out is told of where it was.
+  const soldOut = (page.data?.review.sold_out ?? []).filter((food) => !rows.some((row) => row.id === food.id))
   useEffect(() => {
     hasUnsearched.current = rows.some((row) => row.group === 'never_searched')
   }, [rows])
@@ -91,7 +94,7 @@ export function ProductsPage() {
         {counts || running ? <FindProducts counts={counts} left={left} off={off} /> : null}
         <RefreshPrices
           accepted={page.data?.review.accepted ?? null}
-          isListed={review.rows.some((row) => row.section === 'to_replace')}
+          toReplace={toReplace}
           off={off === 'store'}
         />
       </div>
@@ -104,7 +107,7 @@ export function ProductsPage() {
           unsearched={unsearched}
           isLast={listsRemaining(run)}
           hasEnded={run.end !== null}
-          soldOut={page.data?.review.sold_out ?? []}
+          soldOut={soldOut}
         />
       ) : (
         <LoadState of={page} message={t('review.loadFailed')} />

@@ -28,7 +28,7 @@ const salt = unmatched(3, 'Salt')
 function review(foods: ReviewIngredient[], never_searched: number, done = 0): ProductReview {
   const of = (group: string) => foods.filter((f) => f.review_group === group)
   const [to_review, without_match] = [of('to_review'), of('without_match')]
-  return { to_review, without_match, no_product: [], to_replace: [], sold_out: [], accepted: { products: 0, oldest: null }, counts: { to_review: to_review.length, without_match: without_match.length, never_searched, done } }
+  return { to_review, without_match, no_product: [], to_replace: [], sold_out: [], accepted: { products: 0, never_read: 0, oldest: null }, counts: { to_review: to_review.length, without_match: without_match.length, never_searched, done } }
 }
 const found = (fields: object): FakeReply => ({ body: { done: 0, with_suggestions: 0, failed: [], remaining: 0, stopped: null, ...fields } })
 const refusal = (status: number, type: string): FakeReply => ({ status, body: { detail: [{ loc: ['store'], type, msg: 'x' }] } })
@@ -221,6 +221,15 @@ test('after a later run that failed for all, what was left over gives no advice 
   await page.answer(500)
   expect(leftOver()).toBe('An earlier search couldn’t get these.')
   expect(empty()).toBe('Nothing to review.Suggestions turn up here as they are found.')
+})
+
+test('one that is to be replaced is listed once, also when a run couldn’t get it', async () => {
+  const gone = food(8, 'Saffron', { products_searched: false, review_group: 'never_searched' })
+  const page = await openPage({ ...review([], 2), to_replace: [gone] }, { 'GET /api/ingredients': { body: [never(8, 'Saffron'), never(9, 'Pepper')] } })
+  await page.user.click(find())
+  await page.answer(found({ failed: [8, 9] }), { ...review([], 2), to_replace: [gone] })
+  await waitFor(() => expect(names(LEFT)).toEqual(['Pepper']))
+  expect(names('No longer sold')).toEqual(['Saffron'])
 })
 
 test('what is left over and then deleted elsewhere is gone, not searched for', async () => {

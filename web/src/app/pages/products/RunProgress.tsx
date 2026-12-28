@@ -57,7 +57,7 @@ export function RunPlace({
     if (hadFocus.current && (!focused || focused === document.body)) place.current?.focus({ preventScroll: true })
   }, [active])
 
-  const said = milestone(run.answers)
+  const said = milestone(run.answers, run.before.reduce((sum, answer) => sum + answer.done, 0))
   return (
     <div
       ref={place}

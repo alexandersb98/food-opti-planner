@@ -1,7 +1,6 @@
 import { api, quietApi } from '../../api/client'
 import type { ProductsRefreshed } from '../../api/types'
-import { canFind, createRun, findNew, findProducts, serverHas, type RunEnd } from './productRun'
-import { ingredientsList } from './sharedLists'
+import { canFind, createRun, findNew, findProducts, isDone, quietly, serverHas, type RunEnd } from './productRun'
 
 // Reading the accepted products' pages again, for today's prices: those over
 // 7 days old, quietly, when the app is opened; all of them with Refresh
@@ -10,8 +9,9 @@ import { ingredientsList } from './sharedLists'
 
 /** The run the user starts and sees on the Products page. */
 export const refreshRun = createRun<ProductsRefreshed>()
-/** The one of opening the app, which is shown nowhere. */
-const quietRun = createRun<ProductsRefreshed>()
+/** The one of opening the app, which is shown nowhere. Find products goes
+ * before the rest of it. */
+const quietRun = createRun<ProductsRefreshed>({ callByCall: true })
 
 /** The server's age at which a price is due, for the quiet run's start: its
  * cutoff is this long before that. */
@@ -24,9 +24,14 @@ export const OPEN_WAIT = 2000
 /** ms the store is left alone by itself after trouble with it; and ms after
  * which Refresh prices starts over instead of going on. */
 export const LEAVE_ALONE = 3600_000
-const TROUBLE_KEY = 'planner.refreshTrouble.v1'
+export const TROUBLE_KEY = 'planner.refreshTrouble.v1'
+/** ms it is left alone after a call whose end nobody saw, as when the page is
+ * loaded again and again: the server makes each of them all the same. */
+export const UNENDED = 600_000
+export const STARTED_KEY = 'planner.refreshStarted.v1'
 /** What trying again on every page load would only repeat. A lost connection
- * is the phone's trouble, and another tab's run is none. */
+ * is the phone's trouble, or the page being closed, and leaves it at the
+ * shorter time; another tab's run is none. */
 const TROUBLE: readonly (RunEnd | null)[] = ['unreachable', 'blocked', 'unreadable', 'error']
 
 // Once per visit, however often the shell comes and goes.
@@ -44,37 +49,45 @@ export function opened(): () => void {
 }
 
 async function refreshQuietly() {
-  if (hadTroubleLately() || !(await serverHas()).store) return
-  const end = await quietRun.start(async (skip, last) => {
-    let mayHaveChanged = true
-    try {
-      const answer = await quietApi.POST('/api/products/refresh', { body: { force: false, cutoff: last?.cutoff ?? null, skip } })
-      mayHaveChanged = answer.data ? answer.data.done > 0 : answer.response.status >= 500
-      return answer
-    } finally {
-      if (mayHaveChanged) ingredientsList.invalidate()
-    }
+  if (isWithin(TROUBLE_KEY, LEAVE_ALONE) || isWithin(STARTED_KEY, UNENDED) || !(await serverHas()).store) return
+  let mark: string | null = null
+  const end = await quietRun.start((skip, last) => {
+    mark = remember(STARTED_KEY)
+    return quietly(() => quietApi.POST('/api/products/refresh', { body: { force: false, cutoff: last?.cutoff ?? null, skip } }))
   })
   const { answers, failed } = quietRun.getSnapshot()
-  if (TROUBLE.includes(end) || failed.length > 0) rememberTrouble()
+  if (TROUBLE.includes(end) || failed.length > 0) remember(TROUBLE_KEY)
+  if (end !== 'lost') forgetMark(STARTED_KEY, mark)
   owe(answers)
-  if (isReadyToFind(end)) for (const id of takeOwed()) findNew(id)
+  if (isDone(quietRun.getSnapshot())) for (const id of takeOwed().slice(0, MAX_UNASKED)) findNew(id)
 }
 
-/** Shared by the tabs, and still there after the page is loaded again. */
-function hadTroubleLately(): boolean {
+// The marks are shared by the tabs, and still there after the page is loaded again.
+
+function isWithin(key: string, ms: number): boolean {
   try {
-    const since = Date.now() - Number(localStorage.getItem(TROUBLE_KEY) ?? NaN)
-    return since >= 0 && since < LEAVE_ALONE
+    const since = Date.now() - Number(localStorage.getItem(key) ?? NaN)
+    return since >= 0 && since < ms
   } catch {
     return false // storage blocked
   }
 }
-function rememberTrouble() {
+/** Stores that it is now, and gives what was stored. */
+function remember(key: string): string {
+  const now = String(Date.now())
   try {
-    localStorage.setItem(TROUBLE_KEY, String(Date.now()))
+    localStorage.setItem(key, now)
   } catch {
     // storage blocked: the next page load tries again
+  }
+  return now
+}
+/** Unless another tab has stored its own since. */
+function forgetMark(key: string, mark: string | null) {
+  try {
+    if (localStorage.getItem(key) === mark) localStorage.removeItem(key)
+  } catch {
+    // storage blocked: nothing was remembered
   }
 }
 
@@ -86,37 +99,49 @@ let startedAt = 0
  * out. Gives how it ended, or null when it was running already. */
 export async function refreshPrices(): Promise<RunEnd | null> {
   if (refreshRun.getSnapshot().phase !== 'idle') return null
-  const from = goOnFrom()
+  const { from, before } = goOnFrom()
   startedAt = Date.now()
-  const end = await refreshRun.start((skip, last) =>
-    api.POST('/api/products/refresh', { body: { force: true, cutoff: last?.cutoff ?? from(), skip } }),
+  const end = await refreshRun.start(
+    (skip, last) => api.POST('/api/products/refresh', { body: { force: true, cutoff: last?.cutoff ?? from(), skip } }),
+    before,
   )
   owe(refreshRun.getSnapshot().answers)
-  if (isReadyToFind(end) && owed.size > 0 && (await canFind())) void findProducts(takeOwed())
+  if (isDone(refreshRun.getSnapshot()) && owed.size > 0 && (await canFind())) void findProducts(takeOwed())
   return end
 }
 
-/** The time after which products count as read, asked when it is this run's
- * turn; null: now. The quiet run gives way, and what it read isn't read again.
- * Nor is what the last Refresh prices read before it was stopped. */
-function goOnFrom(): () => string | null {
+/** `from`: the time after which products count as read; null: now. The quiet
+ * run gives way, and what it read (`before`) isn't read again, but counts.
+ * Nor is what the last Refresh prices read before it was stopped. Both are
+ * asked when it is this run's turn. */
+function goOnFrom(): { from: () => string | null; before?: () => readonly ProductsRefreshed[] } {
   if (quietRun.getSnapshot().phase !== 'idle') {
     quietRun.stop()
-    return () => {
-      const cutoff = quietRun.getSnapshot().answers[0]?.cutoff
-      return cutoff ? new Date(Date.parse(cutoff) + MAX_AGE).toISOString() : null
+    const before = () => quietRun.getSnapshot().answers
+    return {
+      before,
+      from: () => {
+        const cutoff = before()[0]?.cutoff
+        return cutoff ? new Date(Date.parse(cutoff) + MAX_AGE).toISOString() : null
+      },
     }
   }
   const { end, answers, remaining } = refreshRun.getSnapshot()
   const isCutShort = end !== 'finished' && !!remaining && Date.now() - startedAt < LEAVE_ALONE
   const cutoff = isCutShort ? (answers[0]?.cutoff ?? null) : null
-  return () => cutoff
+  return { from: () => cutoff }
 }
 
 // --- replacements ---------------------------------------------------------------
 
+/** How many are searched for that nobody asked for: each ten take two of the
+ * day's AI calls. The others wait as never searched for. */
+const MAX_UNASKED = 20
+
 /** The ingredients whose default was found to be no longer sold, until they
- * are searched for. The server names them once. */
+ * are searched for. The server names them once. They are when a run is done:
+ * not after Stop, and not when the store just failed, as a search asks the AI
+ * first, which would be for nothing. */
 let owed = new Set<number>()
 
 function owe(answers: readonly ProductsRefreshed[]) {
@@ -127,9 +152,6 @@ function takeOwed(): number[] {
   owed = new Set()
   return ids
 }
-/** Not after Stop, and not when the store just failed: a search asks the AI
- * first, which would be for nothing. They then wait as never searched for. */
-const isReadyToFind = (end: RunEnd | null) => end === 'finished' || end === 'unreadable'
 
 /** For tests: as after a page load, which keeps what is stored. */
 export function forget() {
@@ -143,9 +165,11 @@ export function forget() {
 /** For tests: nothing running, nothing remembered. */
 export function reset() {
   forget()
-  try {
-    localStorage.removeItem(TROUBLE_KEY)
-  } catch {
-    // storage blocked: nothing was remembered
+  for (const key of [TROUBLE_KEY, STARTED_KEY]) {
+    try {
+      localStorage.removeItem(key)
+    } catch {
+      // storage blocked: nothing was remembered
+    }
   }
 }

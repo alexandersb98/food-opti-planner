@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import type { Ingredient } from '../../../api/types'
 import { useT } from '../../i18n/i18n'
 import { toast } from '../../shell/toast'
+import { underWay } from '../../stores/productRun'
 import { Button } from '../../ui/button/Button'
 import { Field } from '../../ui/field/Field'
 import { Sheet } from '../../ui/sheet/Sheet'
@@ -307,13 +308,27 @@ function Finder({
   )
 }
 
-/** "Searching Mathem…", and after a while that it can take long. */
+/** "Searching Mathem…", and after a while that it can take long. A Search
+ * again (`suggesting`) first waits for the call of a run that is on its way.
+ * Of one in another tab nothing is known here. */
 function Searching({ suggesting }: { suggesting: boolean }) {
   const t = useT()
+  const [waiting, setWaiting] = useState(() => suggesting && underWay.getSnapshot() > 0)
   const [slow, setSlow] = useState(false)
   useEffect(() => {
+    if (!waiting) return
+    // The run's next call is for later: this one is before it.
+    const look = () => {
+      if (underWay.getSnapshot() === 0) setWaiting(false)
+    }
+    look() // it may have ended just now
+    return underWay.subscribe(look)
+  }, [waiting])
+  useEffect(() => {
+    if (waiting) return
     const timer = setTimeout(() => setSlow(true), SLOW)
     return () => clearTimeout(timer)
-  }, [])
-  return <p className="prod-searching">{slow ? t(suggesting ? 'products.search.slowSuggest' : 'products.search.slow') : t('products.search.searching')}</p>
+  }, [waiting])
+  const words = waiting ? 'waiting' : !slow ? 'searching' : suggesting ? 'slowSuggest' : 'slow'
+  return <p className="prod-searching">{t(`products.search.${words}`)}</p>
 }

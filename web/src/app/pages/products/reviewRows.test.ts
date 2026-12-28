@@ -25,7 +25,7 @@ function review(foods: Food[], done = 0, never_searched = 0): ProductReview {
   // In the server's list only while its default is one that is no longer sold.
   const to_replace = of('never_searched').filter((f) => f.products.some((p) => p.is_default && p.removed_at))
   return {
-    to_review, without_match, no_product, to_replace, sold_out: [], accepted: { products: 0, oldest: null },
+    to_review, without_match, no_product, to_replace, sold_out: [], accepted: { products: 0, never_read: 0, oldest: null },
     counts: { to_review: to_review.length, without_match: without_match.length, never_searched, done: done + no_product.length },
   }
 }

@@ -40,7 +40,7 @@ const water = food(5, 'Tap water', [], { no_product_needed: true, review_group: 
 function review(lists: Partial<Omit<ProductReview, 'counts'>>, never_searched = 0, done = 0): ProductReview {
   const { to_review = [], without_match = [], no_product = [], to_replace = [], sold_out = [] } = lists
   return {
-    to_review, without_match, no_product, to_replace, sold_out, accepted: { products: 0, oldest: null },
+    to_review, without_match, no_product, to_replace, sold_out, accepted: { products: 0, never_read: 0, oldest: null },
     counts: { to_review: to_review.length, without_match: without_match.length, never_searched, done: done + no_product.length },
   }
 }
@@ -226,6 +226,19 @@ test('replacing a product that is no longer sold: the row says so, and yes is th
   await page.user.keyboard('{Enter}')
   await waitFor(() => expect(answerOf('Onion')).toBe('Accepted'))
   expect(page.sent.map((s) => s.body)).toEqual([{ product_id: 1, make_default: true }])
+  // The old values are no longer in use; the space of that sentence stays, so that nothing moves.
+  expect(row('Onion').querySelector('.prod-warning')!.textContent).toMatch(/^Old onion is no longer sold at Mathem\. Its last/)
+  expect(row('Onion').querySelector('.prod-warning [data-hidden]')!.textContent).toBe('Its last known values stay in use until another product takes over.')
+})
+
+test('a product no longer sold that is kept as the default stays in use, and the row says so', async () => {
+  const old = product({ product_id: 8, name: 'Old onion', is_default: true, removed_at: '2026-12-20T12:00:00Z' })
+  const had = food(1, 'Onion', [old, yellow])
+  const page = await openPage(review({ to_review: [had] }), { [ACCEPT(1)]: { body: whole(had, [old, accept(yellow, { is_default: false })]) } })
+  await page.user.click(button('Accept for Onion'))
+  await page.user.click(await screen.findByRole('button', { name: 'Keep the default' }))
+  await waitFor(() => expect(answerOf('Onion')).toBe('Accepted; Old onion is still the default'))
+  expect(row('Onion').querySelector('.prod-warning [data-hidden]')).toBeNull()
 })
 
 test('with a number to type, Enter in it takes the replacement over too', async () => {
@@ -233,7 +246,10 @@ test('with a number to type, Enter in it takes the replacement over too', async 
   const had = food(2, 'Egg', [old, { ...eggs, conversion: null }])
   const page = await openPage(review({ to_review: [had] }), { [ACCEPT(2)]: { body: whole(had, [accept(eggs), { ...old, is_default: false }]) } })
   await page.user.click(button('Accept for Egg'))
-  await page.user.type(await screen.findByRole('textbox', { name: '1 st in g' }), '58{Enter}')
+  const box = await screen.findByRole('textbox', { name: '1 st in g' })
+  // The question comes first, so the focus is at its start and not on the answer.
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { name: /^Fabel Ägg/ })))
+  await page.user.type(box, '58{Enter}')
   await waitFor(() => expect(page.sent).toHaveLength(1))
   expect(page.sent[0]!.body).toMatchObject({ make_default: true, conversion: { unit: 'st', factor: '58' } })
 })
@@ -723,6 +739,21 @@ test('Search again while a run is going says so, keeps the phrase, and can be tr
   expect(within(sheet).getByRole<HTMLInputElement>('searchbox').value).toBe('saffran')
   await page.user.click(within(sheet).getByRole('button', { name: 'Try again' }))
   expect(page.sent).toHaveLength(2)
+})
+
+test('Search again while a run of this tab has the store says that it waits, then that it searches', async () => {
+  const [run, answer] = [later(), later()]
+  const page = await openPage(review({ to_review: [onion], without_match: [saffron] }, 5), {
+    'POST /api/products/find': () => run.reply, [SUGGEST]: () => answer.reply,
+  })
+  await page.user.click(button('Find products'))
+  const sheet = await searchAgain(page, 'Saffron', 'saffran')
+  expect(page.sent.filter((s) => s.call === SUGGEST)).toHaveLength(1) // the server lets it wait
+  const said = () => within(sheet).getByRole('status').textContent
+  expect(said()).toBe('Waiting for another search or refresh…')
+  await run.release({ body: { done: 5, with_suggestions: 0, failed: [], remaining: 0, stopped: null } })
+  await waitFor(() => expect(said()).toBe('Searching Mathem…'))
+  await answer.release({ body: { ingredient: whole(saffron), hits, ranked: true, reason: null } })
 })
 
 test('a search under way is sent once, and its suggestions come though the sheet was left', async () => {
