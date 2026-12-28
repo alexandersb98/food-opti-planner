@@ -153,11 +153,12 @@ test('a product no longer sold: its ingredient is listed with the warning, and r
 })
 
 test('a product the search finds to be sold after all: its row warns no more', async () => {
-  const page = await openPage(review({ to_replace: [onion] }))
+  const back = ingredient({ ...onion, conversions: [], products: [{ ...old, removed_at: null }], review_group: 'done' })
+  const page = await openPage(review({ to_replace: [onion] }), { 'GET /api/ingredients': { body: [back] } })
   expect(document.querySelector('.rev-row .prod-warning')).not.toBeNull()
   await page.user.click(refresh())
   await page.answer(read({ done: 64 }), review())
-  expect(await screen.findByRole('button', { name: 'Check again for Onion' })).toBeDefined()
+  expect(await screen.findByText('Old onion is the default now')).toBeDefined()
   expect(document.querySelector('.rev-row .prod-warning')).toBeNull()
 })
 

@@ -205,6 +205,85 @@ test('once all that a run left has been searched for, its end says that', async 
   expect(place().querySelector('[data-problem]')).toBeNull()
 })
 
+test('after a later run that failed for all, what was left over gives no advice beside its end', async () => {
+  const page = await openLeftOver([])
+  await page.user.click(find())
+  await page.answer(500)
+  expect(leftOver()).toBe('An earlier search couldn’t get these.')
+  expect(empty()).toBe('Nothing to review.Suggestions turn up here as they are found.')
+})
+
+test('what is left over and then deleted elsewhere is gone, not searched for', async () => {
+  let foods = [never(8, 'Saffron')]
+  const page = await openPage(review([], 12), { 'GET /api/ingredients': () => ({ body: foods }) })
+  await page.user.click(find())
+  await page.answer(found({ done: 11, failed: [8] }), review([], 1))
+  await screen.findByRole('region', { name: LEFT })
+  expect(leftOver()).toBe('An earlier search couldn’t get this one. Use Search again on it.')
+  foods = []
+  await page.user.click(find())
+  await page.answer(found({}), review([], 0, 11))
+  await waitFor(() => expect(leftOver()).toBe('An earlier search couldn’t get this one. It was deleted somewhere else.'))
+  expect(counts()).toEqual(['nothing to review', '11 done'])
+  expect(empty()).toBe('Nothing to review.Every ingredient has a product, or needs none.')
+})
+
+test('the end says so when what couldn’t be read has been searched for since', async () => {
+  const page = await openPage(review([onion], 2), {
+    'GET /api/ingredients': { body: [never(8, 'Saffron')] },
+    'POST /api/ingredients/8/products/suggest': { body: { ingredient: ingredient({ ...food(8, 'Saffron'), conversions: [] }), hits: [], ranked: true, reason: null } },
+  })
+  await page.user.click(find())
+  await page.answer(found({ done: 1, failed: [8] }), review([onion], 1))
+  await screen.findByRole('region', { name: LEFT })
+  await page.user.click(screen.getByRole('button', { name: 'Search again for Saffron' }))
+  await page.user.type(await screen.findByRole('searchbox'), '{Enter}')
+  await waitFor(() => expect(outcome()).toBe('1 ingredient was searched for. No product was suggested. Mathem’s answer couldn’t be read for 1 more. Nothing is left to search for now.'))
+})
+
+test('until the list is read after the end, it is said what will be there, and only once', async () => {
+  let release = () => {}
+  let held = false
+  const page = await openPage(review([], 12), {
+    'GET /api/ingredients': { body: [never(8, 'Saffron')] },
+    [REVIEW]: () => (held ? new Promise<FakeReply>((go) => (release = () => go({ body: review([], 1) }))) : { body: review([], 12) }),
+  })
+  await page.user.click(find())
+  held = true
+  await page.answer(found({ done: 11, failed: [8] }))
+  const said = outcome()
+  expect(said).toContain('1 is still to be searched for')
+  release()
+  await screen.findByRole('region', { name: LEFT })
+  expect(outcome()).toBe(said)
+})
+
+test('what remains follows what was searched for elsewhere since', async () => {
+  let list = review([], 40)
+  const page = await openPage(list, { [REVIEW]: () => ({ body: list }) })
+  await page.user.click(find())
+  list = review([], 30)
+  await page.answer(found({ done: 10, remaining: 30, stopped: 'ai_limit' }))
+  expect(outcome()).toContain('30 remain')
+  const back = async (never_searched: number) => {
+    await act(() => page.router.navigate('/tags'))
+    list = review([], never_searched, 1)
+    await act(() => page.router.navigate('/products'))
+    await waitFor(() => expect(counts()).toContain('1 done'))
+  }
+  await back(28)
+  expect(outcome()).toContain('28 remain')
+  await back(0)
+  expect(outcome()).toContain('Every ingredient has been searched for by now.')
+})
+
+test('a run refused when there was nothing to search for still says why', async () => {
+  const page = await openPage(review([onion], 0))
+  await page.user.click(find())
+  await page.answer(refusal(503, 'store_not_configured'))
+  expect(outcome()).toBe('The search stopped, as Mathem was turned off on the server.')
+})
+
 test('a list of what is left over that can’t be read is not pointed to', async () => {
   const page = await openPage(review([], 12), { 'GET /api/ingredients': 500 })
   await page.user.click(find())
@@ -236,6 +315,34 @@ test('another tab did it all: the counts catch up when this one is looked at aga
   act(() => void document.dispatchEvent(new Event('visibilitychange')))
   await waitFor(() => expect(counts()).toEqual(['2 to review', '58 done']))
   expect(outcome()).toBe('Every ingredient has been searched for by now.')
+})
+
+test('looking again is not done all the time, nor while the page is hidden, nor when nothing is left', async () => {
+  let list = review([], 60)
+  const page = await openPage(list, { [REVIEW]: () => ({ body: list }) })
+  await page.user.click(find())
+  await page.answer(refusal(409, 'already_running'))
+  const reads = () => page.calls.filter((call) => call === REVIEW).length
+  const before = reads()
+  const clock = vi.spyOn(Date, 'now')
+  const at = Date.now()
+  const look = async (ms: number, type = 'focus') => {
+    clock.mockReturnValue(at + ms)
+    act(() => void window.dispatchEvent(new Event(type)))
+    await settle()
+  }
+  const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+  await look(0)
+  expect(reads()).toBe(before)
+  hidden.mockRestore()
+  await look(1)
+  await look(2000)
+  expect(reads()).toBe(before + 1)
+  list = review([onion], 0, 59)
+  await look(20_000)
+  expect(reads()).toBe(before + 2)
+  await look(60_000)
+  expect(reads()).toBe(before + 2)
 })
 
 test('after a certain end nothing is read when the page is looked at again', async () => {
