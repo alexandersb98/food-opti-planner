@@ -77,9 +77,16 @@ def hit(product=ONION, /, **changes):
     return {**fields, **changes}
 
 
+def typed_for(body):
+    """A conversion goes with the ingredient's unit: g unless the test says."""
+    if body.get("conversion") is not None:
+        body.setdefault("ingredient_unit", "g")
+
+
 def accept(client, ingredient, store_id=ONION, **body):
     if "product_id" not in body:
         body.setdefault("hit", hit(store_id))
+    typed_for(body)
     return client.post(f"/api/ingredients/{ingredient}/products", json=body)
 
 
@@ -92,6 +99,7 @@ def accepted(client, ingredient, store_id=ONION, **body):
 
 
 def change(client, ingredient, product_id, **body):
+    typed_for(body)
     return client.put(f"/api/ingredients/{ingredient}/products/{product_id}", json=body)
 
 
@@ -515,6 +523,36 @@ def test_only_an_accepted_product_can_be_changed_or_removed(client, catalog, db,
     assert change(client, onion, product, make_default=True).status_code == 404
     assert remove(client, onion, product).status_code == 404
     assert count(db, models.ProductMatch) == 1
+
+
+def test_a_conversion_typed_for_another_unit_is_refused(client, catalog, db):
+    """"1 clove = 80" typed for g is not stored for kg."""
+    onion = catalog.ingredient("Onion", unit="kg")
+    conversion = {"unit": "clove", "factor": "80"}
+    refused = (["body", "ingredient_unit"], "unit_changed")
+    assert error_of(accept(client, onion, conversion=conversion, ingredient_unit="g"), 409) == refused
+    assert (count(db, models.Product), count(db, models.ProductMatch)) == (0, 0)
+
+    [first] = accepted(client, onion)
+    [_, second] = accepted(client, onion, RED_ONION)
+    before = client.get(f"/api/ingredients/{onion}").json()
+    body = {"conversion": conversion, "ingredient_unit": "g", "make_default": True}
+    assert error_of(change(client, onion, second["product_id"], **body), 409) == refused
+    assert client.get(f"/api/ingredients/{onion}").json() == before
+
+    # The same unit in another spelling is no change, and clearing needs none.
+    ok = {"unit": "clove", "factor": "0.08"}
+    answer = change(client, onion, first["product_id"], conversion=ok, ingredient_unit=" KG ").json()
+    assert answer["products"][0]["conversion"] == ok
+    assert change(client, onion, first["product_id"], conversion=None).status_code == 200
+
+
+def test_a_conversion_says_which_unit_it_was_typed_for(client, catalog):
+    onion = catalog.ingredient("Onion")
+    [product] = accepted(client, onion)
+    body = {"conversion": {"unit": "clove", "factor": "80"}, "ingredient_unit": None}
+    assert accept(client, onion, **body).status_code == 422
+    assert change(client, onion, product["product_id"], **body).status_code == 422
 
 
 def test_a_unit_change_waits_for_a_conversion_being_stored(client, catalog, db, database_url):

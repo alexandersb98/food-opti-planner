@@ -18,9 +18,11 @@ import { LoadState } from '../../ui/loadState/LoadState'
 import { UnitField, type UnitGroup } from '../../ui/unit-field/UnitField'
 import { Conversions } from './Conversions'
 import './ingredient.css'
-import { checkDraft, NO_ERRORS, serverErrors, startDraft, type Errors } from './ingredientDraft'
+import { checkDraft, followStored, NO_ERRORS, serverErrors, startDraft, type Errors } from './ingredientDraft'
 import { IngredientSource } from './IngredientSource'
 import { IngredientUse } from './IngredientUse'
+import { Products } from './Products'
+import { SectionHead } from './SectionHead'
 import { UpdatedValues } from './UpdatedValues'
 import { useIngredientUnitChange, type IngredientUnitChangeAnswer } from './unitChangeCheck'
 import { inUseText } from './valueInUse'
@@ -97,7 +99,7 @@ function IngredientEditor({
 }: IngredientFormProps & { loaded: Loaded }) {
   const t = useT()
   const { attributes, tags } = loaded
-  const { units, basisFor: catalogueBasis, findUnit } = useUnits()
+  const { units, ratio, findUnit, basisFor: catalogueBasis } = useUnits()
   const [confirm, confirmSheet] = useConfirm()
   const [checkUnitChange, unitChangeSheet] = useIngredientUnitChange()
   const { refresh, state: refreshed } = useFreshIngredient()
@@ -106,6 +108,10 @@ function IngredientEditor({
 
   // The ingredient as the server last sent it (null until a new one is saved).
   const [stored, setStored] = useState(loaded.ingredient)
+  const latest = useRef(stored)
+  useEffect(() => {
+    latest.current = stored
+  }, [stored])
   const [draft, setDraft] = useState(() => startDraft(loaded.ingredient, initialName))
   const [errors, setErrors] = useState<Errors>(NO_ERRORS)
   const [saving, setSaving] = useState(false)
@@ -148,6 +154,27 @@ function IngredientEditor({
     void refresh(stored.id, (fresh) =>
       setStored((s) => (s?.conversions === list ? { ...s, values_in_use: fresh.values_in_use } : s)),
     )
+  }
+
+  /** The ingredient as the server has it after a change of its products, which
+   * may hold changes from elsewhere too: the fields follow them where that is
+   * right for what was edited here (`followStored`). */
+  function followIngredient(fresh: Ingredient) {
+    const before = latest.current
+    latest.current = fresh
+    setStored(fresh)
+    setDraft((d) => followStored(d, before, fresh, { units, ratio }))
+  }
+
+  async function rereadIngredient() {
+    let read: Ingredient | null = null
+    if (stored) {
+      await refresh(stored.id, (fresh) => {
+        read = fresh
+        followIngredient(fresh)
+      })
+    }
+    return read
   }
 
   function toggleTag(tagId: number) {
@@ -387,6 +414,15 @@ function IngredientEditor({
         </section>
       ) : null}
 
+      {stored && !inSheet ? (
+        <Products
+          ingredient={stored}
+          attributes={attributes}
+          onChange={followIngredient}
+          onReread={rereadIngredient}
+        />
+      ) : null}
+
       {stored ? <IngredientUse ingredient={stored} onDelete={remove} deleteFailed={deleteFailed} /> : null}
 
       {inSheet ? (
@@ -398,18 +434,5 @@ function IngredientEditor({
       {confirmSheet}
       {unitChangeSheet}
     </form>
-  )
-}
-
-function SectionHead({ number, id, children }: { number: string; id: string; children: ReactNode }) {
-  return (
-    <div className="ingredient-section-head">
-      <span className="ingredient-section-no" aria-hidden="true">
-        {number}
-      </span>
-      <h2 className="ingredient-section-title" id={id}>
-        {children}
-      </h2>
-    </div>
   )
 }

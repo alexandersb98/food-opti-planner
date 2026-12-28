@@ -24,6 +24,18 @@
               }
             ]
           },
+          "ingredient_unit": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ingredient Unit"
+          },
           "make_default": {
             "anyOf": [
               {
@@ -2524,6 +2536,18 @@
                 "type": "null"
               }
             ]
+          },
+          "ingredient_unit": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ingredient Unit"
           },
           "make_default": {
             "default": false,
@@ -5599,6 +5623,16 @@
           "404": {
             "description": "No such ingredient, or no such accepted product of it"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldErrors"
+                }
+              }
+            },
+            "description": "The conversion was typed for another unit of the ingredient"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -5832,6 +5866,16 @@
           },
           "404": {
             "description": "No such ingredient, or no such accepted product of it"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldErrors"
+                }
+              }
+            },
+            "description": "The conversion was typed for another unit of the ingredient"
           },
           "422": {
             "content": {

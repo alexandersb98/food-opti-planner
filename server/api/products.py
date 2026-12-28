@@ -33,6 +33,7 @@ ACCEPT_UNPROCESSABLE = {
         "a hit that is not the store's, or a unit that can't have a conversion",
     }
 }
+UNIT_CHANGED = {409: {"model": FieldErrors, "description": "The conversion was typed for another unit of the ingredient"}}
 CHANGE_UNPROCESSABLE = {422: {"model": FieldErrors, "description": "A unit that can't have a conversion"}}
 REMOVE_UNPROCESSABLE = {
     422: {"model": FieldErrors, "description": "The new default is missing, or is not another accepted product"}
@@ -70,7 +71,22 @@ class ProductHitFields(BaseModel):
         return self
 
 
-class AcceptProduct(BaseModel):
+class WithConversion(BaseModel):
+    """A conversion says how many of the ingredient's own unit one of another
+    makes, so it comes with the own unit it was typed for. If the ingredient's
+    is another one by now, nothing is stored (409)."""
+
+    conversion: ConversionFields | None = None
+    ingredient_unit: Annotated[str, StringConstraints(max_length=models.UNIT_LENGTH)] | None = None
+
+    @model_validator(mode="after")
+    def _typed_for_a_unit(self) -> "WithConversion":
+        if self.conversion is not None and self.ingredient_unit is None:
+            raise ValueError("A conversion needs the ingredient_unit it was typed for")
+        return self
+
+
+class AcceptProduct(WithConversion):
     """Exactly one of `product_id` (a product the ingredient has a match with,
     such as a suggestion) and `hit`."""
 
@@ -85,7 +101,7 @@ class AcceptProduct(BaseModel):
     make_default: bool | None = None
 
 
-class ProductChange(BaseModel):
+class ProductChange(WithConversion):
     # Left out: unchanged. Null: none.
     conversion: ConversionFields | None = None
     # False changes nothing.
@@ -119,7 +135,13 @@ def _store_failed(exc: ProductNotFound | StoreUnavailable | base.StoreUnreadable
     )
 
 
-def _answered(exc: products.NoSuchRow | products.Refused) -> HTTPException:
+def _answered(exc: products.NoSuchRow | products.Refused | products.UnitChanged) -> HTTPException:
+    if isinstance(exc, products.UnitChanged):
+        error = FieldError(
+            loc=["body", "ingredient_unit"], type="unit_changed",
+            msg="The ingredient is measured in another unit now, so the conversion was not stored.",
+        )
+        return HTTPException(status_code=status.HTTP_409_CONFLICT, detail=[error.model_dump()])
     if isinstance(exc, products.NoSuchRow):
         return HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"No such {exc}")
     return invalid_fields([FieldError(loc=exc.loc, type=exc.type, msg=exc.msg)])
@@ -129,7 +151,7 @@ def _conversion(body: AcceptProduct | ProductChange) -> products.Conversion | No
     if "conversion" not in body.model_fields_set:
         return products.KEEP
     fields = body.conversion
-    return None if fields is None else products.Conversion(fields.unit, fields.factor)
+    return None if fields is None else products.Conversion(fields.unit, fields.factor, body.ingredient_unit)
 
 
 @router.get("/products/search", responses={**NOT_CONFIGURED, **STORE_FAILED})
@@ -146,7 +168,8 @@ def search_products(
 
 
 @router.post(
-    "/ingredients/{ingredient_id}/products", responses={**NOT_FOUND, **ACCEPT_UNPROCESSABLE, **NOT_CONFIGURED}
+    "/ingredients/{ingredient_id}/products",
+    responses={**NOT_FOUND, **UNIT_CHANGED, **ACCEPT_UNPROCESSABLE, **NOT_CONFIGURED},
 )
 def accept_product(ingredient_id: int, body: AcceptProduct, store: ActiveStore, db: DbSession) -> Ingredient:
     """Accept a product, then read its page for the nutrition and the price of
@@ -162,19 +185,22 @@ def accept_product(ingredient_id: int, body: AcceptProduct, store: ActiveStore, 
         products.accept(
             db, store, ingredient_id, choice, conversion=_conversion(body), make_default=body.make_default
         )
-    except (products.NoSuchRow, products.Refused) as exc:
+    except (products.NoSuchRow, products.Refused, products.UnitChanged) as exc:
         raise _answered(exc) from None
     return get_ingredient(ingredient_id, db)
 
 
-@router.put("/ingredients/{ingredient_id}/products/{product_id}", responses={**NOT_FOUND, **CHANGE_UNPROCESSABLE})
+@router.put(
+    "/ingredients/{ingredient_id}/products/{product_id}",
+    responses={**NOT_FOUND, **UNIT_CHANGED, **CHANGE_UNPROCESSABLE},
+)
 def change_product(ingredient_id: int, product_id: int, body: ProductChange, db: DbSession) -> Ingredient:
     """Make an accepted product the default, or set or clear its conversion."""
     try:
         products.change_match(
             db, ingredient_id, product_id, conversion=_conversion(body), make_default=body.make_default
         )
-    except (products.NoSuchRow, products.Refused) as exc:
+    except (products.NoSuchRow, products.Refused, products.UnitChanged) as exc:
         raise _answered(exc) from None
     return get_ingredient(ingredient_id, db)
 

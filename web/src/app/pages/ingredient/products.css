@@ -1,0 +1,94 @@
+/* An ingredient's products, the search for one and the questions about it
+   (store products), in the list idiom of the conversions: a hairline on top,
+   dotted rules between, the names in the serif. Class prefix: prod-. */
+
+.prod-head:focus-visible, .prod-asked-name:focus-visible { outline: none; box-shadow: none; }
+
+.prod-list { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--rule); }
+.prod-row { padding: var(--s3) 0 var(--s1); border-bottom: 1px dotted var(--rule); }
+
+/* long Swedish names break between syllables, or anywhere if need be */
+.prod-name {
+  font-family: var(--serif); font-size: 18px; line-height: 24px; color: var(--ink);
+  overflow-wrap: anywhere; hyphens: auto; margin-right: var(--s2);
+}
+.prod-default {
+  display: inline-block; padding: 0 6px; border: 1px solid var(--ink);
+  font-family: var(--sans); font-size: var(--fs-xs); line-height: 18px; font-weight: 600; white-space: nowrap;
+}
+.prod-facts {
+  margin-top: 2px;
+  font-family: var(--sans); font-size: 15px; line-height: var(--lh-sm); color: var(--ink-2);
+  font-variant-numeric: tabular-nums lining-nums; overflow-wrap: anywhere;
+}
+/* a number keeps its unit; the line breaks after a dot */
+.prod-fact { white-space: nowrap; }
+.prod-quiet { font-family: var(--serif); font-style: italic; font-size: 15px; line-height: var(--lh-sm); color: var(--muted); margin-top: 2px; }
+
+/* what is wrong: the red pencil with D2's dagger */
+.prod-warning, .prod-alert {
+  display: flex; gap: 6px; align-items: baseline; margin-top: var(--s1);
+  font-family: var(--sans); font-size: var(--fs-sm); line-height: var(--lh-sm); font-weight: 500; color: var(--accent);
+  overflow-wrap: anywhere;
+}
+.prod-warning::before, .prod-alert::before { content: "\2020"; font-family: var(--serif); font-weight: 400; }
+
+.prod-unit {
+  display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s3);
+  font-family: var(--serif); font-size: 16px; line-height: 22px; color: var(--ink-2);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.prod-unit > span { min-width: 0; overflow-wrap: anywhere; }
+.prod-actions { display: flex; flex-wrap: wrap; gap: 0 var(--s5); }
+.prod-find-button { margin-top: var(--s1); }
+.prod-find-wait { min-height: var(--touch); margin-top: var(--s1); }
+.prod-gone { margin: 0 0 var(--s3); }
+
+.prod-suggested { margin-top: var(--s5); }
+.prod-suggested-title { font-size: var(--fs-lead); line-height: var(--lh-lead); }
+.prod-suggested .ingredient-note { margin: 0 0 var(--s2); }
+
+/* a row with one act at its right: a hit, a suggestion */
+.prod-hit { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--s4); padding-bottom: var(--s3); }
+.prod-done { font-family: var(--serif); font-style: italic; font-size: 16px; color: var(--muted); }
+.prod-notes { grid-column: 1 / -1; }
+
+/* ---------- the search ---------- */
+.prod-find { display: grid; justify-items: start; gap: var(--s3); padding-bottom: var(--s5); }
+.prod-find[hidden] { display: none; }
+.prod-find > .prod-list, .prod-find > .prod-search { width: 100%; }
+.prod-search { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; column-gap: var(--s3); }
+/* the button stands on the field's line, not under its hint */
+.prod-search-field { display: contents; }
+.prod-search-field > .field-label { grid-column: 1 / -1; }
+.prod-search-field > input { grid-column: 1; font-family: var(--serif); font-size: 19px; }
+.prod-search-field > :is(.field-hint, .field-error) { grid-column: 1 / -1; grid-row: auto; }
+.prod-search > .btn { grid-column: 2; grid-row: 2; }
+.prod-status {
+  min-height: var(--lh-sm);
+  font-family: var(--sans); font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--muted); overflow-wrap: anywhere;
+}
+.prod-searching, .prod-working:not(:empty) { font-family: var(--serif); font-style: italic; font-size: 17px; line-height: 24px; color: var(--ink-2); animation: prod-pulse 1.6s ease-in-out infinite alternate; }
+.prod-failed { display: grid; justify-items: start; gap: var(--s3); }
+@keyframes prod-pulse { from { opacity: 1; } to { opacity: .55; } }
+
+/* ---------- the questions ---------- */
+.prod-questions { display: grid; gap: var(--s4); }
+.prod-questions .sheet-actions { margin-top: var(--s1); }
+.prod-asked { padding-bottom: var(--s3); border-bottom: 3px double var(--rule-strong); }
+.prod-asked .prod-name { font-size: 22px; line-height: 28px; }
+.prod-question { display: grid; gap: var(--s2); }
+.prod-text { font-family: var(--serif); font-size: 17px; line-height: 24px; color: var(--ink-2); overflow-wrap: anywhere; }
+.prod-number-line { display: flex; align-items: baseline; gap: var(--s2); font-family: var(--serif); font-size: 19px; line-height: 24px; }
+.prod-number-line .prod-number { width: 7em; text-align: right; font-size: 19px; font-variant-numeric: tabular-nums lining-nums; }
+.prod-clear { justify-self: start; }
+.prod-heirs { display: grid; }
+.prod-heir {
+  display: flex; align-items: center; gap: var(--s3); min-height: var(--touch); padding: var(--s2) 0;
+  border-bottom: 1px dotted var(--rule); font-family: var(--serif); font-size: 17px; line-height: 24px;
+}
+.prod-heir input { flex: none; }
+.prod-heir span { min-width: 0; overflow-wrap: anywhere; hyphens: auto; }
+
+/* sent, and the answer awaited: another press sends nothing */
+:is(.prod, .prod-find, .prod-questions) :is(.btn, .btn-text):is([aria-busy="true"], [aria-disabled="true"]) { opacity: .6; cursor: progress; }
