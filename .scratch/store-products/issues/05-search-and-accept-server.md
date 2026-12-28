@@ -9,7 +9,7 @@ Spec: decisions 3, 4 and 11; "Finding matches", the paragraph on Accept; "Screen
 - `POST /api/ingredients/{id}/products` accepts a product: either `product_id` (a stored suggestion) or `hit` (what the search answered, checked: lengths, https URL at the store's host), with an optional `conversion` and `make_default`.
   - The product's page is then fetched for its nutrition and current price. If that fails for any reason, the match is still accepted with the hit's price, and `fetched_at` stays empty, which makes it due for a refresh.
   - Accepting also sets the ingredient's `products_searched_at` if it is empty: a product found by hand needs no AI search.
-  - The first accepted product becomes the default. A later one does only with `make_default: true`.
+  - When the ingredient has no default, a newly accepted product becomes it, unless `make_default` is false. When it has one, only with `make_default: true`. (Changed in review: the spec's rule.)
 - `PUT /api/ingredients/{id}/products/{product_id}`: make it the default, or set or clear its conversion.
 - `DELETE …?new_default=<id or none>`: when the default is removed while others are accepted, the parameter is required (422 `new_default_required`); with `none` the ingredient has no default.
 - All of these answer the whole ingredient, which gains `products`: accepted and suggested matches with product fields, status, `is_default`, conversion, `fetched_at` and `removed_at`. The accepted come first, the default first among them.
@@ -34,16 +34,21 @@ Status: done
 - `conversion` in `POST`: left out, a suggestion's own conversion is dropped, as the user did not tick it, while a product accepted already keeps its conversion. Null clears it in both. In `PUT` left out is unchanged, null clears.
 - `PUT` takes `make_default` (false changes nothing) and `conversion`. It and `DELETE` answer 404 for a product that is not accepted. Neither needs the store, so both work with Mathem off.
 - `DELETE` removes the match, so the product may be suggested again. `new_default` is ignored unless the default is removed. With no other accepted product it may be left out.
-- "First accepted" means that no other product is accepted. After the default was removed for `none`, a new product becomes the default only with `make_default`. **For ticket 07:** the spec makes it the default when there is none, so send `make_default: true` there if that is what the user should get.
+- `make_default` in `POST` is true, false or left out. Accepting an accepted product again without it changes no default. After the default was removed for `none`, the next newly accepted product becomes the default.
+- Accepting a product clears `no_product_needed`.
 - Accepting a rejected product works, by hit or by `product_id`. `product_id` is refused (422 `unknown_product`) when the ingredient has no match with it.
 - Errors about the store have the loc `["store"]`; go by their type. 422 types: `one_product`, `not_a_store_address`, `another_product`, `unknown_product`, `new_default_required`, and those of the conversions.
 - The ingredient's `products` leave out `category` and `ingredients_text`, as the ingredient list has them for every ingredient.
 
 **For tickets 11 and 12**
 - `apply_page` takes the session first, as it looks up the source's columns.
-- Lock the ingredient's row before its matches change, and the product's before it changes, in that order, and make the change again after an `IntegrityError`: `products._write` and `_locked_ingredient` do this; make them public if needed.
-- When a page can't be read, a product that was known already gets the hit's fields, and keeps its nutrition, `fetched_at` and `removed_at`. Only a page that was read clears `removed_at`. A 404 at accept does not set it; the refresh does.
+- `products.write`, `locked_ingredient` and `set_conversion` are public. Lock the ingredient's row before its matches change, and the product's before it changes, in that order.
+- A hit fills a product only while `fetched_at` is empty, also through `save_hit`: a hit from the browser can be old. **For ticket 12:** a product that was read before and is accepted while its page fails keeps its old price and date, so only the 7 days make it due. A removal sets `fetched_at` too, so a removed product takes no hit's fields; only its page brings it back.
+- Only a page that was read clears `removed_at`. A 404 at accept does not set it; the refresh does.
+- In an accept any other exception from `store.product` is logged and counts as a failed page. Runs decide this for themselves.
 - `store_runtime.mathem_store` turns the fetcher's `PageUnreadable` into `StoreUnreadable`.
+- An address with an encoded `/`, `\` or `.` is not a product's: such a hit is left out of a search, and refused by an accept.
 
 **Left as it is**
+- A conversion typed for g and sent just after someone changed the unit to kg is stored as kg. The lock can't tell; the ingredient's own conversions have the same gap.
 - A lone surrogate (`"\ud800"`) in any text of a request gives a 500, in every route: FastAPI repeats the input in its 422, which can't be encoded. Nothing is stored.

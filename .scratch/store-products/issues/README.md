@@ -94,10 +94,11 @@ Names that more than one ticket uses. The owning ticket creates them exactly lik
 
 **Tables (04),** `server/models.py`: `Product`, `ProductValue`, `ProductMatch`; `Ingredient.product_matches`, `.products_searched_at`, `.no_product_needed`; `DataSource.kind` (`"file"` or `"store"`). `ProductMatch`: `status`, `rank`, `is_default`, `conversion_unit`, `conversion_factor` (the last two both set or both None, and None on a rejected match). `Settings.mathem_contact`, `.store_fake` and `.store_on` (either is set). `MATHEM_KEY` in `server/stores/base.py`.
 
-**App state (05):** `app.state.store: Store | None`, None when Mathem is off. Routes that need it answer 503 `store_not_configured`. `app.state.store_run`: one lock for matching and refresh runs; a second run answers 409 `already_running`. `create_app(store=...)` is for tests.
+**App state (05):** `app.state.store: Store | None`, None when Mathem is off. Routes that need it answer 503 `store_not_configured`. `app.state.store_run`: one lock for matching and refresh runs; a second run answers 409 `already_running`. `/api/health` answers `store_configured` beside `ai_configured`: whether Mathem is on. `create_app(store=...)` is for tests.
 
 **Products (05),** `server/products.py` (no FastAPI) and `server/api/products.py`
-- `search(store, phrase)`: the first 20 hits. `save_hit(db, store_key, hit) -> Product`: the hit's product, made or updated. `apply_page(db, product, page)`: a fetched page in place of all the product had, with `fetched_at` set and `removed_at` cleared. The caller commits.
+- `search(store, phrase)`: the first 20 hits. `save_hit(db, store_key, hit) -> Product`: the hit's product, made if it is new; the hit fills it only as long as its page was never read. `apply_page(db, product, page)`: a fetched page in place of all the product had, with `fetched_at` set and `removed_at` cleared. The caller commits.
+- `write(db, change)`: runs `change()` and commits, again if a constraint refused it. `locked_ingredient(db, id)`: the ingredient with its row locked, or `NoSuchRow`. `set_conversion(ingredient, match, Conversion(unit, factor) | None)`, or `Refused`. Whoever writes a match's conversion locks the ingredient first, in the same transaction; an ingredient's unit change does too.
 - In `server/api/products.py`: `ActiveStore`, the route parameter that answers 503 when Mathem is off. The store's failures answer 502 with the type `store_unreachable`, `store_blocked` or `store_unreadable`.
 - `Ingredient.products` in the API: the accepted matches, the default first, then the suggested by rank (`server/api/product_answers.py`).
 
