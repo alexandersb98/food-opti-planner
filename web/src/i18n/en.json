@@ -914,6 +914,8 @@
     "today": "today",
     "todayJump": "Today",
     "mealIngredients": "{meal}, ingredients",
+    "unpriced": "unpriced",
+    "missing": "missing",
     "portions": "{portion} portion | {portion} portions",
     "ingredientsFor": "Ingredients for {portion} portion | Ingredients for {portion} portions",
     "mealTotals": "This meal’s totals",
@@ -939,6 +941,7 @@
     "forTheWeek": "For the week",
     "total": "Total",
     "aDay": "A day",
+    "average": "{name} a day",
     "save": "Save to the archive",
     "savedToast": "Saved to the archive.",
     "filed": "Filed in the archive as Week {week}.",
@@ -961,8 +964,10 @@
     },
     "worstDay": "worst {day}: {actual} of {bound} {unit} {percent}",
     "worstPlan": "{actual} of {bound} {unit} {percent}",
-    "dayBelow": "{name} {actual} {unit}, under {bound}",
-    "dayAbove": "{name} {actual} {unit}, over {bound}"
+    "bound": {
+      "below": "under {bound}",
+      "above": "over {bound}"
+    }
   },
   "unitChange": {
     "convertTitle": "Convert {name}’s numbers?",

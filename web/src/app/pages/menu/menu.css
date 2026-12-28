@@ -141,6 +141,8 @@
 /* dotted leaders between the ingredient and its amount */
 .menu-item::after { content: ""; order: 1; flex: 1; min-width: var(--s3); border-bottom: 1px dotted var(--rule); transform: translateY(-5px); }
 .menu-item-name { order: 0; overflow-wrap: anywhere; }
+/* the product it was: a quieter note, kept in one piece on the ingredient's line or below it */
+.menu-item-product { display: inline-block; max-width: 100%; font-size: 14px; line-height: 20px; font-style: italic; color: var(--muted); }
 .menu-item-amount { order: 2; white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; font-size: 16px; }
 .menu-meal-totals { margin-top: var(--s2); }
 
@@ -155,7 +157,16 @@
   font-size: 13px; line-height: 20px; color: var(--muted); font-variant-numeric: tabular-nums lining-nums;
 }
 .menu-totals .menu-miss { color: var(--accent); font-weight: 600; }
-.menu-totals .menu-miss::after { content: "†"; margin-left: 1px; }
+.menu-bound::after { content: "†"; margin-left: 1px; }
+/* A marked total: its mark on a line of its own below, so that the amounts read
+   on one line as they do without marks. */
+.menu-totals:has(.total-mark) { row-gap: var(--s2); }
+.menu-totals .total-mark { justify-content: flex-start; align-items: baseline; }
+.menu-totals .total-mark-stacked { align-items: flex-start; }
+.menu-totals .total-mark-value { white-space: normal; overflow-wrap: anywhere; }
+.menu-totals .total-mark-button { justify-content: flex-start; font-size: 14px; font-weight: 400; text-align: left; }
+/* a count alone is 44 px to the touch, but as high as its line */
+.menu-totals .total-mark:not(.total-mark-stacked) .total-mark-button { margin-block: -12px; }
 .menu-more {
   margin-left: auto; min-height: 24px; padding: 0 2px;
   border: 0; background: none; border-radius: 0; cursor: pointer;
