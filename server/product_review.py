@@ -10,6 +10,7 @@ has is not done: replacements are reviewed like any suggestion (decision 11)."""
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Literal
 
 from sqlalchemy import ColumnElement, and_, case, func, not_, or_, select
@@ -35,6 +36,14 @@ TO_REVIEW = and_(_open, _suggested)
 WITHOUT_MATCH = and_(_open, not_(_suggested), _searched)
 NEVER_SEARCHED = and_(_open, not_(_suggested), not_(_searched))
 NO_PRODUCT = Ingredient.no_product_needed
+TO_REPLACE = and_(NEVER_SEARCHED, _has(ProductMatch.is_default))  # its default is then one the store removed
+SOLD_OUT = and_(
+    not_(NO_PRODUCT),
+    _has(
+        ProductMatch.is_default,
+        ProductMatch.product.has(and_(models.Product.removed_at.is_(None), models.Product.availability == "sold_out")),
+    ),
+)
 
 Group = Literal["to_review", "without_match", "never_searched", "done"]
 _group = case(
@@ -55,8 +64,14 @@ class Review:
     to_review: Sequence[Ingredient]
     without_match: Sequence[Ingredient]
     no_product: Sequence[Ingredient]  # marked No product needed; among the done
+    # Among those never searched for: the store has removed the default, and
+    # replacements have not been looked for yet.
+    to_replace: Sequence[Ingredient]
+    sold_out: Sequence[Ingredient]  # the default is sold out, and stays in use; among the done
     never_searched: int
     done: int
+    accepted_products: int  # different ones, those removed included
+    oldest_check: datetime | None  # when the one read longest ago was read
 
 
 def count_to_review(db: Session) -> int:
@@ -64,20 +79,29 @@ def count_to_review(db: Session) -> int:
 
 
 def review(db: Session) -> Review:
-    """The three lists by name, in a few queries, and the counts."""
+    """The lists by name, in a few queries, and the counts."""
     rows = db.execute(
         select(Ingredient, _group)
-        .where(or_(NO_PRODUCT, TO_REVIEW, WITHOUT_MATCH))
+        .where(or_(NO_PRODUCT, TO_REVIEW, WITHOUT_MATCH, TO_REPLACE, SOLD_OUT))
         .options(
             selectinload(Ingredient.conversions),
             selectinload(Ingredient.product_matches).selectinload(ProductMatch.product),
         )
         .execution_options(populate_existing=True)
     ).all()
-    lists: dict[str, list[Ingredient]] = {"to_review": [], "without_match": [], "no_product": []}
+    lists: dict[str, list[Ingredient]] = {"to_review": [], "without_match": [], "no_product": [], "to_replace": [], "sold_out": []}
+    others = {"never_searched": "to_replace", "done": "sold_out"}
     for ingredient, group in sorted(rows, key=lambda row: (row[0].name.casefold(), row[0].id)):
-        lists["no_product" if ingredient.no_product_needed else group].append(ingredient)
+        lists["no_product" if ingredient.no_product_needed else others.get(group, group)].append(ingredient)
     total, never = db.execute(select(func.count(), func.count(case((NEVER_SEARCHED, 1)))).select_from(Ingredient)).one()
+    accepted = select(ProductMatch.product_id).where(ProductMatch.status == "accepted")
+    products, oldest = db.execute(
+        select(func.count(), func.min(models.Product.fetched_at)).where(models.Product.id.in_(accepted))
+    ).one()
     return Review(
-        **lists, never_searched=never, done=total - never - len(lists["to_review"]) - len(lists["without_match"])
+        **lists,
+        never_searched=never,
+        done=total - never - len(lists["to_review"]) - len(lists["without_match"]),
+        accepted_products=products,
+        oldest_check=oldest,
     )

@@ -62,6 +62,32 @@
         "title": "AcceptProduct",
         "type": "object"
       },
+      "AcceptedProducts": {
+        "properties": {
+          "oldest": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest"
+          },
+          "products": {
+            "title": "Products",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "products",
+          "oldest"
+        ],
+        "title": "AcceptedProducts",
+        "type": "object"
+      },
       "Attribute": {
         "properties": {
           "decimals": {
@@ -2850,6 +2876,9 @@
       "ProductReview": {
         "description": "The lists are by name.",
         "properties": {
+          "accepted": {
+            "$ref": "#/components/schemas/AcceptedProducts"
+          },
           "counts": {
             "$ref": "#/components/schemas/ReviewCounts"
           },
@@ -2858,6 +2887,20 @@
               "$ref": "#/components/schemas/ReviewIngredient"
             },
             "title": "No Product",
+            "type": "array"
+          },
+          "sold_out": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewIngredient"
+            },
+            "title": "Sold Out",
+            "type": "array"
+          },
+          "to_replace": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewIngredient"
+            },
+            "title": "To Replace",
             "type": "array"
           },
           "to_review": {
@@ -2879,6 +2922,9 @@
           "to_review",
           "without_match",
           "no_product",
+          "to_replace",
+          "sold_out",
+          "accepted",
           "counts"
         ],
         "title": "ProductReview",
@@ -7292,7 +7338,7 @@
     },
     "/api/products/review": {
       "get": {
-        "description": "What is left to review. The done ones are only counted, apart from\nthose marked No product needed, so that a mistake can be undone.",
+        "description": "What is left to review. The done ones are only counted, apart from\nthose marked No product needed, so that a mistake can be undone, and\nthose whose product is sold out.",
         "operationId": "product_review_page_api_products_review_get",
         "responses": {
           "200": {

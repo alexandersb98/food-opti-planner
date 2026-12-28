@@ -2,6 +2,7 @@
 product needed, and undoing one."""
 
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from decimal import Decimal
 
 import pytest
@@ -37,9 +38,11 @@ def review(client):
 
 
 def groups(client):
-    """The names in each list, and the counts."""
+    """The names in each list by group, and the counts."""
     found = review(client)
     counts = found.pop("counts")
+    for other in ("to_replace", "sold_out", "accepted"):
+        found.pop(other)
     assert client.get("/api/counts").json()["to_review"] == counts["to_review"] == len(found["to_review"])
     return {**{name: [row["name"] for row in rows] for name, rows in found.items()}, **{f"n_{k}": n for k, n in counts.items()}}
 
@@ -102,6 +105,51 @@ def test_nothing_to_review(client):
         "to_review": [], "without_match": [], "no_product": [],
         "n_to_review": 0, "n_without_match": 0, "n_never_searched": 0, "n_done": 0,
     }  # fmt: skip
+
+
+def test_defaults_that_are_removed_or_sold_out(client, catalog, db):
+    names = ["Milk", "Butter", "Oil", "Rice", "Flour", "Sugar", "Tea", "Egg"]
+    milk, butter, oil, rice, flour, sugar, tea, egg = (catalog.ingredient(name) for name in names)
+    searched(db, oil)
+
+    def sold_out(match):
+        match.product.availability = "sold_out"
+        db.commit()
+        return match
+
+    removed(db, product_match(db, milk, "1", is_default=True))
+    removed(db, product_match(db, butter, "2", is_default=True))
+    product_match(db, butter, "3", status="suggested", rank=1)  # a replacement: to review
+    removed(db, product_match(db, oil, "4", is_default=True))  # searched for, and nothing found
+    sold_out(product_match(db, rice, "5", is_default=True))
+    sold_out(product_match(db, flour, "6"))  # not the default
+    product_match(db, flour, "7", is_default=True)
+    sold_out(product_match(db, sugar, "8", is_default=True))
+    removed(db, product_match(db, tea, "9", is_default=True))
+    for ingredient in (sugar, tea):
+        no_product(client, ingredient, True)
+    removed(db, sold_out(product_match(db, egg, "10", is_default=True)))  # sold out before it went
+    found = review(client)
+    assert [row["name"] for row in found["to_replace"]] == ["Egg", "Milk"]
+    assert {row["review_group"] for row in found["to_replace"]} == {"never_searched"}
+    assert [row["name"] for row in found["sold_out"]] == ["Rice"]
+    assert [row["review_group"] for row in found["sold_out"]] == ["done"]
+    assert found["counts"]["never_searched"] == 2
+
+
+def test_how_many_products_are_accepted_and_the_oldest_check(client, catalog, db):
+    assert review(client)["accepted"] == {"products": 0, "oldest": None}
+    onion, egg = catalog.ingredient("Onion"), catalog.ingredient("Egg")
+    match = product_match(db, onion, "1", is_default=True)
+    match.product.fetched_at = datetime(2026, 12, 14, 9, 30)
+    db.add(models.ProductMatch(ingredient_id=egg, product_id=match.product_id, status="accepted"))  # the same product
+    newer = product_match(db, egg, "2")
+    newer.product.fetched_at = datetime(2026, 12, 20)
+    suggested = product_match(db, egg, "3", status="suggested", rank=1)
+    suggested.product.fetched_at = datetime(2026, 1, 1)
+    product_match(db, egg, "4").product.fetched_at = None  # its page was never read
+    db.commit()
+    assert review(client)["accepted"] == {"products": 3, "oldest": "2026-12-14T09:30:00Z"}
 
 
 def test_an_ingredient_has_its_products_as_its_own_answer_gives_them(client, catalog, db):
