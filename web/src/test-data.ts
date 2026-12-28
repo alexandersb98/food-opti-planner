@@ -168,6 +168,7 @@ export function planResult(fields: Given<PlanResult, 'id'>): PlanResult {
 export function dataSourceSummary(fields: Partial<DataSourceSummary> = {}): DataSourceSummary {
   return {
     key: 'testsource',
+    kind: 'file',
     name: 'TEST Source',
     colour: '#1976d2',
     version: '2026-01-01',

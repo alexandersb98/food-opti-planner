@@ -10,7 +10,7 @@ import { buttonClass } from '../button/Button'
 
 // The counts the server sends that have text of their own. Another one (a
 // later slice's) shows by its key, never hidden, as it is converted all the same.
-const COUNTED = new Set(['ingredient_values', 'source_values', 'goals', 'basis', 'recipe_amounts', 'conversions'])
+const COUNTED = new Set(['ingredient_values', 'source_values', 'goals', 'basis', 'recipe_amounts', 'conversions', 'match_conversions'])
 
 /** "the basis, 1 recipe amount and 2 conversions": a count of 0 is left out. */
 function countsText(t: Translate, counts: Record<string, number>): string {

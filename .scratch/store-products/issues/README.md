@@ -92,7 +92,7 @@ Names that more than one ticket uses. The owning ticket creates them exactly lik
 - `Store` (Protocol): `key: str`, `search(phrase: str) -> list[ProductHit]`, `product(url: str) -> ProductPage`. Implementations: `MathemStore(get: Callable[[str], str])` (a URL in, HTML out) and `FakeStore()`.
 - Column keys, names, units (`MATHEM_COLUMNS`): `price` Price kr · `energy_kj` Energy kJ · `energy_kcal` Energy kcal · `fat` · `saturated_fat` · `carbohydrates` · `sugars` · `protein` · `salt`, the last six in g.
 
-**Tables (04),** `server/models.py`: `Product`, `ProductValue`, `ProductMatch`; `Ingredient.product_matches`, `.products_searched_at`, `.no_product_needed`; `DataSource.kind` (`"file"` or `"store"`).
+**Tables (04),** `server/models.py`: `Product`, `ProductValue`, `ProductMatch`; `Ingredient.product_matches`, `.products_searched_at`, `.no_product_needed`; `DataSource.kind` (`"file"` or `"store"`). `ProductMatch`: `status`, `rank`, `is_default`, `conversion_unit`, `conversion_factor` (the last two both set or both None, and None on a rejected match). `Settings.mathem_contact`, `.store_fake` and `.store_on` (either is set). `MATHEM_KEY` in `server/stores/base.py`.
 
 **App state (05):** `app.state.store: Store | None`, None when Mathem is off. Routes that need it answer 503 `store_not_configured`. `app.state.store_run`: one lock for matching and refresh runs; a second run answers 409 `already_running`.
 

@@ -13,7 +13,7 @@ import './add-from-source.css'
 
 /**
  * Add from data source, a full-screen sheet on the Ingredients page: pick a
- * data source (the last one is remembered on the server), search its foods
+ * data source loaded from a file (the last one is remembered on the server), search its foods
  * twenty at a time, and for a chosen food preview the ingredient it would
  * become, whose name and source tags may be changed. Add sends only the
  * food, the name and the tags: the server works out the unit, basis and
@@ -51,7 +51,7 @@ function Sources() {
   const [picked, setPicked] = useState<string | null>(null)
 
   if (!sources.data) return <LoadState of={sources} message={t('settings.dataSources.loadFailed')} />
-  const list = sources.data
+  const list = sources.data.filter((s) => s.kind === 'file') // a store has no foods
   const remembered = preferences?.last_data_source
   const source = list.find((s) => s.key === picked) ?? list.find((s) => s.key === remembered) ?? list[0]
   if (!source) return <p className="afs-quiet">{t('addFromSource.noSources')}</p>

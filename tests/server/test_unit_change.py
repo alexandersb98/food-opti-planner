@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from server import models
 from server.unit_change import _convert, attribute_converters, convert_number, ingredient_converters, plan
 
-from .conftest import recipe_body, schedule
+from .conftest import product_match, recipe_body, schedule
 from .test_plan import goal
 from .test_solve import solve
 
@@ -145,8 +145,8 @@ def test_counts_are_filled_in_for_every_kind(client, catalog, db):
 def test_an_ingredient_counts_its_basis_and_recipe_amounts(client, catalog, db):
     _, _, oats, _ = world(client, catalog)
     change = ingredient_change(db, oats, "g", "kg")
-    assert (change.kind, change.factor, change.counts) == ("convert", "0.001", {"basis": 1, "recipe_amounts": 3, "conversions": 0})
-    assert ingredient_change(db, oats, "g", "st").counts == {"basis": 1, "recipe_amounts": 3, "conversions": 0}
+    assert (change.kind, change.factor, change.counts) == ("convert", "0.001", {"basis": 1, "recipe_amounts": 3, "conversions": 0, "match_conversions": 0})
+    assert ingredient_change(db, oats, "g", "st").counts == {"basis": 1, "recipe_amounts": 3, "conversions": 0, "match_conversions": 0}
 
 
 def test_apply_writes_every_converted_number(client, catalog, db):
@@ -182,7 +182,7 @@ def test_a_recipe_with_the_ingredient_on_two_lines_converts_both(client, catalog
     two_sections(client, "Porridge", ["40"], ["20"], oats=oats, servings=2)
     two_sections(client, "Muesli", ["30"], oats=oats)
     change = ingredient_change(db, oats, "g", "kg")
-    assert change.counts == {"basis": 1, "recipe_amounts": 3, "conversions": 0}
+    assert change.counts == {"basis": 1, "recipe_amounts": 3, "conversions": 0, "match_conversions": 0}
     change.apply()
     db.commit()
     lines = db.scalars(select(models.RecipeItem).order_by(models.RecipeItem.id)).all()
@@ -383,7 +383,7 @@ def test_a_unit_change_converts_own_lines_and_conversions_and_leaves_other_lines
     oats = oats_with_lines(client, catalog)
     change = ingredient_change(db, oats, "g", "kg")
     assert (change.kind, change.factor, change.refusal) == ("convert", "0.001", None)
-    assert change.counts == {"basis": 1, "recipe_amounts": 1, "conversions": 2}
+    assert change.counts == {"basis": 1, "recipe_amounts": 1, "conversions": 2, "match_conversions": 0}
     change.apply()
     db.commit()
     assert db.get(models.Ingredient, oats).basis == D("0.1")
@@ -466,7 +466,7 @@ def test_another_category_is_refused_while_a_conversion_or_a_line_in_another_uni
     assert (change.kind, refusal.type, refusal.name, refusal.conversions, refusal.lines) == (
         "no_convert", "unit_has_dependents", "Oats", 2, 2)
     assert refusal.msg == "Oats has 2 conversions and 2 recipe lines in another unit, so its unit can't change to dl."
-    assert change.counts == {"basis": 1, "recipe_amounts": 1, "conversions": 2}
+    assert change.counts == {"basis": 1, "recipe_amounts": 1, "conversions": 2, "match_conversions": 0}
 
 
 def test_a_conversion_alone_or_a_line_alone_blocks_a_change_of_category(client, catalog, db):
@@ -518,3 +518,73 @@ def test_a_basis_that_rounds_to_zero_is_named_before_a_conversion_problem(client
     oats = catalog.ingredient("Oats", "g", "0.000001")
     catalog.conversion(oats, "kg", "1000")
     assert ingredient_change(db, oats, "g", "kg", basis="0.000001").refusal.type == "conversion_rounds_to_zero"
+
+
+# The conversions of an ingredient's products (store products, ticket 04).
+
+def match_conversions_of(db, ingredient_id):
+    db.expire_all()
+    matches = db.get(models.Ingredient, ingredient_id).product_matches
+    return [(m.conversion_unit, m.conversion_factor) for m in matches]
+
+
+def test_a_unit_change_converts_the_conversions_of_the_products_there_and_back(client, catalog, db):
+    eggs = catalog.ingredient("Eggs", "g", "100")
+    product_match(db, eggs, "1", conversion=("st", "58"), is_default=True)
+    product_match(db, eggs, "2", status="suggested", conversion=("dl", "50"))
+    product_match(db, eggs, "3")
+    product_match(db, eggs, "4", status="rejected")
+    product_match(db, catalog.ingredient("Quail eggs", "g", "100"), "1", conversion=("st", "12"))
+    change = ingredient_change(db, eggs, "g", "kg")
+    assert (change.kind, change.refusal, change.counts["match_conversions"]) == ("convert", None, 2)
+    change.apply()
+    db.get(models.Ingredient, eggs).unit = "kg"
+    db.commit()
+    assert match_conversions_of(db, eggs) == [("st", D("0.058")), ("dl", D("0.05")), (None, None), (None, None)]
+    ingredient_change(db, eggs, "kg", "g", basis="0.1").apply()
+    db.commit()
+    assert match_conversions_of(db, eggs) == [("st", D("58")), ("dl", D("50")), (None, None), (None, None)]
+
+
+@pytest.mark.parametrize("status", ["accepted", "suggested"])
+def test_a_products_conversion_refuses_another_category(client, catalog, db, status):
+    eggs = catalog.ingredient("Eggs", "g", "100")
+    product_match(db, eggs, status=status, conversion=("st", "58"))
+    refusal = ingredient_change(db, eggs, "g", "l").refusal
+    assert (refusal.type, refusal.name, refusal.conversions, refusal.lines, refusal.match_conversions) == (
+        "unit_has_dependents", "Eggs", 0, 0, 1)
+    assert refusal.msg == "Eggs has 1 product conversion, so its unit can't change to l."
+
+
+def test_the_refusal_lists_conversions_lines_and_product_conversions(client, catalog, db):
+    oats = oats_with_lines(client, catalog)
+    product_match(db, oats, "1", conversion=("st", "500"))
+    product_match(db, oats, "2", conversion=("st", "750"))
+    assert ingredient_change(db, oats, "g", "l").refusal.msg == (
+        "Oats has 2 conversions, 2 recipe lines in another unit and 2 product conversions, "
+        "so its unit can't change to l."
+    )
+
+
+def test_products_without_a_conversion_let_a_change_of_category_through(client, catalog, db):
+    eggs = catalog.ingredient("Eggs", "g", "100")
+    product_match(db, eggs, "1", is_default=True)
+    product_match(db, eggs, "2", status="rejected")
+    assert ingredient_change(db, eggs, "g", "l").refusal is None
+
+
+def test_a_products_conversion_for_the_new_unit_is_refused(client, catalog, db):
+    milk = catalog.ingredient("Milk", "g", "100")
+    product_match(db, milk, conversion=("kg", "1000"))
+    refusal = ingredient_change(db, milk, "g", "kg").refusal
+    assert (refusal.type, refusal.name, refusal.unit, refusal.product) == (
+        "conversion_for_new_unit", "Milk", "kg", "TEST Product 1")
+    assert refusal.msg == "TEST Product 1, a product of Milk, has a conversion for kg. Remove it first."
+
+
+def test_a_products_conversion_that_rounds_to_zero_is_refused_by_its_name(client, catalog, db):
+    salt = catalog.ingredient("Salt", "g", "100")
+    product_match(db, salt, conversion=("krm", "0.0004"))
+    refusal = ingredient_change(db, salt, "g", "kg").refusal
+    assert (refusal.type, refusal.kind, refusal.name, refusal.field) == (
+        "conversion_rounds_to_zero", "match_conversion", "TEST Product 1", "factor")

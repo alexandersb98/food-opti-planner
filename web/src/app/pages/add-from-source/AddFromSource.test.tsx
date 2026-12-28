@@ -101,6 +101,23 @@ test('opens with the remembered source selected', async () => {
   expect(sourceSelect(sheet).value).toBe('b')
 })
 
+const mathem = dataSourceSummary({ key: 'mathem', kind: 'store', name: 'Mathem', version: '', food_count: 0 })
+
+test('a store is not offered, also when it comes first or was remembered', async () => {
+  const { sheet, calls } = await openSheet({
+    'GET /api/data-sources': { body: [mathem, sourceA, sourceB] },
+    'GET /api/preferences': { body: preferences({ last_data_source: 'mathem' }) },
+  })
+  await listed(sheet, ['TEST Oats | TEST Grains, TEST Other'])
+  expect([...sourceSelect(sheet).options].map((option) => option.textContent)).toEqual(['Source A', 'Source B'])
+  expect(calls.some((call) => call.includes('/mathem/'))).toBe(false)
+})
+
+test('with only a store there is no source to add from', async () => {
+  const { sheet } = await openSheet({ 'GET /api/data-sources': { body: [mathem] } })
+  expect(await within(sheet).findByText('No data sources loaded.')).toBeDefined()
+})
+
 test.each([null, 'gone'])('opens with the first source when %j is remembered', async (remembered) => {
   const { sheet } = await openSheet({ 'GET /api/preferences': { body: preferences({ last_data_source: remembered }) } })
   await listed(sheet, ['TEST Oats | TEST Grains, TEST Other'])

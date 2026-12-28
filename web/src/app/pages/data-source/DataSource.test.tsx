@@ -287,3 +287,68 @@ test('unit_mismatch reloads the source, then says the units do not convert', asy
   expect(reads).toBe(2)
   expect(shownChoice('TEST Protein')).toBe('Protein')
 })
+
+// --- a store --------------------------------------------------------------------
+
+const mathem = dataSource({
+  key: 'mathem',
+  kind: 'store',
+  name: 'Mathem',
+  version: '',
+  attribution: null,
+  food_count: 0,
+  column_count: 4,
+  mapped_count: 1,
+  columns: [
+    sourceColumn({ id: 11, key: 'energy_kj', name: 'Energy', unit: 'kJ' }),
+    sourceColumn({ id: 12, key: 'energy_kcal', name: 'Energy', unit: 'kcal' }),
+    sourceColumn({ id: 13, key: 'price', name: 'Price', unit: 'kr', attribute_id: 5 }),
+    sourceColumn({ id: 14, key: 'protein', name: 'Protein', unit: 'g' }),
+  ],
+})
+
+async function mountStore(server: FakeServer = {}) {
+  const calls = fakeServer({
+    'GET /api/session': 204,
+    'GET /api/data-sources/mathem': { body: mathem },
+    'GET /api/attributes': { body: [...attributes, attribute({ id: 5, name: 'Cost', unit: 'kr', decimals: 2 })] },
+    ...unitRoutes(),
+    ...server,
+  })
+  const app = await mountApp('/settings/data-sources/mathem')
+  await screen.findByRole('heading', { level: 1, name: 'Mathem' }, { timeout: 5000 })
+  await waitFor(() => expect(calls).toContain('GET /api/units'))
+  return app
+}
+
+test('a store shows its colour, and no version or import time', async () => {
+  await mountStore()
+  expect(colourInput().value).toBe('#1976d2')
+  expect([...document.querySelectorAll('.ds-facts dt')].map((term) => term.textContent)).toEqual(['Colour'])
+  expect(document.querySelector('time')).toBeNull()
+})
+
+test("a store's column maps to an attribute, and Price is mapped to Cost", async () => {
+  const puts: unknown[] = []
+  const { user } = await mountStore({
+    'PUT /api/data-sources/mathem/columns/14': (body) => {
+      puts.push(body)
+      return { body: { ...mathem.columns[3], ...(body as object) } }
+    },
+  })
+  await entries('Protein')
+  expect(shownChoice('Price')).toBe('Cost')
+  await user.selectOptions(choice('Protein'), 'Protein')
+  await waitFor(() => expect(shownChoice('Protein')).toBe('Protein'))
+  expect(puts).toEqual([{ attribute_id: 1 }])
+})
+
+test('two columns of the same name are told apart by their unit', async () => {
+  const { user } = await mountStore({
+    'PUT /api/data-sources/mathem/columns/11': { body: { ...mathem.columns[0], attribute_id: 3 } },
+  })
+  await entries('Energy (kJ)')
+  await user.selectOptions(choice('Energy (kJ)'), 'Energy')
+  await waitFor(() => expect(shownChoice('Energy (kJ)')).toBe('Energy'))
+  expect(await entries('Energy (kcal)')).toEqual(['Not mapped', 'Energy (taken by Energy (kJ)) (off)', 'Create attribute…'])
+})

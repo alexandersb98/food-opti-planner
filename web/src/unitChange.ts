@@ -35,16 +35,25 @@ export function refusalText(
   const name = refusal.name ?? ''
   const attribute = context.attribute ?? ''
   if (refusal.type === 'unit_has_dependents') {
-    // "2 conversions and 3 recipe lines in other units": a count of 0 is left out.
+    // "2 conversions, 3 recipe lines in other units and 1 product conversion":
+    // a count of 0 is left out.
     const parts = [
       refusal.conversions ? t('unitChange.dependents.conversions', { n: refusal.conversions }, refusal.conversions) : '',
       refusal.lines ? t('unitChange.dependents.lines', { n: refusal.lines }, refusal.lines) : '',
+      refusal.match_conversions
+        ? t('unitChange.dependents.matchConversions', { n: refusal.match_conversions }, refusal.match_conversions)
+        : '',
     ].filter(Boolean)
+    const dependents = [parts.slice(0, -1).join(', '), ...parts.slice(-1)].filter(Boolean).join(t('unitChange.and', {}))
     return t('unitChange.refusal.unit_has_dependents', {
-      name, dependents: parts.join(t('unitChange.and', {})), from: context.from, to: context.to,
+      name, dependents, from: context.from, to: context.to,
     })
   }
   if (refusal.type === 'conversion_for_new_unit') {
+    // A product's own conversion, or one of the ingredient's.
+    if (refusal.product) {
+      return t('unitChange.refusal.product_conversion_for_new_unit', { name, product: refusal.product, unit: refusal.unit ?? '' })
+    }
     return t('unitChange.refusal.conversion_for_new_unit', { name, unit: refusal.unit ?? '', to: context.to })
   }
   if (refusal.type === 'unit_mismatch') {
@@ -53,7 +62,7 @@ export function refusalText(
     })
   }
   const field = t(`unitChange.fields.${refusal.field ?? 'value'}`)
-  const kind = ['goal', 'ingredient_value', 'source_value', 'basis', 'recipe_amount', 'conversion'].includes(refusal.kind ?? '')
+  const kind = ['goal', 'ingredient_value', 'source_value', 'basis', 'recipe_amount', 'conversion', 'match_conversion'].includes(refusal.kind ?? '')
     ? refusal.kind
     : 'other'
   const subject = t(`unitChange.subject.${kind}`, { name, field, attribute })

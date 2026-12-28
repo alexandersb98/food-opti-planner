@@ -91,3 +91,24 @@ def test_the_fake_opt_in_is_read_from_the_environment(monkeypatch):
     assert Settings.from_env().ai_allow_fake is True
     monkeypatch.setenv("AI_ALLOW_FAKE", "1")
     assert Settings.from_env().ai_allow_fake is False
+
+
+def test_the_store_is_off_without_a_contact_or_the_fake(monkeypatch):
+    monkeypatch.delenv("MATHEM_CONTACT", raising=False)
+    monkeypatch.delenv("STORE_FAKE", raising=False)
+    settings = Settings.from_env()
+    assert (settings.mathem_contact, settings.store_fake, settings.store_on) == ("", False, False)
+    monkeypatch.setenv("MATHEM_CONTACT", "  ")
+    monkeypatch.setenv("STORE_FAKE", "1")
+    assert Settings.from_env().store_on is False
+
+
+def test_the_store_settings_are_read_from_the_environment(monkeypatch):
+    monkeypatch.delenv("STORE_FAKE", raising=False)
+    monkeypatch.setenv("MATHEM_CONTACT", " someone@example.com ")
+    settings = Settings.from_env()
+    assert (settings.mathem_contact, settings.store_fake, settings.store_on) == ("someone@example.com", False, True)
+    assert "someone" not in repr(settings)
+    monkeypatch.delenv("MATHEM_CONTACT")
+    monkeypatch.setenv("STORE_FAKE", "true")
+    assert (Settings.from_env().store_fake, Settings.from_env().store_on) == (True, True)

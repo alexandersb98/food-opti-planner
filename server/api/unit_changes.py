@@ -17,7 +17,8 @@ class UnitChangeRefusal(BaseModel):
     ]
     msg: str
     # The number that can't be converted: "goal", "ingredient_value",
-    # "source_value", "basis", "recipe_amount" or "conversion"; its owner's name and its field. Or the
+    # "source_value", "basis", "recipe_amount", "conversion" or "match_conversion" (named by its
+    # product); its owner's name and its field. Or the
     # "source_column" that would stop converting; its name.
     kind: str | None = None
     name: str | None = None
@@ -34,6 +35,11 @@ class UnitChangeRefusal(BaseModel):
     # conversion's.
     conversions: int | None = None
     lines: int | None = None
+    # Also for unit_has_dependents: its products' own conversions. And for
+    # conversion_for_new_unit: the product whose conversion it is, null for one
+    # of the ingredient's.
+    match_conversions: int | None = None
+    product: str | None = None
 
 
 class UnitChange(BaseModel):

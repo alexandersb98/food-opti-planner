@@ -247,6 +247,15 @@ test('each data source is an entry with its colour, name, version, foods and map
   expect(dots[0]!.getAttribute('aria-hidden')).toBe('true')
 })
 
+test('a store shows its mapped columns, and no foods or version', async () => {
+  const mathem = dataSourceSummary({ key: 'mathem', kind: 'store', name: 'Mathem', version: '', food_count: 0, column_count: 9, mapped_count: 1 })
+  server({ 'GET /api/data-sources': { body: [mathem] } })
+  await mountApp('/settings')
+  const link = await within(await screen.findByRole('region', { name: 'Data sources' })).findByRole('link')
+  expect(link.querySelector('.settings-source-meta')?.textContent).toBe('1 of 9 columns mapped')
+  expect(link.getAttribute('href')).toBe('/settings/data-sources/mathem')
+})
+
 test('an entry opens the source page', async () => {
   server({
     'GET /api/data-sources': { body: [testSource, other] },

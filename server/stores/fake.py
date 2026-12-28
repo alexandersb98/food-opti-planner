@@ -6,7 +6,7 @@ StoreUnreadable. It has Mathem's key: it stands in for Mathem."""
 
 from decimal import Decimal
 
-from .base import Availability, ProductHit, ProductPage, StoreUnreadable
+from .base import MATHEM_KEY, Availability, ProductHit, ProductPage, StoreUnreadable
 from .errors import ProductNotFound, StoreUnavailable
 from .mathem import read_pack
 
@@ -82,7 +82,7 @@ PRODUCTS = (
 
 
 class FakeStore:
-    key = "mathem"
+    key = MATHEM_KEY
 
     def search(self, phrase: str) -> list[ProductHit]:
         if "[fake:down]" in phrase:
