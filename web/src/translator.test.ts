@@ -129,7 +129,7 @@ test('the framework-neutral modules take the translator', () => {
 
   const result = planResult({
     id: 1,
-    attributes: [{ name: 'Protein', unit: 'g', decimals: 0 }],
+    attributes: [{ name: 'Protein', unit: 'g', decimals: 0, is_price: false }],
     day_totals: Array.from({ length: 7 }, () => ['100']),
     goals: [resultGoal({ name: 'Protein per day', attribute: 0, min: '120' })],
     misses: [

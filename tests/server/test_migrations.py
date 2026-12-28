@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from meal_planner import IngredientAmount, Recipe
 from server import models, queries, translate
+from server.api import results
 from server.db import alembic_config, migrate
 from server.models import Base
 from server.values_in_use import ValueRule
@@ -313,4 +314,75 @@ def test_the_downgrade_drops_products_and_stores_and_keeps_the_rest(database_url
     assert _rows(engine, "SELECT name, source_food_id FROM ingredients") == [("Oats", 1)]
     command.upgrade(config, "0018")
     assert _rows(engine, "SELECT key, kind FROM data_sources") == [("testsource", "file")]
+    engine.dispose()
+
+
+def _before_plan_marks(database_url):
+    """The database as it was before plans kept products: a saved plan of one
+    day with one meal of one ingredient."""
+    config = alembic_config(database_url)
+    command.upgrade(config, "0018")
+    engine = create_engine(database_url)
+    with engine.begin() as c:
+        c.execute(text(
+            "INSERT INTO plan_results (id, saved, created_at, saved_at, chosen_at, start_date, days, status) VALUES"
+            " (1, true, '2026-01-01 12:00:00', '2026-01-01 12:00:00', '2026-01-01 12:00:00', '2026-01-02', 1, 'optimal')"
+        ))
+        c.execute(text(
+            "INSERT INTO plan_result_attributes (id, plan_result_id, position, name, unit, decimals)"
+            " VALUES (1, 1, 0, 'Energy', 'kcal', 0)"
+        ))
+        c.execute(text(
+            "INSERT INTO plan_result_meals (id, plan_result_id, day, position, name, planned, recipe, portion)"
+            " VALUES (1, 1, 0, 0, 'Lunch', true, 'Porridge', 1.5)"
+        ))
+        c.execute(text(
+            "INSERT INTO plan_result_meal_items (meal_id, position, ingredient, unit, amount)"
+            " VALUES (1, 0, 'Oats', 'g', 90)"
+        ))
+        c.execute(text(
+            "INSERT INTO plan_result_totals (id, plan_result_id, attribute_id, meal_id, day, value)"
+            " VALUES (1, 1, 1, 1, NULL, 350), (2, 1, 1, NULL, 0, 350), (3, 1, 1, NULL, NULL, 350)"
+        ))
+    return config, engine
+
+
+def test_a_plan_from_before_products_reads_as_it_did_without_marks(database_url):
+    _, engine = _before_plan_marks(database_url)
+    migrate(database_url)
+    with Session(engine) as db:
+        plan = results.read(db, 1).model_dump(mode="json")
+    engine.dispose()
+    assert plan == {
+        "id": 1, "saved": True, "status": "optimal", "start_date": "2026-01-02", "days": 1,
+        "created_at": "2026-01-01T12:00:00Z", "saved_at": "2026-01-01T12:00:00Z",
+        "attributes": [{"name": "Energy", "unit": "kcal", "decimals": 0, "is_price": False}],
+        "totals": ["350"], "averages": ["350"], "day_totals": [["350"]],
+        "meals": [[{
+            "name": "Lunch", "planned": True, "recipe": "Porridge", "portion": "1.5", "totals": ["350"],
+            "items": [{"ingredient": "Oats", "unit": "g", "amount": "90", "product": None, "marks": []}],
+        }]],
+        "goals": [], "misses": [],
+    }
+
+
+def test_the_downgrade_drops_the_marks_and_keeps_the_plan(database_url):
+    config, engine = _before_plan_marks(database_url)
+    command.upgrade(config, "0019")
+    with engine.begin() as c:
+        c.execute(text("UPDATE plan_result_attributes SET is_price = true"))
+        c.execute(text("UPDATE plan_result_meal_items SET product = 'TEST Oats'"))
+        c.execute(text(
+            "INSERT INTO plan_result_marks (meal_id, position, attribute_id, origin, contribution)"
+            " VALUES (1, 0, 1, 'generic', 350.1)"
+        ))
+    command.downgrade(config, "0018")
+    with engine.connect() as c:
+        assert "plan_result_marks" not in inspect(c).get_table_names()
+    items = "SELECT ingredient, unit FROM plan_result_meal_items"
+    assert _rows(engine, items) == [("Oats", "g")]
+    assert _rows(engine, "SELECT name FROM plan_result_attributes") == [("Energy",)]
+    assert len(_rows(engine, "SELECT id FROM plan_result_totals")) == 3
+    command.upgrade(config, "0019")
+    assert _rows(engine, "SELECT product FROM plan_result_meal_items") == [(None,)]
     engine.dispose()

@@ -11,11 +11,11 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const energy = { name: 'Energy', unit: 'kcal', decimals: 0 }
-const protein = { name: 'Protein', unit: 'g', decimals: 1 }
-const fat = { name: 'Fat', unit: 'g', decimals: 0 }
-const carbs = { name: 'Carbs', unit: 'g', decimals: 0 }
-const cost = { name: 'Cost', unit: 'kr', decimals: 0 }
+const energy = { name: 'Energy', unit: 'kcal', decimals: 0, is_price: false }
+const protein = { name: 'Protein', unit: 'g', decimals: 1, is_price: false }
+const fat = { name: 'Fat', unit: 'g', decimals: 0, is_price: false }
+const carbs = { name: 'Carbs', unit: 'g', decimals: 0, is_price: false }
+const cost = { name: 'Cost', unit: 'kr', decimals: 0, is_price: false }
 
 /** A week from Mon 21 Sep 2026: Porridge for breakfast, Chili (1.5
  * portions) for lunch and dinner skipped every day; day n has 1900 + n kcal. */
@@ -35,7 +35,7 @@ function week(fields: Partial<PlanResult> = {}): PlanResult {
         recipe: 'Porridge',
         portion: '1',
         totals: values('400'),
-        items: [{ ingredient: 'Oats', unit: 'g', amount: '80' }],
+        items: [{ ingredient: 'Oats', unit: 'g', amount: '80', product: null, marks: [] }],
       }),
       resultMeal({
         name: 'Lunch',
@@ -44,8 +44,8 @@ function week(fields: Partial<PlanResult> = {}): PlanResult {
         portion: '1.5',
         totals: values('640'),
         items: [
-          { ingredient: 'Beans', unit: 'g', amount: '270.004' },
-          { ingredient: 'Salt', unit: 'g', amount: '2.555' },
+          { ingredient: 'Beans', unit: 'g', amount: '270.004', product: null, marks: [] },
+          { ingredient: 'Salt', unit: 'g', amount: '2.555', product: null, marks: [] },
         ],
       }),
       resultMeal({ name: 'Dinner' }),

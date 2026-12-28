@@ -5,10 +5,10 @@ import { planResult, resultGoal, resultMiss } from './test-data'
 
 const t = makeTranslator(findLocale('en'))
 
-const energy = { name: 'Energy', unit: 'kcal', decimals: 0 }
-const protein = { name: 'Protein', unit: 'g', decimals: 0 }
-const cost = { name: 'Cost', unit: 'kr', decimals: 0 }
-const fat = { name: 'Fat', unit: 'g', decimals: 0 }
+const energy = { name: 'Energy', unit: 'kcal', decimals: 0, is_price: false }
+const protein = { name: 'Protein', unit: 'g', decimals: 0, is_price: false }
+const cost = { name: 'Cost', unit: 'kr', decimals: 0, is_price: false }
+const fat = { name: 'Fat', unit: 'g', decimals: 0, is_price: false }
 
 /** A plan from Mon 21 Sep; every day has Energy 1900, Protein 100, Cost 50, Fat 30. */
 function plan(fields: Parameters<typeof planResult>[0]) {

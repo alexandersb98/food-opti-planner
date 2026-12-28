@@ -5,7 +5,7 @@ units and amounts rather than refer to the catalog, so later edits or
 deletes there never change a plan.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
@@ -16,6 +16,7 @@ from meal_planner.bounds import guardrail_name
 from meal_planner.scaling import to_decimal
 
 from . import models
+from .values_in_use import ValueInUse
 
 STATUS = {SolveStatus.OPTIMAL: "optimal", SolveStatus.FEASIBLE: "time_ran_out"}
 # A FEASIBLE plan from a cancelled solve. An OPTIMAL one stays "optimal".
@@ -53,6 +54,15 @@ class FrozenGoal:
     max: Decimal | None
 
 
+@dataclass(frozen=True)
+class FrozenIngredient:
+    """What an ingredient was at the solve: the name of its default product,
+    None without one, and its value in use of each attribute, by name."""
+
+    product: str | None
+    values: Mapping[str, ValueInUse]
+
+
 def freeze(
     request: PlanRequest,
     plan: Plan,
@@ -60,12 +70,16 @@ def freeze(
     meal_names: Sequence[str],
     units: Mapping[str, str],
     goals: Sequence[FrozenGoal],
+    ingredients: Mapping[str, FrozenIngredient],
+    prices: Collection[str],
     stopped: bool = False,
 ) -> models.PlanResult:
     """The unsaved result rows for `plan`, solved from `request`. `meal_names`
     are the meals of a day in schedule order, one per slot; `units` gives
     each attribute's unit by name; `goals` are the plan's goals in order,
-    each with its constraint's key; `stopped` says the solve was cancelled,
+    each with its constraint's key; `ingredients` says what each ingredient
+    of the request's recipes was, by name; `prices` are the names of the
+    attributes a store's price fills; `stopped` says the solve was cancelled,
     which makes a plan that may not be the best one `stopped`. `created_at`
     is left to the caller.
 
@@ -73,6 +87,8 @@ def freeze(
     left out both come out as not planned, without items or totals. Each
     total is the library's, rounded to its attribute's decimals; each
     ingredient amount is the recipe's × the portion, rounded to 6 decimals.
+    Each value that is not from a product is marked on its item, with what it
+    adds to the meal: the amount before rounding × the exact value.
 
     A violation named by a goal's key is a miss of it, and one named as its
     day guard-rail a miss on its day; serving caps are not goals and are left
@@ -80,7 +96,9 @@ def freeze(
     bound, actual and amount are divided by the days.
     """
     attributes = [
-        models.PlanResultAttribute(position=i, name=a.name, unit=units[a.name], decimals=a.precision)
+        models.PlanResultAttribute(
+            position=i, name=a.name, unit=units[a.name], decimals=a.precision, is_price=a.name in prices
+        )
         for i, a in enumerate(request.attributes)
     ]
     recipes = {recipe.name: recipe for recipe in request.recipes}
@@ -108,15 +126,19 @@ def freeze(
         )
         if slot.recipe is not None:
             meal.planned, meal.recipe, meal.portion = True, slot.recipe, slot.multiplier
-            meal.items = [
-                models.PlanResultMealItem(
-                    position=i,
-                    ingredient=item.ingredient.name,
-                    unit=item.ingredient.unit,
-                    amount=rounded(to_decimal(item.quantity) * slot.multiplier, AMOUNT_DECIMALS),
+            for i, item in enumerate(recipes[slot.recipe].items):
+                amount = to_decimal(item.quantity) * slot.multiplier
+                was = ingredients[item.ingredient.name]
+                meal.items.append(
+                    models.PlanResultMealItem(
+                        position=i,
+                        ingredient=item.ingredient.name,
+                        unit=item.ingredient.unit,
+                        amount=rounded(amount, AMOUNT_DECIMALS),
+                        product=was.product,
+                        marks=_marks(Fraction(amount), was.values, attributes),
+                    )
                 )
-                for i, item in enumerate(recipes[slot.recipe].items)
-            ]
             add_totals(slot.totals, meal=meal)
         result.meals.append(meal)
     for day, values in enumerate(plan.day_totals):
@@ -124,6 +146,20 @@ def freeze(
     add_totals(plan.horizon_totals)
     result.goals = _goals(request, plan, goals, attributes)
     return result
+
+
+def _marks(
+    amount: Fraction, values: Mapping[str, ValueInUse], attributes: Sequence[models.PlanResultAttribute]
+) -> list[models.PlanResultMark]:
+    return [
+        models.PlanResultMark(
+            attribute=attribute,
+            origin=value.origin,
+            contribution=None if value.per_unit is None else rounded(amount * value.per_unit, AMOUNT_DECIMALS),
+        )
+        for attribute in attributes
+        if (value := values[attribute.name]).origin != "product"
+    ]
 
 
 def _goals(
