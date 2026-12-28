@@ -1,8 +1,12 @@
 # Store Products and Prices, Starting with Mathem
 
-**Status:** Approved by the user on 2026-12-28, the parts marked *(proposed)*
-included. Being built from the tickets in
+**Status:** Built (all four phases, 2026-12-28), from the tickets in
 [`.scratch/store-products/issues/`](../../../.scratch/store-products/issues/README.md).
+Approved by the user on 2026-12-28, the parts marked *(proposed)* included. The
+text was corrected afterwards to match what was built; the last ticket there
+(end-to-end flow and docs) lists the differences. Its reader was tried
+against the real site on 2026-12-28 (one search, one product, one refresh); a real
+AI hasn't been tried yet.
 
 **Path:** Architectural (new tables, a scraper, a new use of AI, a change to
 which values the planner uses, new screens).
@@ -63,25 +67,26 @@ Not in this version:
    generic. Without that or a product, the ingredient is unpriced.
 7. **A meal costs the amount used,** not the packs that must be bought.
 8. **Generic and missing values are shown.** An affected total reads
-   "Protein 92 g · 15 g generic" or "38 kr + 2 unpriced"; tapping it lists the
-   ingredients behind it. Before planning with a cost goal, the app warns if
+   "Protein 92 g · 15 g generic" or "38 kr + 2 unpriced"; tapping the mark lists
+   the ingredients behind it. A total that no product counts in says "all generic",
+   and one of which nothing is known only "2 unpriced", never "0 kr". Before planning with a cost goal, the app warns if
    recipes have unpriced ingredients.
 9. **Product values are looked up when needed,** never copied onto the
    ingredient. One shared rule does the lookup.
 10. **Prices refresh** when the app is opened and they are over 7 days old, or
-    with **Refresh prices**. New values apply without review: the user verified
+    with **Refresh prices**, which reads all of them. New values apply without review: the user verified
     the match, not the price. Saved plans keep their old numbers.
 11. **The app never switches product by itself.** A sold-out default stays in
     use. A removed one keeps its last known values with a warning, and
     replacements go to the review list.
 12. **Matching runs** when an ingredient is added, and with **Find products** for
-    all ingredients without a product, showing progress.
+    all ingredients that were never searched for, showing progress.
 
 Decisions 5, 6 and 9 change design decision #32 (ingredients and products as
 separate concepts) in
 [`2026-09-15-meal-optimizer-design.md`](2026-09-15-meal-optimizer-design.md),
-which keeps nutrients on the ingredient, prices an ingredient by its cheapest
-product and gives an ingredient no price of its own.
+which kept nutrients on the ingredient, priced an ingredient by its cheapest
+product and gave an ingredient no price of its own. It is amended there.
 
 ## Approaches
 
@@ -118,7 +123,7 @@ Checked on 2026-12-27 with a few requests:
 - **Product page** (`/se/products/<id>-<slug>/`) embeds the same JSON record as
   the search, and in it the categories, the ingredients and "Näringsvärde per
   100g/ml" with energy (kJ and kcal), fat, saturated fat, carbohydrates, sugars,
-  protein and salt. This record is what is read. The page also has schema.org
+  fibre, protein and salt. This record is what is read. The page also has schema.org
   `Product` JSON-LD, which is not used: its name lacks the brand, and it calls a
   product that is only `available_later` in stock (corrected 2026-12-28).
 - **`robots.txt`** disallows neither page type (only search URLs with `filter_`).
@@ -166,16 +171,19 @@ unit, and its origin (`product`, `generic` or `missing`).
 - **A conversion accepted with a product belongs to that match,** and is used only
   for that product's values, where it wins over the ingredient's own. Mathem's
   "st" can be a whole bag, and must not redefine "1 st" in recipes.
-- **A typed 0 is a value; a blank is missing.** Today the app treats a blank as
-  0. Blanks already stored become missing, with no migration, since the app
-  can't know which were meant as 0. The ingredient form's wording changes to
-  match, and **Keep mine** on a blank (which writes 0 today) must leave it blank.
-  The solver still counts a missing value as 0.
+- **A typed 0 is a value; a blank is missing.** Before this feature the app
+  treated a blank as 0. Blanks already stored became missing, since the app can't
+  know which were meant as 0. The ingredient form says so, and **Keep mine** on a
+  blank leaves it blank (it used to write 0). A data source's 0 is offered for a
+  blank under "Updated values available", so that a known 0 isn't shown as missing
+  (decided by the user, 2026-12-28). The solver still counts a missing value as 0.
 - Which attribute each Mathem nutrient fills is set by the user once, on the
   Mathem source's page, with the column mapping that exists for Livsmedelsverket.
   Price is one of the columns. A **Cost** attribute (kr, 2 decimals) is created
-  and mapped to it from the start; an existing attribute with that name and unit
-  is used instead.
+  and mapped to it the first time the server starts with the contact set; an
+  existing attribute with that name and unit is used instead. If Cost exists in
+  another unit, the new one is called "Cost (Mathem)". This happens once: what the
+  user then deletes or unmaps does not come back.
 
 Example: yellow onion is measured in g. Its default is "Lök Gul styck", 3.95 kr
 for 200 g. 150 g in a recipe costs 150 × 3.95 / 200 = 2.96 kr. Eggs measured in g
@@ -191,8 +199,10 @@ then eggs are unpriced, while their protein per 100 g still works.
 - **`product_values`**: product, source column, value. No row means missing.
 - **`product_matches`**: ingredient, product, status (`suggested`, `accepted`,
   `rejected`), rank, whether it is the default, and its conversion if one is
-  needed (suggested or accepted). Unique per ingredient and product; at most one default per
-  ingredient. Deleted with the ingredient.
+  needed (suggested or accepted; a rejected match has none). Unique per
+  ingredient and product; at most one default per ingredient. Deleted with the
+  ingredient. When the ingredient's unit changes, the conversion's factor follows;
+  a change to a unit it would have no meaning for is refused.
 - **`ingredients`** gains when products were last searched for, so "not searched"
   and "nothing found" differ, and a **No product needed** mark (tap water).
 - **Mathem is a row in `data_sources`** with its columns in `source_columns`, so
@@ -200,7 +210,9 @@ then eggs are unpriced, while their protein per 100 g still works.
   must leave it alone.
 - **Frozen plans** gain, per meal item, the product's name, and per item and
   attribute the origin and contribution for generic and missing values. Plans
-  from before this feature have no such data and show no marks.
+  from before this feature have no such data and show no marks. The contributions
+  can differ from the plan's totals in the last decimal, as the planner rounds a
+  portion before it multiplies.
 
 A product may be accepted for more than one ingredient ("Onion" and "Yellow
 onion"). Design decision #32 ties a product to one ingredient, but refusing would
@@ -212,19 +224,22 @@ The server has almost no CPU between requests and shuts down when idle, so there
 is no free-running task. The app calls the server repeatedly, up to 10
 ingredients per call, until none remain. A run takes the ingredients that were
 never searched and are not marked **No product needed**, so it never spends AI calls
-on the same one twice; **Search again** is how to retry one. Progress is saved after each call:
-closing the page stops the run after the current one, and **Find products**
-continues it later.
+on the same one twice; **Search again** is how to retry one. An ingredient whose
+default product is removed counts as never searched again. Progress is saved after
+each call: closing the app's tab stops the run after the current one, and **Find
+products** continues it later. The run goes on while the user is on other pages of
+the app. Matching and refreshing never run at the same time.
 
 For each batch:
 
 1. **AI writes a Swedish search phrase** per ingredient. Names such as "Mjölk
    fett 3% berikad" are poor searches.
 2. **The server searches Mathem** once per ingredient and keeps the first 20 hits,
-   without those already rejected.
+   without those already accepted, suggested or rejected.
 3. **AI ranks the hits,** up to 3 per ingredient or none, preferring the plain
-   version in a normal household size. It suggests a conversion where the units
-   don't meet. An id that was not among the hits is dropped.
+   version in a normal household size. It suggests a conversion where the price's
+   units don't meet; the server names the unit, and the AI only the factor. An id
+   that was not among the hits is dropped.
 4. **The suggestions are stored** for review.
 
 That is 2 AI calls per 10 ingredients, about 20 for 100, against a default limit
@@ -232,9 +247,13 @@ of 50 a day. When the limit is reached the run stops, says so, and continues
 another day. Without an AI key, the user can still search Mathem by hand and
 pick a product.
 
-On **Accept** the product's page is fetched for its nutrition. If that fails, the
-match is still accepted with the price from the search, and nutrition comes with
-the next refresh.
+If the AI's answer can't be used, the run stops, and nothing of that batch counts as
+searched. A search that can't be read is skipped and named at the end, for **Search
+again**.
+
+On **Accept** the match is stored, and then the product's page is fetched for its
+nutrition. If that fails, the match stands with the price from the search, and
+nutrition comes with the next refresh.
 
 Product text is untrusted. It goes to a model with no tools, whose answer is
 checked against a schema.
@@ -243,19 +262,27 @@ checked against a schema.
 
 - Only `https://www.mathem.se`, at most one request a second, with the existing
   limits on time, size and redirects.
-- The User-Agent has "bot", the app's name and a contact from a new server
-  setting. Without that setting, everything that contacts Mathem is off, and the
-  app says why.
-- A 429 or 5xx backs off, respects `Retry-After`, and then ends the run with a
-  message.
+- The User-Agent has "bot", the app's name and a contact from the server setting
+  `MATHEM_CONTACT`. Without that setting, everything that contacts Mathem is off,
+  and the app says why. Products accepted before stay in use.
+- A 429 or 5xx backs off once: it waits as long as `Retry-After` says, or 5
+  seconds, and tries again. A second failure, or a wait of more than 30 seconds,
+  ends the run with a message.
 - Reading a page is one module behind a small store interface: search, and get
   one product. A second store would be another implementation.
 - A page that can't be read never changes stored values. If a whole run can't be
   read, the message says that Mathem's site may have changed.
 
-**Refresh** fetches the page of each accepted product older than 7 days, in
-batches like the matching. "Not found" marks the product as removed. A network
-error does not.
+**Refresh** fetches the page of each accepted product last read over 7 days ago or
+never, in batches like the matching. "Not found" marks the product as removed. A
+network error does not. If five or more pages of one batch are gone or can't be
+read, and none can be read, that says more about the site than about the products:
+none is marked, and the run stops as unreadable.
+
+The refresh on opening the app starts a moment after the page, once per page load, and
+shows nothing. After trouble with Mathem it doesn't start by itself for an hour.
+When a refresh finds a default product removed, a search for replacements follows,
+if the server has an AI key.
 
 ## Screens *(proposed)*
 
@@ -263,7 +290,7 @@ error does not.
 
 ```
 PRODUCTS                 Find products · Refresh prices
-12 to review · 3 without a match · 64 done
+12 to review · 3 without a match · 5 not searched · 64 done
 
 Yellow onion                                     g
   ● Lök Gul styck       200 g    3,95 kr   19,75 kr/kg
@@ -282,6 +309,11 @@ Egg                                              g
   match. It becomes the default only if the ingredient has none; otherwise the
   user is asked whether to switch. The other suggestions stay available on the
   ingredient's page.
+- An answered ingredient stays where it is, with its answer and **Undo**, until the
+  page is opened again, so nothing moves under the finger.
+- Below the ingredients to review are lists of those whose product is no longer sold,
+  those whose product is sold out, those the last search couldn't get, those
+  without a match and those that need no product.
 - **None of these** rejects all of them. **No product needed** takes the
   ingredient out of the list. **Search again** takes a phrase the user
   types, and AI ranks the hits with one call (agreed 2026-12-28). Without an AI
@@ -291,8 +323,8 @@ Egg                                              g
 when it was last checked, and any warning (sold out, removed, needs a
 conversion). Actions: make default, remove, find another. Removing the default
 while others are accepted asks which one takes over; if none is chosen, the
-generic values are used. The values list shows
-the value in use beside the ingredient's own.
+generic values are used. Below each of the ingredient's own values stands the
+value in use if it comes from the product, or why the product's can't be used.
 
 **Recipes and The Menu:** totals carry the marks in decision 8. A plan's
 ingredient shows its product's name.
@@ -305,11 +337,12 @@ still allowed. Other goals give no warning; their totals show what is missing.
 
 | What happens | What the user sees |
 |---|---|
-| Mathem can't be reached or blocks the app | The run stops with the reason; finished ingredients are kept |
-| Search finds nothing suitable | "No match found", with Search again |
+| Mathem can't be reached or blocks the app | The run stops with the reason and how many remain; finished ingredients are kept. The refresh on opening the app says nothing |
+| Mathem's pages can't be read | "Mathem's site may have changed" if nothing in the run could be read; every product keeps its values |
+| Search finds nothing suitable | The ingredient is listed under "Without a match", with Search again |
 | AI limit reached | "Today's AI calls are used up", and how many remain to match |
-| Default product removed | Warning; last known values stay in use |
-| Units don't convert | Generic value used, with the conversion to add |
+| Default product removed | Warning; last known values stay in use, and replacements are searched for |
+| Units don't convert | Generic value used, or missing without one, with the conversion to add |
 
 ## Testing
 
@@ -334,7 +367,7 @@ still allowed. Other goals give no warning; their totals show what is missing.
 3. **P3 · AI matching:** Find products and the Products page.
 4. **P4 · Refresh:** the 7-day refresh, sold-out and removed products.
 
-Costs are visible after P2.
+Costs are visible after P2. All four are built.
 
 ## Left to the builder
 

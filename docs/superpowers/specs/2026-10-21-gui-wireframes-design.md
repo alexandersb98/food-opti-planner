@@ -212,8 +212,10 @@ recipe?" (**Keep editing** / **Discard**).
   preferred first, free text allowed) → `unit`.
 - **Values per [100] g:** the value basis (default 100 for a mass or
   volume unit, 1 otherwise), then one row per attribute. The library value is the typed
-  value divided by the basis. An empty value counts as 0, as in the
-  library.
+  value divided by the basis. An empty value is unknown, and 0 means none:
+  totals add nothing for either, but mark the unknown one as missing (changed
+  2026-12-28 by the [store products spec](2026-12-27-store-products-design.md);
+  before, empty meant 0).
 - **Tags:** on/off buttons → `tags`.
 - **Changing the unit** of a saved ingredient asks first: "Oats: the basis,
   4 recipe amounts and 2 conversions will be converted from g to kg (× 0.001)." with
