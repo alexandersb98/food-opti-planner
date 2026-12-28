@@ -1,7 +1,7 @@
-"""The one lock for runs that ask the store for many things: matching and
-refreshing. It is `app.state.store_run`, in memory: one process is enough, as
-Cloud Run runs one instance. So it holds no database connection and ends with
-the process, and nothing is left locked after a crash."""
+"""One matching or refresh run at a time (`app.state.store_run`). The lock is
+the server process's own, which is enough as Cloud Run runs one instance. So it
+needs no database connection and no open transaction, and it can't outlive the
+process. No FastAPI."""
 
 import threading
 from collections.abc import Iterator
@@ -9,15 +9,14 @@ from contextlib import contextmanager
 
 
 class AlreadyRunning(Exception):
-    """Another run holds the lock. The routes answer 409 `already_running`."""
+    """Another run holds the lock."""
 
 
 @contextmanager
-def hold(lock: threading.Lock) -> Iterator[None]:
-    """Hold the lock for one call of a run, however it ends. Raises
-    `AlreadyRunning` at once when another has it. Use it inside the route, not
-    as a dependency: that would let go after the answer is sent, and refuse the
-    browser's next call."""
+def only_run(lock: threading.Lock) -> Iterator[None]:
+    """Hold the lock for one call of a run, or raise `AlreadyRunning` at once.
+    Use it inside the route: a dependency would let go only after the answer is
+    sent, and the browser's next call could come before that."""
     if not lock.acquire(blocking=False):
         raise AlreadyRunning
     try:

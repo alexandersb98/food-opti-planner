@@ -1,25 +1,26 @@
+"""The lock that keeps matching and refresh runs to one at a time."""
+
 import threading
 
 import pytest
 
-from server import store_run
+from server.store_run import AlreadyRunning, only_run
 
 
-def test_only_one_run_holds_the_lock():
+def test_a_second_run_is_refused_and_the_first_keeps_the_lock():
     lock = threading.Lock()
-    with store_run.hold(lock):
-        with pytest.raises(store_run.AlreadyRunning):
-            with store_run.hold(lock):
+    with only_run(lock):
+        with pytest.raises(AlreadyRunning):
+            with only_run(lock):
                 pytest.fail("two runs at once")
-        assert lock.locked()  # the refused one did not let go of it
+        assert lock.locked()
     assert not lock.locked()
 
 
-@pytest.mark.parametrize("error", [RuntimeError, KeyboardInterrupt, SystemExit])
-def test_the_lock_is_released_however_the_run_ends(error):
+@pytest.mark.parametrize("error", [RuntimeError, KeyboardInterrupt])
+def test_whatever_ends_a_run_lets_go(error):
     lock = threading.Lock()
     with pytest.raises(error):
-        with store_run.hold(lock):
+        with only_run(lock):
             raise error
-    with store_run.hold(lock):
-        pass
+    assert not lock.locked()

@@ -13,6 +13,7 @@ import re
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import ROUND_HALF_UP, Decimal
+from time import monotonic
 from typing import Literal
 
 from sqlalchemy import select
@@ -29,6 +30,9 @@ from .stores.errors import ProductNotFound, StoreUnavailable
 logger = logging.getLogger("uvicorn.error")  # as in source_loader
 
 BATCH = 10  # ingredients per call
+# No search starts later than this in a call: Cloud Run stops a request at 360 s,
+# and what was found must still be ranked and stored.
+SEARCH_SECONDS = 240.0
 MAX_SUGGESTIONS = 3  # per ingredient and search
 MAX_PHRASE = 100
 _CONTROL = re.compile("[\x00-\x1f\x7f-\x9f\ud800-\udfff]")
@@ -82,12 +86,14 @@ def find(
 ) -> Found:
     """Suggest products for the first ingredients that are due, among
     `ingredient_ids` if given: at most two AI calls. What stops it is in the
-    answer, with what was stored before that."""
+    answer, with what was stored before that. When the searches take too long,
+    the rest of the batch is left for the next call."""
+    search_until = monotonic() + SEARCH_SECONDS
     wanted = None if ingredient_ids is None else set(ingredient_ids)
     skipped = set(skip)
     due = _due(db, wanted, skipped)
     batch = _read(db, store.key, due[:BATCH])
-    found = _find(db, store, matcher, batch) if batch else Found()
+    found = _find(db, store, matcher, batch, search_until) if batch else Found()
     found.remaining = len(_due(db, wanted, skipped | set(found.failed)))
     return found
 
@@ -135,14 +141,21 @@ def _conversions(row: models.Ingredient) -> list[tuple[str, Decimal]]:
     return [(c.unit, c.factor) for c in row.conversions]
 
 
-def _find(db: Session, store: Store, matcher: ProductMatcher, batch: Sequence[_Ingredient]) -> Found:
+def _find(
+    db: Session, store: Store, matcher: ProductMatcher, batch: Sequence[_Ingredient], search_until: float
+) -> Found:
     try:
         phrases = matcher.phrases([_to_find(ingredient) for ingredient in batch])
     except _AI_ERRORS as exc:
         return Found(stopped=_ai_failure(exc))
     found = Found()
     searched: list[tuple[_Ingredient, list[ProductHit]]] = []
-    for ingredient in batch:
+    out_of_time = False
+    for i, ingredient in enumerate(batch):
+        # The first search always runs, so that every call gets somewhere.
+        out_of_time = i > 0 and monotonic() >= search_until
+        if out_of_time:
+            break
         try:
             hits = products.search(store, _phrase(phrases.get(ingredient.id, ""), ingredient.name))
         except StoreUnavailable as exc:
@@ -157,7 +170,8 @@ def _find(db: Session, store: Store, matcher: ProductMatcher, batch: Sequence[_I
         else:
             searched.append((ingredient, _candidates(ingredient, hits)))
     if not searched:
-        found.stopped = found.stopped or "unreadable"
+        if found.stopped is None and not out_of_time:
+            found.stopped = "unreadable"
         return found
     try:
         ranking = _rank(matcher, searched)

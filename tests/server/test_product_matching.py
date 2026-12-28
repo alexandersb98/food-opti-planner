@@ -362,6 +362,29 @@ def test_a_run_where_nothing_can_be_read(client, catalog, chat, store):
     assert find(client) == found(failed=ids, stopped="unreadable")
 
 
+def test_a_slow_store_leaves_the_rest_for_the_next_call(client, catalog, chat, store, db, monkeypatch):
+    onion, red, eggs = catalog.ingredient("Onion"), catalog.ingredient("Red onion"), catalog.ingredient("Eggs")
+    clock = [0.0]
+    monkeypatch.setattr(product_matching, "monotonic", lambda: clock[0])
+
+    def search_takes_120_seconds():
+        clock[0] += 120
+
+    store.on_search = search_takes_120_seconds
+    assert find(client) == found(done=2, with_suggestions=2, remaining=1)
+    assert [searched(db, i) for i in (onion, red, eggs)] == [True, True, False]
+    assert find(client) == found(done=1, with_suggestions=1)
+
+
+def test_time_that_runs_out_never_stops_a_run(client, catalog, chat, store, monkeypatch):
+    onion, red = catalog.ingredient("Onion"), catalog.ingredient("Red onion")
+    clock = iter(range(0, 10_000, 300))  # every look at it is 300 seconds later
+    monkeypatch.setattr(product_matching, "monotonic", lambda: next(clock))
+    store.answers["lök"] = StoreUnreadable("x")
+    assert find(client) == found(failed=[onion], remaining=1)
+    assert find(client, skip=[onion]) == found(done=1, with_suggestions=1)
+
+
 # --- meanwhile
 
 
