@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { Ingredient, IngredientProduct } from '../../../api/types'
 import { attribute, conversion, ingredient, product, productHit } from '../../../test-data'
+import { findProducts } from '../../stores/productRun'
 import { fakeServer, mountApp, unitRoutes, type FakeReply, type FakeServer } from '../../test-app'
 
 // The products of an ingredient: the section on its page, the search and the
@@ -703,6 +704,15 @@ test.each([
   await page.user.keyboard('{Escape}')
   await sheetGone()
   expect(proteinBox().value).toBe('9.9')
+})
+
+test('a plain search doesn’t wait for a run, and doesn’t say so', async () => {
+  const run = later()
+  const page = await openPage(onion(), { 'POST /api/products/find': () => run.reply, [SEARCH]: () => later().reply })
+  void findProducts()
+  const sheet = await searchFor(page, 'lök')
+  expect(within(sheet).getByRole('status').textContent).toBe('Searching Mathem…')
+  await run.release({ body: { done: 1, with_suggestions: 0, failed: [], remaining: 0, stopped: null } })
 })
 
 test('an empty search asks for words', async () => {

@@ -53,12 +53,11 @@ async function refreshQuietly() {
   let mark: string | null = null
   const end = await quietRun.start((skip, last) => {
     mark = remember(STARTED_KEY)
-    return quietly(() => quietApi.POST('/api/products/refresh', { body: { force: false, cutoff: last?.cutoff ?? null, skip } }))
+    return owing(quietly(() => quietApi.POST('/api/products/refresh', { body: { force: false, cutoff: last?.cutoff ?? null, skip } })))
   })
-  const { answers, failed } = quietRun.getSnapshot()
+  const { failed } = quietRun.getSnapshot()
   if (TROUBLE.includes(end) || failed.length > 0) remember(TROUBLE_KEY)
   if (end !== 'lost') forgetMark(STARTED_KEY, mark)
-  owe(answers)
   if (isDone(quietRun.getSnapshot())) for (const id of takeOwed().slice(0, MAX_UNASKED)) findNew(id)
 }
 
@@ -102,10 +101,9 @@ export async function refreshPrices(): Promise<RunEnd | null> {
   const { from, before } = goOnFrom()
   startedAt = Date.now()
   const end = await refreshRun.start(
-    (skip, last) => api.POST('/api/products/refresh', { body: { force: true, cutoff: last?.cutoff ?? from(), skip } }),
+    (skip, last) => owing(api.POST('/api/products/refresh', { body: { force: true, cutoff: last?.cutoff ?? from(), skip } })),
     before,
   )
-  owe(refreshRun.getSnapshot().answers)
   if (isDone(refreshRun.getSnapshot()) && owed.size > 0 && (await canFind())) void findProducts(takeOwed())
   return end
 }
@@ -144,8 +142,12 @@ const MAX_UNASKED = 20
  * first, which would be for nothing. */
 let owed = new Set<number>()
 
-function owe(answers: readonly ProductsRefreshed[]) {
-  for (const id of answers.flatMap((answer) => answer.rematch)) owed.add(id)
+/** Takes them from each answer as it comes, so that a run that takes over has
+ * those of the other, whenever that one ends. */
+async function owing<T extends { data?: ProductsRefreshed }>(call: Promise<T>): Promise<T> {
+  const answer = await call
+  for (const id of answer.data?.rematch ?? []) owed.add(id)
+  return answer
 }
 function takeOwed(): number[] {
   const ids = [...owed]

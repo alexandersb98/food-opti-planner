@@ -14,12 +14,15 @@ import { RunPlace } from './RunProgress'
 export function RefreshPrices({
   accepted,
   toReplace,
+  toReview,
   off,
 }: {
   /** Null until it is known. */
   accepted: ProductReview['accepted'] | null
   /** The ingredients that the page lists under No longer sold. */
   toReplace: readonly number[]
+  /** And those under To review. */
+  toReview: readonly number[]
   off: boolean
 }) {
   const t = useT()
@@ -53,7 +56,7 @@ export function RefreshPrices({
       }}
       run={run}
       onStop={refreshRun.stop}
-      outcome={run.end && !off ? outcomeText(t, run, toReplace) : null}
+      outcome={run.end && !off ? outcomeText(t, run, toReplace, toReview) : null}
       problem={isBlocker(run.end) && !isDone(run)}
     >
       {text ? (
@@ -69,18 +72,20 @@ export function RefreshPrices({
 }
 
 /** How a run ended, worded from all of its answers. */
-function outcomeText(t: Translate, run: RunState<ProductsRefreshed>, toReplace: readonly number[]): string {
+function outcomeText(t: Translate, run: RunState<ProductsRefreshed>, toReplace: readonly number[], toReview: readonly number[]): string {
   const { end, done, failed, remaining, unsure } = run
   // Of a run in which some pages were read this isn't true.
   if (end === 'unreadable' && done === 0) return t('review.refresh.end.unreadable')
   const answers = [...run.before, ...run.answers]
   const removed = answers.reduce((sum, answer) => sum + answer.removed, 0)
-  // One searched for since the page read its lists went straight to To review.
-  const isListed = answers.some((answer) => answer.rematch.some((id) => toReplace.includes(id)))
+  const rematch = answers.flatMap((answer) => answer.rematch)
+  // One that has suggestions, or got them before the page read its lists, is there.
+  const isToReview = rematch.some((id) => toReview.includes(id))
+  const listed = rematch.some((id) => toReplace.includes(id)) ? (isToReview ? 'listedBoth' : 'listed') : isToReview ? 'listedToReview' : null
   const closing = [
     ...(done > 0 ? [t('review.refresh.checked', done)] : []),
     ...(removed > 0 ? [t('review.refresh.removed', removed)] : []),
-    ...(isListed ? [t('review.refresh.listed')] : []),
+    ...(listed ? [t(`review.refresh.${listed}`)] : []),
     ...(failed.length > 0 ? [t('review.refresh.unread_pages', failed.length)] : []),
   ]
   if (isDone(run)) return closing.length > 0 ? closing.join(' ') : t('review.refresh.nothing')

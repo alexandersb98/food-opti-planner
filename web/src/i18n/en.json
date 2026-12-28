@@ -1233,6 +1233,8 @@
       "checked": "1 product checked. | {n} products checked.",
       "removed": "1 is no longer sold. | {n} are no longer sold.",
       "listed": "See No longer sold, below.",
+      "listedToReview": "See To review, below.",
+      "listedBoth": "See No longer sold and To review, below.",
       "unread_pages": "1 page couldn’t be read, so that product keeps the values it had. | {n} pages couldn’t be read, so those products keep the values they had.",
       "remaining": "1 remains: Refresh prices goes on with it. | {n} remain: Refresh prices goes on with them.",
       "nothing": "There was nothing to refresh.",

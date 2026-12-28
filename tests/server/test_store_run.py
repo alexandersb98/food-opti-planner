@@ -59,6 +59,18 @@ def test_one_that_waits_starts_when_the_first_is_done():
     assert lock.acquire(blocking=False)
 
 
+def test_it_says_how_long_it_waited():
+    lock = threading.Lock()
+    with only_run(lock, wait=10) as waited:
+        assert waited == 0
+    lock.acquire()
+    timer = threading.Timer(0.2, lock.release)
+    timer.start()
+    with only_run(lock, wait=10) as waited:
+        assert 0.1 < waited < 5
+    timer.join()
+
+
 def test_waiting_ends():
     lock = threading.Lock()
     with only_run(lock):

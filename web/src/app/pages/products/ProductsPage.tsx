@@ -73,7 +73,7 @@ export function ProductsPage() {
   }, [looksAgain, reload])
 
   const { rows } = review
-  const toReplace = rows.filter((row) => row.section === 'to_replace').map((row) => row.id)
+  const idsIn = (section: Section) => rows.filter((row) => row.section === section).map((row) => row.id)
   // One replaced by a product that is sold out is told of where it was.
   const soldOut = (page.data?.review.sold_out ?? []).filter((food) => !rows.some((row) => row.id === food.id))
   useEffect(() => {
@@ -94,7 +94,8 @@ export function ProductsPage() {
         {counts || running ? <FindProducts counts={counts} left={left} off={off} /> : null}
         <RefreshPrices
           accepted={page.data?.review.accepted ?? null}
-          toReplace={toReplace}
+          toReplace={idsIn('to_replace')}
+          toReview={idsIn('to_review')}
           off={off === 'store'}
         />
       </div>
