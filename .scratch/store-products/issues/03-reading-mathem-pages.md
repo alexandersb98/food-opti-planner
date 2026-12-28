@@ -42,3 +42,7 @@ Status: done
 - `MATHEM_COLUMNS` is a tuple of `StoreColumn(key, name, unit)` in `base.py`. Both energy columns are named "Energy" and differ by unit.
 - **For ticket 17's try against the real site:** the rules above were tightened after the real pages were deleted, and have only run on invented ones since. Check that most hits still have a pack size and nutrition.
 - Not seen on a real page: a multipack text, "<" in a nutrient, energy over 999 kJ, or an empty search result. These follow the ticket and are tested on invented pages only.
+
+**After the review**
+- Sizes beside a percentage with words ("3% fett, 1 l") are read; the review had found them refused.
+- Still refused, and left so: "500 g, 4 portioner", "Storpack, 1 kg", "1,250 kg", "33 cl, pant 1 kr". The unit price is used for these. Ticket 17's try against the real site should count how often a size is refused.

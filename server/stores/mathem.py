@@ -43,7 +43,11 @@ _PACK = re.compile(rf"(?:ca\.?\s*)?(?:([0-9]{{1,4}})\s*[x×]\s*)?({_AMOUNT})\s*(
 # What may stand beside a size. Any other number may belong to the size, or
 # count the packs: "1, 5 l", "12 x, 33 cl", "3-pack, 500 g", "2 påsar, 500 g".
 _BESIDE_PACK = re.compile(
-    r"max [0-9]+(?: st)? per \w+|klass ?[0-9]+|[0-9]+(?:[.,][0-9]+)? ?%|(?!.*(?:pack\b|\b[x×]$))[^0-9]*", re.IGNORECASE
+    r"max [0-9]+(?: st)? per \w+|klass ?[0-9]+"
+    # "3%", "3% fett", "Fetthalt 3 %"
+    r"|(?!.*pack\b)(?:[^\W\d]+ )*[0-9]+(?:[.,][0-9]+)? ?%(?: [^\W\d]+)*"
+    r"|(?!.*(?:pack\b|\b[x×]$))[^0-9]*",
+    re.IGNORECASE,
 )
 _NUTRIENT = re.compile(r"[<≤]?\s*([0-9]{1,3}(?:\s[0-9]{3})+|[0-9]{1,9})(?:[.,]([0-9]{1,6}))?\s*(kj|kcal|g)", re.IGNORECASE)
 _BASIS = re.compile(r"näringsvärde per 100 ?(g ?/ ?ml|g|ml)", re.IGNORECASE)

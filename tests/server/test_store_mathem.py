@@ -408,6 +408,9 @@ def test_a_less_than_sign_in_a_text_is_kept():
         ("Klass 1, 500 g", "500", "g"),
         ("3%, 1 l", "1", "l"),
         ("1,5 %, 1 l", "1", "l"),
+        ("3% fett, 1 l", "1", "l"),
+        ("Fetthalt 3 %, 1 l", "1", "l"),
+        ("150 g, Fett 17%", "150", "g"),
         ("Förpackad i Sverige, 500 g", "500", "g"),
         ("0,125 kg", "0.125", "kg"),
     ],
@@ -420,7 +423,8 @@ def test_pack_sizes(text, amount, unit):
     "text",
     ["", "Klass 1", "g", "200", "4 st, 500 g", "4 st 500 g", "200-300 g", "3-pack", "2 påsar", "0 g", "250 kcal",
      "1.000 g", "MJ", "10 per kund", "1, 5 l", "2 x 2, 5 l", "12 x, 33 cl", "tolv x, 33 cl", "3-pack, 500 g", "4-pack, 125 g",
-     "500 g, 3-pack", "Flerpack, 500 g", "2 påsar, 500 g", "1,000 g", "9999 x 999999999 g"],
+     "500 g, 3-pack", "Flerpack, 500 g", "2 påsar, 500 g", "1,000 g", "9999 x 999999999 g",
+     "3-pack 3% fett, 500 g", "Flerpack 3%, 500 g", "2 påsar 3%, 500 g"],
 )  # fmt: skip
 def test_a_pack_size_that_is_not_clearly_one_amount(text):
     assert read_pack(text) == (None, None)
