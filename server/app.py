@@ -8,6 +8,7 @@ from argon2 import extract_parameters
 from argon2.exceptions import InvalidHashError
 import httpx
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 
 from . import api, source_loader, store_runtime, store_source
@@ -53,6 +54,8 @@ def create_app(
         app.state.engine.dispose()
 
     app = FastAPI(title="Meal planner", lifespan=lifespan)
+    # JSON repeats its names: a saved week shrinks some 15 times. Cloud Run doesn't compress.
+    app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=6)
     app.state.engine = make_engine(settings.database_url)
     app.state.ai = ai
     app.state.page_fetcher = page_fetcher

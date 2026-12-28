@@ -154,3 +154,8 @@ Small calls made while splitting the work. Say so if one is wrong.
 2. **Any price that converts is used:** the pack's price and size first, else the unit price. A pepper sold as "1 st" at 40 kr/kg costs 8 kr for 200 g. (06) The order was refined on 2026-12-28, after the review of ticket 06 and not by the owner: both prices are first tried without the ingredient's own conversions, then with them. Otherwise an ingredient's "1 st = 60 g" (one onion) made one onion cost as much as a whole bag sold as "1 st". A second refinement from the same review, also not the owner's answer: a price per "st" that the match's own conversion didn't convert gives way to the product's price by weight or volume, if that converts and the two differ by more than a factor of 2.
 3. **Every value that does not come from a product is marked generic,** also for attributes that Mathem has no column for. This is a starting point; it may be narrowed after use. (06)
 4. **A data source's 0 is offered for a blank value,** in the "updated values" note, so that a known 0 isn't shown as missing. (01)
+
+## Found on the way, not part of this feature
+
+- **A solve fails on Postgres when a total reaches 10^9:** `plan_result_totals.value` is too narrow. Only extreme typed values cause it. (Seen in ticket 09.)
+- **Changing an ingredient's unit can answer 500 while a recipe that uses it is being saved** in the same moment, on Postgres. Nothing is lost. (Seen in the review of ticket 05.)
