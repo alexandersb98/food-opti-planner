@@ -1,6 +1,7 @@
 """Finding products with AI (/api/products/find, /api/ingredients/{id}/products/suggest)."""
 
 import json
+import random
 import threading
 from dataclasses import replace
 from decimal import Decimal
@@ -73,6 +74,18 @@ class ScriptedChat:
         pairs = [p if isinstance(p, tuple) else (p, None) for p in picks]
         entries = [{"id": i, "factor": factor} for i, factor in pairs]
         self.ranking = {"ingredients": [{"id": ingredient, "products": entries}]}
+
+
+@pytest.fixture(autouse=True)
+def in_order(monkeypatch):
+    """Batches are taken in the order of the ids, not at random."""
+    monkeypatch.setattr(random, "sample", lambda due, count: sorted(due)[:count])
+
+
+@pytest.fixture
+def at_random(in_order, monkeypatch):
+    """Batches are taken at random again, but the same ones every time."""
+    monkeypatch.setattr(random, "sample", random.Random(1).sample)
 
 
 @pytest.fixture
@@ -367,10 +380,10 @@ def test_a_slow_store_leaves_the_rest_for_the_next_call(client, catalog, chat, s
     clock = [0.0]
     monkeypatch.setattr(product_matching, "monotonic", lambda: clock[0])
 
-    def search_takes_120_seconds():
-        clock[0] += 120
+    def search_takes_100_seconds():
+        clock[0] += 100
 
-    store.on_search = search_takes_120_seconds
+    store.on_search = search_takes_100_seconds
     assert find(client) == found(done=2, with_suggestions=2, remaining=1)
     assert [searched(db, i) for i in (onion, red, eggs)] == [True, True, False]
     assert find(client) == found(done=1, with_suggestions=1)
@@ -383,6 +396,24 @@ def test_time_that_runs_out_never_stops_a_run(client, catalog, chat, store, monk
     store.answers["lök"] = StoreUnreadable("x")
     assert find(client) == found(failed=[onion], remaining=1)
     assert find(client, skip=[onion]) == found(done=1, with_suggestions=1)
+
+
+def test_later_runs_get_past_a_search_that_always_ends_them(client, catalog, chat, store, db, at_random):
+    stuck, onion = catalog.ingredient("Dragon"), catalog.ingredient("Onion")
+    store.answers["Dragon"] = StoreUnavailable("unreachable")
+    for _ in range(20):
+        assert find(client)["stopped"] == "unreachable"
+    assert (searched(db, stuck), searched(db, onion)) == (False, True)
+
+
+def test_later_runs_get_past_an_ingredient_the_ai_fails_on(client, catalog, chat, db, at_random):
+    use_up(client, 1000)
+    stuck = catalog.ingredient("Dragon [fake:ai-broken]")
+    others = [catalog.ingredient(f"Dragon {n}") for n in range(11)]
+    stops = [find(client)["stopped"] for _ in range(40)]
+    assert "ai_failed" in stops and None in stops
+    assert sum(searched(db, i) for i in others) == 10
+    assert not searched(db, stuck)
 
 
 # --- meanwhile
@@ -590,6 +621,43 @@ def test_a_fresh_hit_updates_a_product_that_was_read(client, catalog, chat, stor
     products.save_hit(db, "mathem", hit(ONION, price=Decimal("9")))
     db.commit()
     assert product.price == Decimal("5.5")
+
+
+@pytest.mark.parametrize("way", ["find", "suggest", "suggest without AI"])
+def test_a_search_that_finds_an_accepted_product_updates_it(client, catalog, chat, store, db, way):
+    onion = catalog.ingredient("Onion")
+    accepted, rejected = product_match(db, onion, ONION).product, product_match(db, onion, "20", status="rejected").product
+    accepted.fetched_at = accepted.removed_at = rejected.removed_at = models.now().replace(year=2020)
+    db.commit()
+    store.answers["lök"] = [hit(ONION, price=Decimal("5.5")), hit("20", price=Decimal("5.5")), hit(RED_ONION)]
+    if way == "suggest without AI":
+        client.app.state.ai.chat = None
+    if way == "find":
+        assert find(client) == found(done=1, with_suggestions=1)
+    else:
+        [shown] = [p for p in suggested(client, onion)["ingredient"]["products"] if p["status"] == "accepted"]
+        assert (shown["price"], shown["removed_at"]) == ("5.5", None)
+    db.expire_all()
+    assert (accepted.price, accepted.removed_at, accepted.fetched_at.year) == (Decimal("5.5"), None, 2020)
+    assert (rejected.price, rejected.removed_at is None) == (Decimal("4"), False)
+    assert matches(client, onion, "accepted") == [ONION]
+    assert matches(client, onion) == ([] if way == "suggest without AI" else [RED_ONION])
+
+
+def test_an_ingredients_products_are_locked_in_one_order(client, catalog, chat, store, db, monkeypatch):
+    onion, save_hit, saved = catalog.ingredient("Onion"), products.save_hit, []
+    product_match(db, onion, "12")
+    store.answers["lök"] = [hit(i) for i in ("3", "12", "2", "11")]
+    chat.pick(onion, "3", "11", "2")
+
+    def recording(db, store_key, found_hit, **kwargs):
+        saved.append(found_hit.store_id)
+        return save_hit(db, store_key, found_hit, **kwargs)
+
+    monkeypatch.setattr(products, "save_hit", recording)
+    find(client)
+    assert saved == ["11", "12", "2", "3"]
+    assert matches(client, onion) == ["3", "11", "2"]
 
 
 def test_instructions_in_a_products_name_stay_in_the_block(client, catalog, chat, store, db):

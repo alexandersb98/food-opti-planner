@@ -9,6 +9,7 @@ is needed is read first, and checked again under the ingredient's lock when the
 suggestions are stored."""
 
 import logging
+import random
 import re
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -30,9 +31,10 @@ from .stores.errors import ProductNotFound, StoreUnavailable
 logger = logging.getLogger("uvicorn.error")  # as in source_loader
 
 BATCH = 10  # ingredients per call
-# No search starts later than this in a call: Cloud Run stops a request at 360 s,
-# and what was found must still be ranked and stored.
-SEARCH_SECONDS = 240.0
+# No search starts later than this in a call. Cloud Run stops a request at 360 s,
+# and after this there must be room for a last search of about 50 s, a ranking of
+# up to 90 s (`HttpxTransport`) and storing what was found.
+SEARCH_SECONDS = 200.0
 MAX_SUGGESTIONS = 3  # per ingredient and search
 MAX_PHRASE = 100
 _CONTROL = re.compile("[\x00-\x1f\x7f-\x9f\ud800-\udfff]")
@@ -84,7 +86,7 @@ def find(
     ingredient_ids: Collection[int] | None,
     skip: Collection[int],
 ) -> Found:
-    """Suggest products for the first ingredients that are due, among
+    """Suggest products for up to `BATCH` ingredients that are due, among
     `ingredient_ids` if given: at most two AI calls. What stops it is in the
     answer, with what was stored before that. When the searches take too long,
     the rest of the batch is left for the next call."""
@@ -92,7 +94,9 @@ def find(
     wanted = None if ingredient_ids is None else set(ingredient_ids)
     skipped = set(skip)
     due = _due(db, wanted, skipped)
-    batch = _read(db, store.key, due[:BATCH])
+    # In random order: an ingredient that always ends the run, by its search or by
+    # the AI's answer, must not be what every later run starts with.
+    batch = _read(db, store.key, random.sample(due, min(BATCH, len(due))))
     found = _find(db, store, matcher, batch, search_until) if batch else Found()
     found.remaining = len(_due(db, wanted, skipped | set(found.failed)))
     return found
@@ -109,6 +113,7 @@ def _due(db: Session, wanted: set[int] | None, skipped: set[int]) -> list[int]:
 
 
 def _read(db: Session, store_key: str, ids: Sequence[int]) -> list[_Ingredient]:
+    """The ingredients as they are now, in the order of `ids`."""
     if not ids:
         return []
     rows = db.scalars(
@@ -118,11 +123,10 @@ def _read(db: Session, store_key: str, ids: Sequence[int]) -> list[_Ingredient]:
             selectinload(models.Ingredient.conversions),
             selectinload(models.Ingredient.product_matches).selectinload(models.ProductMatch.product),
         )
-        .order_by(models.Ingredient.id)
     ).all()
-    batch = [_plain(row, store_key, ("suggested", "accepted", "rejected")) for row in rows]
+    batch = {row.id: _plain(row, store_key, ("suggested", "accepted", "rejected")) for row in rows}
     db.commit()
-    return batch
+    return [batch[i] for i in ids if i in batch]  # one may have been deleted just now
 
 
 def _plain(row: models.Ingredient, store_key: str, excluded: Collection[str]) -> _Ingredient:
@@ -168,7 +172,7 @@ def _find(
             logger.exception("the search for ingredient %s was not read", ingredient.id)
             found.failed.append(ingredient.id)
         else:
-            searched.append((ingredient, _candidates(ingredient, hits)))
+            searched.append((ingredient, hits))
     if not searched:
         if found.stopped is None and not out_of_time:
             found.stopped = "unreadable"
@@ -181,7 +185,7 @@ def _find(
         found.stopped = _ai_failure(exc)
         return found
     for ingredient, hits in searched:
-        suggested = _store_found(db, store.key, ingredient, _chosen(hits, ranking.get(ingredient.id, ())))
+        suggested = _store_found(db, store.key, ingredient, hits, ranking.get(ingredient.id, ()))
         if suggested is not None:
             found.done += 1
             found.with_suggestions += suggested > 0
@@ -189,7 +193,7 @@ def _find(
 
 
 def _store_found(
-    db: Session, store_key: str, asked: _Ingredient, chosen: list[tuple[ProductHit, Decimal | None]]
+    db: Session, store_key: str, asked: _Ingredient, hits: Sequence[ProductHit], picks: Sequence[Pick]
 ) -> int | None:
     """How many were suggested, or None for an ingredient that is deleted, or
     is not due any more: the user found a product meanwhile, or needs none."""
@@ -199,7 +203,7 @@ def _store_found(
         if row.products_searched_at is not None or row.no_product_needed:
             return None
         row.products_searched_at = models.now()
-        return _store(db, store_key, row, asked, chosen, replace=False)
+        return _store(db, store_key, row, asked, hits, picks, replace=False)
 
     try:
         return products.write(db, change)
@@ -215,7 +219,7 @@ def suggest(
 ) -> Suggested:
     """Search for one ingredient with the user's phrase and put what the AI
     picks in place of its suggestions: at most one AI call. Without a matcher,
-    or when the AI fails, the hits are answered and nothing is stored. Raises
+    or when the AI fails, the hits are answered and the suggestions stay. Raises
     `NoSuchRow`, and what the store's search raises."""
     row = db.get(models.Ingredient, ingredient_id)
     if row is None:
@@ -223,22 +227,26 @@ def suggest(
     ingredient = _plain(row, store.key, ("accepted", "rejected"))
     db.commit()
     hits = products.search(store, phrase)
+    picks: Sequence[Pick] | None = None
+    reason: AIFailure | Literal["ai_not_configured"] | None = None
     if matcher is None:
-        return Suggested(hits, "ai_not_configured")
-    candidates = _candidates(ingredient, hits)
-    try:
-        ranking = _rank(matcher, [(ingredient, candidates)])
-    except _AI_ERRORS as exc:
-        return Suggested(hits, _ai_failure(exc))
-    chosen = _chosen(candidates, ranking.get(ingredient.id, ()))
+        reason = "ai_not_configured"
+    else:
+        try:
+            picks = _rank(matcher, [(ingredient, hits)]).get(ingredient.id, ())
+        except _AI_ERRORS as exc:
+            reason = _ai_failure(exc)
 
     def change() -> None:
         row = products.locked_ingredient(db, ingredient_id)
-        row.products_searched_at = models.now()
-        _store(db, store.key, row, ingredient, chosen, replace=True)
+        if picks is None:
+            _save_hits(db, store.key, row, hits, ())
+        else:
+            row.products_searched_at = models.now()
+            _store(db, store.key, row, ingredient, hits, picks, replace=True)
 
     products.write(db, change)
-    return Suggested(hits, None)
+    return Suggested(hits, reason)
 
 
 # --- the store's hits and the AI's answers --------------------------------------
@@ -268,9 +276,9 @@ def _rank(
 ) -> Mapping[int, tuple[Pick, ...]]:
     """The AI's ranking; it is not asked when there is nothing to rank."""
     offers = [
-        Offer(_to_find(ingredient), tuple(_offered(hit, ingredient) for hit in hits))
+        Offer(_to_find(ingredient), tuple(_offered(hit, ingredient) for hit in candidates))
         for ingredient, hits in searched
-        if hits
+        if (candidates := _candidates(ingredient, hits))
     ]
     return matcher.rank(offers) if offers else {}
 
@@ -316,26 +324,46 @@ def _chosen(hits: Sequence[ProductHit], picks: Sequence[Pick]) -> list[tuple[Pro
     return chosen[:MAX_SUGGESTIONS]
 
 
+def _save_hits(
+    db: Session, store_key: str, row: models.Ingredient, hits: Sequence[ProductHit], chosen: Collection[str]
+) -> dict[str, models.Product]:
+    """Save the hits of the chosen products, and of those a locked ingredient has
+    accepted, as they are newer than what is stored. In the order of the store's
+    ids, so that two transactions never wait for each other's products."""
+    db.expire(row, ["product_matches"])  # as they are now that it is locked
+    wanted = set(chosen) | {
+        m.product.store_id for m in row.product_matches if m.status == "accepted" and m.product.store == store_key
+    }
+    fresh: dict[str, ProductHit] = {}
+    for hit in hits:
+        if hit.store_id in wanted:
+            fresh.setdefault(hit.store_id, hit)
+    return {store_id: products.save_hit(db, store_key, fresh[store_id], fresh=True) for store_id in sorted(fresh)}
+
+
 def _store(
     db: Session,
     store_key: str,
     row: models.Ingredient,
     asked: _Ingredient,
-    chosen: Sequence[tuple[ProductHit, Decimal | None]],
+    hits: Sequence[ProductHit],
+    picks: Sequence[Pick],
     *,
     replace: bool,
 ) -> int:
-    """Suggest the chosen products for a locked ingredient, and answer how many
+    """Suggest the picked products for a locked ingredient, and answer how many
     were. With `replace` its other suggestions go; else the new ones come after
     them. A product the user accepted or rejected meanwhile stays as it is."""
-    db.expire(row, ["product_matches", "conversions"])  # as they are now that it is locked
+    chosen = _chosen(_candidates(asked, hits), picks)
+    saved = _save_hits(db, store_key, row, hits, [hit.store_id for hit, _ in chosen])
+    db.expire(row, ["conversions"])
     conversions = _conversions(row)
     matches = {match.product_id: match for match in row.product_matches}
     suggestions = [match for match in matches.values() if match.status == "suggested"]
     rank = 0 if replace else max((match.rank or 0 for match in suggestions), default=0)
     stored: set[int] = set()
     for hit, factor in chosen:
-        product = products.save_hit(db, store_key, hit, fresh=True)
+        product = saved[hit.store_id]
         match = matches.get(product.id)
         if match is None:
             match = models.ProductMatch(product=product, product_id=product.id, status="suggested", is_default=False)
