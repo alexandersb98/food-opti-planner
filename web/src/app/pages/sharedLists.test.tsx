@@ -61,5 +61,5 @@ test('the lists are reused from page to page, and fetched afresh after a change'
   expect(await screen.findByText('Loading…')).toBeDefined()
   expect(screen.queryByRole('heading', { level: 1, name: 'Porridge' })).toBeNull()
   act(() => waiting.splice(0).forEach((answer) => answer()))
-  expect((await screen.findByRole('rowheader', { name: 'Fibre' })).nextElementSibling?.textContent).toBe('10 g')
+  expect((await screen.findByRole('rowheader', { name: 'Fibre' })).nextElementSibling?.textContent).toMatch(/^10 g · all generic/)
 })

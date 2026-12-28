@@ -183,6 +183,18 @@
     "noMatch": "No tag matches “{query}”.",
     "matches": "No tags match | 1 tag matches | {n} tags match"
   },
+  "totalMark": {
+    "generic": "{amount} generic",
+    "allGeneric": "all generic",
+    "genericCount": "{n} generic",
+    "missing": "{n} missing",
+    "unpriced": "{n} unpriced",
+    "show": ", show the ingredients behind {name}",
+    "title": "{name}: {total}",
+    "missingNote": "It has no value for this, so it adds nothing to the total. | They have no value for this, so they add nothing to the total.",
+    "unpricedNote": "It has no price, so it adds nothing to the total. | They have no price, so they add nothing to the total.",
+    "genericNote": "It counts with its own value, not a product’s. | They count with their own values, not a product’s."
+  },
   "ui": {
     "loading": "Loading…",
     "loadFailed": "Could not load this page."
@@ -288,6 +300,13 @@
     "basis": "Value basis",
     "valuesHint": "Leave a value empty if you don’t know it. Type 0 if there is none.",
     "noAttributes": "No attributes yet; add them on the Attributes page.",
+    "fromProduct": "In use: {value}, from {product}",
+    "inUseOld": "What is in use may be old: it could not be updated. Try again under Conversions.",
+    "perStored": "{value} per {basis} {unit}",
+    "productPriceUnusable": "Its product’s price isn’t used: {from} doesn’t convert to {to}. “1 {unit} = … {own}” would fix that.",
+    "productValueUnusable": "Its product’s value isn’t used: {from} doesn’t convert to {to}. “1 {unit} = … {own}” would fix that.",
+    "productUnitUnusable": "Its product’s value isn’t used: {from} doesn’t convert to {to}.",
+    "productPriceNoUnit": "Its product’s price isn’t used: the pack’s size couldn’t be read.",
     "tags": "Tags",
     "noTags": "No tags yet; add them on the Tags page.",
     "nameInUse": "An ingredient with this name already exists.",

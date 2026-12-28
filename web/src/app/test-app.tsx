@@ -55,3 +55,15 @@ export async function mountApp(path: string) {
   const view = render(<App router={router} onMissingMessage={reportMissing} />)
   return { user, router, ...view }
 }
+
+/** A total as printed, its mark included: "38 kr + 2 unpriced". */
+export function printedTotal(element: HTMLElement) {
+  const copy = element.cloneNode(true) as HTMLElement
+  copy.querySelectorAll('.visually-hidden').forEach((hidden) => hidden.remove())
+  return copy.textContent
+}
+
+/** A total's amount alone, for tests that are not about its mark. */
+export function totalAmount(element: HTMLElement) {
+  return (element.querySelector('.total-mark-value') ?? element).textContent
+}
