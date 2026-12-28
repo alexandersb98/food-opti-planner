@@ -121,10 +121,23 @@ def test_a_source_value_changed_to_zero_is_an_update(db, protein):
     assert updates(db, ingredient) == [source_values.Update(protein.id, D("13.5"), D("0"), D("0"))]
 
 
-def test_a_zero_for_an_attribute_without_a_row_is_not_an_update(db, protein):
+def test_a_zero_for_a_blank_value_is_an_update_until_answered(db, protein):
     ingredient = linked(db)
     vitamin = attribute(db, "Vitamin D", "µg")
     map_column(db, "VITD", vitamin)  # Oats has 0
+    offered = updates(db, ingredient)
+    assert offered == [source_values.Update(vitamin.id, None, D(0), D(0))]
+    source_values.apply_answer(ingredient, offered, "keep")
+    db.commit()
+    assert value_of(ingredient, vitamin).value is None
+    assert updates(db, ingredient) == []
+
+
+def test_a_zero_for_a_typed_zero_is_not_an_update(db, protein):
+    ingredient = linked(db)
+    vitamin = attribute(db, "Vitamin D", "µg")
+    ingredient.values.append(models.IngredientValue(attribute_id=vitamin.id, value=D(0)))
+    map_column(db, "VITD", vitamin)
     assert updates(db, ingredient) == []
 
 

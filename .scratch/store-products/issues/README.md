@@ -144,7 +144,4 @@ Small calls made while splitting the work. Say so if one is wrong.
 1. **"Search again" uses AI:** it ranks the hits for the phrase the user types, one call each time. Without an AI key or calls left, the hits are listed unranked. (11, 14)
 2. **Any price that converts is used:** the pack's price and size first, else the unit price. A pepper sold as "1 st" at 40 kr/kg costs 8 kr for 200 g. (06)
 3. **Every value that does not come from a product is marked generic,** also for attributes that Mathem has no column for. This is a starting point; it may be narrowed after use. (06)
-
-## Open question for the owner
-
-- **Should a data source's 0 be offered for a blank value?** Today it is not: Livsmedelsverket can say "0 g" while the ingredient shows the value as missing, until the user types 0. Offering it means that linked ingredients with such blanks show the "updated values" note once. It is a small change in `updates_for` (`server/source_values.py`) and two tests. Settle it before ticket 06, which starts to show missing values.
+4. **A data source's 0 is offered for a blank value,** in the "updated values" note, so that a known 0 isn't shown as missing. (01)

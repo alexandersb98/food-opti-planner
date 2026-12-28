@@ -225,12 +225,17 @@ def map_protein(client, attribute_id):
     assert client.put(f"/api/data-sources/testsource/columns/{columns['PROT']}", json={"attribute_id": attribute_id}).status_code == 200
 
 
-def test_a_later_mapping_of_a_zero_value_offers_nothing(data_client):
+def test_a_later_mapping_of_a_zero_value_offers_the_zero(data_client):
     ingredient = add_before_mapping(data_client)
     columns = {c["key"]: c["id"] for c in data_client.get("/api/data-sources/testsource").json()["columns"]}
     vitamin = Catalog(data_client).attribute("Vitamin D", "µg")
     data_client.put(f"/api/data-sources/testsource/columns/{columns['VITD']}", json={"attribute_id": vitamin})
-    assert read(data_client, ingredient["id"])["updated_values"] == []
+    assert read(data_client, ingredient["id"])["updated_values"] == [
+        {"attribute_id": vitamin, "value": None, "new_value": "0"}
+    ]
+    answered = data_client.post(f"/api/ingredients/{ingredient['id']}/source-values", json={"answer": "accept"}).json()
+    assert {"attribute_id": vitamin, "value": "0"} in answered["values"]
+    assert answered["updated_values"] == []
 
 
 def test_unmapping_hides_the_update_and_mapping_again_resumes_from_the_old_source_number(data_client):

@@ -24,7 +24,7 @@ Status: done
 
 - `IngredientValue.value` is `Decimal | None`. A blank row (NULL) exists only next to a `source_value`; every reader must skip it. An attribute is missing when it has no row or a blank one.
 - Clearing a value that was copied from the source now also leaves a blank row, so the source's unchanged number is not offered again after the save. Before, it was.
-- Kept as it was: a source number of 0 is not offered for a blank (`source_values.updates_for` compares a missing value with 0). So a blank whose source says 0 stays missing until the user types 0. Not decided in the spec.
+- A source number of 0 is offered for a blank (decided by the owner on 2026-12-28, after this ticket's review).
 - Zeros that Keep mine wrote before this ticket can't be told from typed ones, so they stay 0. The downgrade writes blanks back as 0.
 - `count_by` in `server/api/catalog.py` takes optional conditions; the attribute's `ingredient_count` uses one to skip blanks.
 - For ticket 17: two older specs still say the old rule, "gets an explicit 0" in `2026-11-03-ingredient-data-sources-design.md` and "An empty value counts as 0" in `2026-10-21-gui-wireframes-design.md`.

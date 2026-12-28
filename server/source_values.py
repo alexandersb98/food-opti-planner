@@ -144,7 +144,8 @@ def updates_for(db: Session, ingredients: Sequence[models.Ingredient]) -> dict[i
     link or without updates is absent. Computed from the food as the mapping
     and source stand now, never stored: a value is an update when the source's
     number differs from the one last copied or answered (or the ingredient never
-    had one), and the value it would get differs from the ingredient's own. A
+    had one), and the value it would get differs from the ingredient's own; a
+    blank differs from every number, 0 included. A
     value whose column is unmapped or withdrawn, that the food no longer has or
     that cannot be stored is left alone. A constant number of queries when the
     ingredients' values and foods are loaded."""
@@ -166,7 +167,7 @@ def updates_for(db: Session, ingredients: Sequence[models.Ingredient]) -> dict[i
                 continue
             proposed = unit_change.convert_number(c.value, scale)
             current = row.value if row is not None else None
-            if proposed is None or _same(proposed, current if current is not None else Decimal(0)):
+            if proposed is None or (current is not None and _same(proposed, current)):
                 continue
             updates.append(Update(c.attribute.id, current, proposed, c.value))
         if updates:
