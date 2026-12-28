@@ -290,6 +290,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ingredients/{ingredient_id}/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Product
+         * @description Accept a product, then read its page for the nutrition and the price of
+         *     today. A page that can't be read is no error: `fetched_at` stays as it was,
+         *     and a product whose page was read before keeps all it had.
+         */
+        post: operations["accept_product_api_ingredients__ingredient_id__products_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ingredients/{ingredient_id}/products/{product_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Product
+         * @description Make an accepted product the default, or set or clear its conversion.
+         */
+        put: operations["change_product_api_ingredients__ingredient_id__products__product_id__put"];
+        post?: never;
+        /**
+         * Remove Product
+         * @description Remove an accepted product. When it is the default and others are
+         *     accepted, `new_default` says which one takes over, or "none".
+         */
+        delete: operations["remove_product_api_ingredients__ingredient_id__products__product_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ingredients/{ingredient_id}/recipes": {
         parameters: {
             query?: never;
@@ -612,6 +659,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/products/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Products
+         * @description The store's first hits for a phrase, at most 20. Stores nothing.
+         */
+        get: operations["search_products_api_products_search_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/recipe-imports": {
         parameters: {
             query?: never;
@@ -789,6 +856,19 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AcceptProduct
+         * @description Exactly one of `product_id` (a product the ingredient has a match with,
+         *     such as a suggestion) and `hit`.
+         */
+        AcceptProduct: {
+            conversion?: components["schemas"]["ConversionFields"] | null;
+            hit?: components["schemas"]["ProductHitFields"] | null;
+            /** Make Default */
+            make_default?: boolean | null;
+            /** Product Id */
+            product_id?: number | null;
+        };
         /** Attribute */
         Attribute: {
             /** Decimals */
@@ -1183,6 +1263,8 @@ export interface components {
             ai_configured: boolean;
             /** Database */
             database: boolean;
+            /** Store Configured */
+            store_configured: boolean;
         };
         /** ImportedLine */
         ImportedLine: {
@@ -1238,6 +1320,8 @@ export interface components {
             id: number;
             /** Name */
             name: string;
+            /** Products */
+            products: components["schemas"]["IngredientProduct"][];
             /** Recipe Count */
             recipe_count: number;
             source: components["schemas"]["IngredientSource"] | null;
@@ -1275,6 +1359,51 @@ export interface components {
             name: string;
             /** Tag Ids */
             tag_ids: number[];
+        };
+        /**
+         * IngredientProduct
+         * @description A product the user accepted for an ingredient, or one suggested for it.
+         */
+        IngredientProduct: {
+            /**
+             * Availability
+             * @enum {string}
+             */
+            availability: "available" | "available_later" | "sold_out";
+            /** Brand */
+            brand: string;
+            conversion: components["schemas"]["ProductConversion"] | null;
+            /** Fetched At */
+            fetched_at: string | null;
+            /** Is Default */
+            is_default: boolean;
+            /** Name */
+            name: string;
+            /** Pack Amount */
+            pack_amount: string | null;
+            /** Pack Text */
+            pack_text: string;
+            /** Pack Unit */
+            pack_unit: string | null;
+            /** Price */
+            price: string;
+            /** Product Id */
+            product_id: number;
+            /** Removed At */
+            removed_at: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "suggested" | "accepted";
+            /** Store Id */
+            store_id: string;
+            /** Unit Price */
+            unit_price: string | null;
+            /** Unit Price Unit */
+            unit_price_unit: string | null;
+            /** Url */
+            url: string;
         };
         /**
          * IngredientSource
@@ -1561,6 +1690,88 @@ export interface components {
             column_name: string;
             /** Value */
             value: string;
+        };
+        /** ProductChange */
+        ProductChange: {
+            conversion?: components["schemas"]["ConversionFields"] | null;
+            /**
+             * Make Default
+             * @default false
+             */
+            make_default: boolean;
+        };
+        /**
+         * ProductConversion
+         * @description "1 `unit` = `factor` of the ingredient's own unit", for one product.
+         */
+        ProductConversion: {
+            /** Factor */
+            factor: string;
+            /** Unit */
+            unit: string;
+        };
+        /**
+         * ProductHit
+         * @description A product as the store's search gives it. The texts are the store's,
+         *     never HTML. Prices are in kr.
+         */
+        ProductHit: {
+            /**
+             * Availability
+             * @enum {string}
+             */
+            availability: "available" | "available_later" | "sold_out";
+            /** Brand */
+            brand: string;
+            /** Name */
+            name: string;
+            /** Pack Amount */
+            pack_amount: string | null;
+            /** Pack Text */
+            pack_text: string;
+            /** Pack Unit */
+            pack_unit: string | null;
+            /** Price */
+            price: string;
+            /** Store Id */
+            store_id: string;
+            /** Unit Price */
+            unit_price: string | null;
+            /** Unit Price Unit */
+            unit_price_unit: string | null;
+            /** Url */
+            url: string;
+        };
+        /**
+         * ProductHitFields
+         * @description A hit as the search answered it, sent back to accept it.
+         */
+        ProductHitFields: {
+            /**
+             * Availability
+             * @enum {string}
+             */
+            availability: "available" | "available_later" | "sold_out";
+            /** Brand */
+            brand: string;
+            /** Name */
+            name: string;
+            /** Pack Amount */
+            pack_amount: number | string | null;
+            /** Pack Text */
+            pack_text: string;
+            /** Pack Unit */
+            pack_unit: string | null;
+            /** Price */
+            price: number | string;
+            /** Store Id */
+            store_id: string;
+            /** Unit Price */
+            unit_price: number | string | null;
+            /** Unit Price Unit */
+            unit_price_unit: string | null;
+            /** Url */
+            url: string;
         };
         /** Recipe */
         Recipe: {
@@ -2894,6 +3105,141 @@ export interface operations {
             };
         };
     };
+    accept_product_api_ingredients__ingredient_id__products_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ingredient_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptProduct"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ingredient"];
+                };
+            };
+            /** @description No such ingredient, or no such accepted product of it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Neither or both of the product and the hit, a product without a match, a hit that is not the store's, or a unit that can't have a conversion */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"];
+                };
+            };
+            /** @description Mathem is off: the server has no contact to give it */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"];
+                };
+            };
+        };
+    };
+    change_product_api_ingredients__ingredient_id__products__product_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ingredient_id: number;
+                product_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ingredient"];
+                };
+            };
+            /** @description No such ingredient, or no such accepted product of it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A unit that can't have a conversion */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"];
+                };
+            };
+        };
+    };
+    remove_product_api_ingredients__ingredient_id__products__product_id__delete: {
+        parameters: {
+            query?: {
+                new_default?: number | "none" | null;
+            };
+            header?: never;
+            path: {
+                ingredient_id: number;
+                product_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ingredient"];
+                };
+            };
+            /** @description No such ingredient, or no such accepted product of it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The new default is missing, or is not another accepted product */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"];
+                };
+            };
+        };
+    };
     list_recipe_uses_api_ingredients__ingredient_id__recipes_get: {
         parameters: {
             query?: never;
@@ -3530,6 +3876,55 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    search_products_api_products_search_get: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductHit"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The store can't be reached, refuses the app, or can't be read */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"];
+                };
+            };
+            /** @description Mathem is off: the server has no contact to give it */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"];
+                };
             };
         };
     };

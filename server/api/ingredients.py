@@ -16,6 +16,7 @@ from .catalog import References, commit_named, get_or_404, in_list
 from .conversions import Conversion
 from .conversions import answer as conversion_answer
 from .errors import NAME_IN_USE, FieldError, FieldErrors, invalid_fields
+from .product_answers import IngredientProduct, ingredient_products
 from .unit_changes import UNIT_CHANGE_REFUSED, UnitChange, UnitChangeRefusal, answer, refuse
 
 router = APIRouter(prefix="/ingredients", tags=["ingredients"])
@@ -120,6 +121,8 @@ class Ingredient(IngredientFields):
     # The values of its source that differ from what it last copied or
     # answered, by attribute id; empty for an ingredient with no link.
     updated_values: list[UpdatedValue]
+    # The accepted products, the default first, then the suggested, the best first.
+    products: list[IngredientProduct]
 
 
 class RecipeUse(BaseModel):
@@ -189,6 +192,7 @@ def _response(
             UpdatedValue(attribute_id=u.attribute_id, value=u.current, new_value=u.proposed)
             for u in updates.get(ingredient.id, [])
         ],
+        products=ingredient_products(ingredient),
     )
 
 
@@ -245,6 +249,7 @@ def list_ingredients(db: DbSession) -> list[Ingredient]:
             selectinload(models.Ingredient.values),
             selectinload(models.Ingredient.tags),
             selectinload(models.Ingredient.conversions),
+            selectinload(models.Ingredient.product_matches).selectinload(models.ProductMatch.product),
             selectinload(models.Ingredient.source_food).selectinload(models.SourceFood.source),
         )
         .order_by(models.Ingredient.id)
@@ -376,7 +381,8 @@ def preview_unit_change(ingredient_id: int, body: IngredientUnitChange, db: DbSe
 
 @router.put("/{ingredient_id}", responses={**NOT_FOUND, **NAME_IN_USE, **UPDATE_UNPROCESSABLE})
 def update_ingredient(ingredient_id: int, body: IngredientFields, db: DbSession) -> Ingredient:
-    ingredient = get_or_404(db, models.Ingredient, ingredient_id, "ingredient")
+    # Locked, so that no product's conversion is stored in the old unit meanwhile.
+    ingredient = get_or_404(db, models.Ingredient, ingredient_id, "ingredient", lock=True)
     # Planned before anything changes (the plan reads the database, and the
     # new fields must not be flushed first). The basis converted is the
     # body's, as typed in the old unit.

@@ -4,12 +4,14 @@
 in a phrase raises StoreUnavailable("unreachable"), "[fake:unreadable]" raises
 StoreUnreadable. It has Mathem's key: it stands in for Mathem."""
 
+import re
 from decimal import Decimal
 
 from .base import MATHEM_KEY, Availability, ProductHit, ProductPage, StoreUnreadable
 from .errors import ProductNotFound, StoreUnavailable
 from .mathem import read_pack
 
+_ADDRESS = re.compile(r"https://store\.invalid/products/([1-9][0-9]*)/")
 _NUTRIENTS = ("energy_kj", "energy_kcal", "fat", "saturated_fat", "carbohydrates", "sugars", "protein", "salt")
 
 
@@ -97,3 +99,7 @@ class FakeStore:
             if product.hit.url == url:
                 return product
         raise ProductNotFound(url)
+
+    def product_id(self, url: str) -> str | None:
+        address = _ADDRESS.fullmatch(url)
+        return address.group(1) if address else None
