@@ -1,9 +1,9 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
-import type { PlanResult } from '../../../api/types'
+import type { PlanResult, ResultItem, ResultMark } from '../../../api/types'
 import { planResult, planSummary, recipe, resultGoal, resultMeal, resultMiss } from '../../../test-data'
 import * as solve from '../../stores/solve'
-import { fakeServer, mountApp, type FakeServer } from '../../test-app'
+import { fakeServer, mountApp, printedTotal, type FakeServer } from '../../test-app'
 import { composedState } from './composed'
 
 afterEach(() => {
@@ -218,6 +218,97 @@ test('the day totals show the goal attributes, a miss that day marked for everyo
   expect(tuesday.map(text)).toEqual(['Protein 10 g'])
   expect(tuesday[0]!.className).toBe('')
   expect(screen.getByText('a day goal missed.')).toBeDefined()
+})
+
+/** An item with its marks as (attribute index, contribution or null) pairs. */
+function item(ingredient: string, product: string | null, ...marks: [number, string | null][]): ResultItem {
+  return {
+    ingredient,
+    unit: 'g',
+    amount: '80',
+    product,
+    marks: marks.map(([attribute, contribution]): ResultMark => ({ attribute, origin: contribution === null ? 'missing' : 'generic', contribution })),
+  }
+}
+
+/** The week with Energy and Cost: each breakfast has oats without a price and
+ * 100 kcal generic, and milk from a product; each lunch only generic beans
+ * and an unpriced salt. */
+function markedWeek(fields: Partial<PlanResult> = {}) {
+  const shown = week({ attributes: [energy, { ...cost, is_price: true }] })
+  const meals = shown.meals.map(([breakfast, lunch, dinner]) => [
+    { ...breakfast!, totals: ['400', '6'], items: [item('Oats', null, [0, '100'], [1, null]), item('Milk', 'Fabel Mjölk 3%')] },
+    { ...lunch!, totals: ['640', '0'], items: [item('Beans', null, [0, '640.4'], [1, null]), item('Salt', null, [0, '0'], [1, null])] },
+    dinner!,
+  ])
+  return { ...shown, meals, day_totals: shown.meals.map(() => ['1040', '6']), ...fields }
+}
+
+const printed = (list: HTMLElement) => within(list).getAllByRole('listitem').map((row) => printedTotal(row)?.replace(/\s+/g, ' ').trim())
+
+test('a meal’s totals have their marks, and an ingredient names its product', async () => {
+  today('2026-10-10')
+  const { user } = await mountSaved(markedWeek())
+  const monday = day('Monday 21 Sep')
+  await user.click(within(monday).getByRole('button', { name: 'Breakfast, ingredients' }))
+  expect(within(monday).getAllByRole('list')[1]!.textContent).toBe('Oats 80 gMilk, Fabel Mjölk 3% 80 g')
+  expect(printed(within(monday).getByRole('list', { name: 'This meal’s totals' }))).toEqual([
+    'Energy 400 kcal · 100 kcal generic',
+    'Cost 6 kr + 1 unpriced',
+  ])
+  await user.click(within(monday).getByRole('button', { name: 'Breakfast, ingredients' }))
+  await user.click(within(monday).getByRole('button', { name: 'Lunch, ingredients' }))
+  // nothing from a product, though the marks add up to 640.4; a total without any price is no "0 kr"
+  expect(printed(within(monday).getByRole('list', { name: 'This meal’s totals' }))).toEqual([
+    'Energy 640 kcal · all generic',
+    'Cost 2 unpriced',
+  ])
+})
+
+test('the day’s totals have their marks, which list the ingredients without links', async () => {
+  today('2026-10-10')
+  const { user } = await mountSaved(markedWeek())
+  const totals = dayTotals(day('Monday 21 Sep'))
+  expect(printed(totals)).toEqual(['Energy 1040 kcal · 740 kcal generic', 'Cost 6 kr + 3 unpriced'])
+  await user.click(within(totals).getByRole('button', { name: /^\+ 3 unpriced/ }))
+  const sheet = await screen.findByRole('dialog', { name: 'Cost: 6 kr' })
+  expect(within(sheet).getAllByRole('listitem').map(text)).toEqual(['Oats', 'Beans', 'Salt'])
+  expect(within(sheet).queryByRole('link')).toBeNull()
+})
+
+test('a missed goal keeps its bound beside the mark, also when nothing adds to the total', async () => {
+  today('2026-10-10')
+  const goals = [resultGoal({ name: 'Energy per day', attribute: 0 }), resultGoal({ name: 'Cost per day', attribute: 1 })]
+  const misses = [
+    resultMiss({ goal: 0, day: 0, bound: '1200', actual: '1040' }),
+    resultMiss({ goal: 1, day: 0, bound: '5', actual: '0' }),
+  ]
+  const shown = markedWeek({ goals, misses })
+  shown.meals[0] = shown.meals[0]!.slice(1) // only the lunch, without any price
+  await mountSaved(shown)
+  const totals = dayTotals(day('Monday 21 Sep'))
+  expect(printed(totals)).toEqual(['Energy 1040 kcal, under 1200 · all generic', 'Cost 2 unpriced, under 5'])
+  expect(within(totals).getAllByText('(goal missed)')).toHaveLength(2)
+})
+
+test('a plan from before the marks shows no mark and no product', async () => {
+  today('2026-10-10')
+  const { user } = await mountSaved(week())
+  const card = screen.getByRole('article', { name: 'The Menu' })
+  await user.click(within(day('Monday 21 Sep')).getByRole('button', { name: 'Lunch, ingredients' }))
+  expect(card.querySelector('.total-mark, .menu-item-product')).toBeNull()
+  expect(card.textContent).not.toMatch(/generic|missing|unpriced/)
+})
+
+test('a product’s name is only text', async () => {
+  today('2026-10-10')
+  const shown = markedWeek()
+  shown.meals[0]![0]!.items = [item('Milk', '<img src=x onerror=alert(1)>')]
+  const { user } = await mountSaved(shown)
+  const monday = day('Monday 21 Sep')
+  await user.click(within(monday).getByRole('button', { name: 'Breakfast, ingredients' }))
+  expect(within(monday).getByText('<img src=x onerror=alert(1)>')).toBeDefined()
+  expect(monday.querySelector('img')).toBeNull()
 })
 
 test('without a link, the plan opens at today, with no Today jump while today is in sight', async () => {

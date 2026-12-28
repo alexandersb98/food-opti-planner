@@ -1,14 +1,16 @@
-import { useId, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { api } from '../../../api/client'
 import type { PlanResult } from '../../../api/types'
 import { dateRange, localDate } from '../../../dates'
 import { missRows } from '../../../misses'
+import { genericPart, planMarks } from '../../../planMarks'
 import { useLoad } from '../../hooks/useLoad'
 import { useT } from '../../i18n/i18n'
 import { toast } from '../../shell/toast'
 import { Button } from '../../ui/button/Button'
 import { useConfirm } from '../../ui/confirm/Confirm'
+import { TotalMark } from '../../ui/totalMark/TotalMark'
 import { dayOf, longRange, startWeek } from './menuText'
 import './colophon.css'
 
@@ -50,6 +52,7 @@ export function MenuColophon({ plan }: { plan: PlanResult }) {
 
   const misses = missRows(plan, t)
   const first = plan.attributes[0]
+  const marks = useMemo(() => planMarks(plan.meals.flat().flatMap((meal) => meal.items), plan.attributes), [plan])
   const collapsible = plan.attributes.length > SHOWN_COLLAPSED
   const rows = collapsible && !expanded ? plan.attributes.slice(0, SHOWN_COLLAPSED) : plan.attributes
   const name = dateRange(plan.start_date, plan.days)
@@ -176,8 +179,24 @@ export function MenuColophon({ plan }: { plan: PlanResult }) {
               {rows.map((attribute, i) => (
                 <tr key={attribute.name}>
                   <th scope="row">{attribute.name}</th>
-                  <td>{amount(plan.totals[i], attribute.unit)}</td>
-                  <td>{amount(plan.averages[i], attribute.unit)}</td>
+                  <td>
+                    <TotalMark
+                      {...marks[i]!}
+                      attribute={attribute}
+                      value={plan.totals[i] ?? '0'}
+                      generic={genericPart(marks[i]!, attribute)}
+                      stacked
+                    />
+                  </td>
+                  <td>
+                    <TotalMark
+                      {...marks[i]!}
+                      attribute={{ ...attribute, name: t('menu.average', { name: attribute.name }) }}
+                      value={plan.averages[i] ?? '0'}
+                      generic={genericPart(marks[i]!, attribute, plan.days)}
+                      stacked
+                    />
+                  </td>
                 </tr>
               ))}
             </tbody>

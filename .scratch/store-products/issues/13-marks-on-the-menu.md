@@ -12,7 +12,7 @@ Spec: decision 8; "Screens", Recipes and The Menu.
 
 Blocked by: 08, 09
 
-Status: ready-for-agent
+Status: in-progress
 
 - [ ] Unit tests: one ingredient in three meals counts once in the week's list and three times in its sum; rounding; no marks
 - [ ] App tests: marks at each of the three levels; product names; an older plan with none of it looks as before

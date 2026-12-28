@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { findLocale, makeTranslator } from './translator'
-import { dayLine, missRows, percentText } from './misses'
+import { dayLine, dayValues, missRows, percentText } from './misses'
 import { planResult, resultGoal, resultMiss } from './test-data'
 
 const t = makeTranslator(findLocale('en'))
@@ -111,17 +111,17 @@ test('a goal missed on both sides gives a row for each, below first', () => {
 
 test('the day line is the first three attributes when the plan has no goals', () => {
   expect(dayLine(plan({ id: 1 }), 0, t)).toEqual([
-    { text: 'Energy 1900 kcal', missed: false },
-    { text: 'Protein 100 g', missed: false },
-    { text: 'Cost 50 kr', missed: false },
+    { attribute: 0, value: '1900', bound: null },
+    { attribute: 1, value: '100', bound: null },
+    { attribute: 2, value: '50', bound: null },
   ])
 })
 
 test('the day line shows the attributes with goals, in attribute order', () => {
   const goals = [resultGoal({ name: 'Fat per day', attribute: 3 }), resultGoal({ name: 'Protein per day', attribute: 1 })]
   expect(dayLine(plan({ id: 1, goals }), 0, t)).toEqual([
-    { text: 'Protein 100 g', missed: false },
-    { text: 'Fat 30 g', missed: false },
+    { attribute: 1, value: '100', bound: null },
+    { attribute: 3, value: '30', bound: null },
   ])
 })
 
@@ -138,7 +138,18 @@ test('a value missed that day shows with its bound, the larger percent when miss
     resultMiss({ goal: 2, day: 3 }),
   ]
   expect(dayLine(plan({ id: 1, goals, misses }), 2, t)).toEqual([
-    { text: 'Protein 98 g, under 120', missed: true },
-    { text: 'Fat 30 g', missed: false },
+    { attribute: 1, value: '98', bound: 'under 120' },
+    { attribute: 3, value: '30', bound: null },
+  ])
+})
+
+test('every attribute of the day, the missed ones with their bound', () => {
+  const goals = [resultGoal({ name: 'Cost per day', attribute: 2, min: null, max: '40' })]
+  const misses = [resultMiss({ goal: 0, day: 0, side: 'above', bound: '40', actual: '50' })]
+  expect(dayValues(plan({ id: 1, goals, misses }), 0, t)).toEqual([
+    { attribute: 0, value: '1900', bound: null },
+    { attribute: 1, value: '100', bound: null },
+    { attribute: 2, value: '50', bound: 'over 40' },
+    { attribute: 3, value: '30', bound: null },
   ])
 })

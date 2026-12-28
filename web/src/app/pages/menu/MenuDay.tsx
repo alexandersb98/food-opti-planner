@@ -1,29 +1,18 @@
-import { memo, useCallback, useId, useState, type CSSProperties } from 'react'
+import { memo, useCallback, useId, useMemo, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router'
 import type { PlanResult, ResultMeal } from '../../../api/types'
-import { valueText } from '../../../format'
-import { dayLine, missedValue, type DayPart } from '../../../misses'
+import { dayLine, dayValues } from '../../../misses'
+import { genericPart, planMarks } from '../../../planMarks'
 import { portionAmount, portionFigure } from '../../../portions'
 import { roundedText } from '../../../totals'
 import { useT } from '../../i18n/i18n'
-import type { Translate } from '../../../translator'
+import { TotalMark } from '../../ui/totalMark/TotalMark'
 import { dayParts } from './menuText'
 
 /** Scaled ingredient amounts are shown with at most this many decimals. */
 const AMOUNT_DECIMALS = 2
 /** Margin figures: the dish's first attributes, in attribute order. */
 const MARGIN_ATTRIBUTES = 2
-
-/** Every attribute's total for the day, in attribute order; a value missed
- * that day (by the server's per-day misses) reads "Protein 98 g, under 120". */
-function allValues(plan: PlanResult, day: number, t: Translate): DayPart[] {
-  return plan.attributes.map((attribute, i) => {
-    const misses = plan.misses.filter((miss) => miss.day === day && plan.goals[miss.goal]?.attribute === i)
-    if (misses.length === 0) return { text: valueText(attribute, plan.day_totals[day]?.[i] ?? '0'), missed: false }
-    const worst = misses.reduce((a, b) => (Number(b.percent) > Number(a.percent) ? b : a))
-    return { text: missedValue(attribute, worst, t), missed: true }
-  })
-}
 
 /** One day of the menu (R1): its weekday and date, each meal as a course,
  * and the day's totals at its foot. */
@@ -52,7 +41,11 @@ export const MenuDay = memo(function MenuDay({
   const sectionRef = useCallback((section: HTMLElement | null) => onSection(day, section), [onSection, day])
   const { weekday, day: date, month } = dayParts(plan.start_date, day)
   const line = dayLine(plan, day, t)
-  const values = allTotals ? allValues(plan, day, t) : line
+  const values = allTotals ? dayValues(plan, day, t) : line
+  const marks = useMemo(
+    () => planMarks((plan.meals[day] ?? []).flatMap((meal) => meal.items), plan.attributes),
+    [plan, day],
+  )
   const canExpand = plan.attributes.length > line.length
 
   function toggle(meal: number) {
@@ -88,12 +81,29 @@ export const MenuDay = memo(function MenuDay({
       {plan.attributes.length > 0 ? (
         <div className="menu-day-foot">
           <ul className="menu-totals" id={`${id}-t`} aria-label={t('menu.dayTotals')}>
-            {values.map((part, i) => (
-              <li key={i} className={part.missed ? 'menu-miss' : undefined}>
-                {part.text}
-                {part.missed ? <span className="visually-hidden"> {t('menu.goalMissed')}</span> : null}
-              </li>
-            ))}
+            {values.map(({ attribute: index, value, bound }) => {
+              const attribute = plan.attributes[index]!
+              return (
+                <li key={index} className={bound === null ? undefined : 'menu-miss'}>
+                  <TotalMark
+                    {...marks[index]!}
+                    attribute={attribute}
+                    value={value}
+                    generic={genericPart(marks[index]!, attribute)}
+                    named
+                    stacked
+                    after={
+                      bound === null ? null : (
+                        <span className="menu-bound">
+                          , {bound}
+                          <span className="visually-hidden"> {t('menu.goalMissed')}</span>
+                        </span>
+                      )
+                    }
+                  />
+                </li>
+              )
+            })}
           </ul>
           {canExpand ? (
             <button
@@ -182,26 +192,52 @@ function Course({
       ) : null}
       <div id={detailId} className="menu-detail" hidden={!open}>
         {open ? (
-          <>
-            <p className="menu-detail-head">{t('menu.ingredientsFor', { portion }, count)}</p>
-            <ul className="menu-items">
-              {meal.items.map((item, i) => (
-                <li key={i} className="menu-item">
-                  <span className="menu-item-name">{item.ingredient}</span>{' '}
-                  <span className="menu-item-amount">{`${roundedText(item.amount, AMOUNT_DECIMALS)} ${item.unit}`.trim()}</span>
-                </li>
-              ))}
-            </ul>
-            {plan.attributes.length ? (
-              <ul className="menu-totals menu-meal-totals" aria-label={t('menu.mealTotals')}>
-                {plan.attributes.map((attribute, i) => (
-                  <li key={i}>{valueText(attribute, meal.totals[i] ?? '0')}</li>
-                ))}
-              </ul>
-            ) : null}
-          </>
+          <MealDetail plan={plan} meal={meal} portion={portion} count={count} />
         ) : null}
       </div>
     </li>
+  )
+}
+
+/** An opened meal: its ingredients, each with the product it was when the plan
+ * was made, and its totals with their marks. */
+function MealDetail({ plan, meal, portion, count }: { plan: PlanResult; meal: ResultMeal; portion: string; count: number }) {
+  const t = useT()
+  const marks = useMemo(() => planMarks(meal.items, plan.attributes), [meal, plan])
+  return (
+    <>
+      <p className="menu-detail-head">{t('menu.ingredientsFor', { portion }, count)}</p>
+      <ul className="menu-items">
+        {meal.items.map((item, i) => (
+          <li key={i} className="menu-item">
+            <span className="menu-item-name">
+              {item.ingredient}
+              {item.product === null ? null : (
+                <>
+                  <span className="visually-hidden">,</span> <span className="menu-item-product">{item.product}</span>
+                </>
+              )}
+            </span>{' '}
+            <span className="menu-item-amount">{`${roundedText(item.amount, AMOUNT_DECIMALS)} ${item.unit}`.trim()}</span>
+          </li>
+        ))}
+      </ul>
+      {plan.attributes.length ? (
+        <ul className="menu-totals menu-meal-totals" aria-label={t('menu.mealTotals')}>
+          {plan.attributes.map((attribute, i) => (
+            <li key={i}>
+              <TotalMark
+                {...marks[i]!}
+                attribute={attribute}
+                value={meal.totals[i] ?? '0'}
+                generic={genericPart(marks[i]!, attribute)}
+                named
+                stacked
+              />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </>
   )
 }

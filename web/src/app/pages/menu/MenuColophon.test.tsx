@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { PlanResult } from '../../../api/types'
 import { planResult, planSummary, resultGoal, resultMeal, resultMiss } from '../../../test-data'
-import { fakeServer, mountApp, type FakeServer } from '../../test-app'
+import { fakeServer, mountApp, printedTotal, type FakeServer } from '../../test-app'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -104,6 +104,33 @@ test('the totals table shows each attribute’s total and daily average, five ro
   const { colophon: five } = await mount(week())
   expect(rows(five)).toEqual(['Energy 13650 kcal 1950 kcal', 'Protein 10 g 10 g', 'Fat 11 g 11 g', 'Carbs 12 g 12 g', 'Cost 13 kr 13 kr'])
   expect(within(five).queryByRole('button', { name: /Show all/ })).toBeNull()
+})
+
+test('the totals and the averages have their marks: an ingredient once, its part each time', async () => {
+  const breakfast = resultMeal({
+    name: 'Breakfast',
+    planned: true,
+    recipe: 'Porridge',
+    portion: '1',
+    totals: ['1950', '5'],
+    items: [
+      { ingredient: 'Oats', unit: 'g', amount: '80', product: null, marks: [{ attribute: 0, origin: 'generic', contribution: '100.25' }, { attribute: 1, origin: 'missing', contribution: null }] },
+      { ingredient: 'Milk', unit: 'g', amount: '80', product: 'Fabel Mjölk 3%', marks: [] },
+    ],
+  })
+  const { user, colophon } = await mount(
+    week({
+      attributes: [energy, { ...cost, is_price: true }],
+      totals: ['13650', '35'],
+      averages: ['1950', '5'],
+      meals: Array.from({ length: 7 }, () => [breakfast]),
+    }),
+  )
+  const cells = within(colophon).getAllByRole('cell').map(printedTotal)
+  expect(cells).toEqual(['13650 kcal · 702 kcal generic', '1950 kcal · 100 kcal generic', '35 kr + 1 unpriced', '5 kr + 1 unpriced'])
+  await user.click(within(colophon).getByRole('button', { name: /behind Cost a day$/ }))
+  const sheet = await screen.findByRole('dialog', { name: 'Cost a day: 5 kr' })
+  expect(within(sheet).getAllByRole('listitem').map(text)).toEqual(['Oats'])
 })
 
 test('six attributes start collapsed, with Show all and Show fewer', async () => {

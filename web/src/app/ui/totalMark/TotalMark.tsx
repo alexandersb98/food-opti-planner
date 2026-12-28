@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
 import type { Attribute } from '../../../api/types'
@@ -27,6 +27,10 @@ export interface TotalMarkProps {
   /** The mark on a line of its own below the amount, so that the amounts of a
    * table make one column. */
   stacked?: boolean
+  /** Print the attribute's name before the amount, where no heading does. */
+  named?: boolean
+  /** Printed right after the amount: ", under 120". */
+  after?: ReactNode
 }
 
 /**
@@ -39,11 +43,19 @@ export interface TotalMarkProps {
 export function TotalMark(props: TotalMarkProps) {
   const t = useT()
   const [open, setOpen] = useState(false)
-  const { attribute, value, genericIngredients, missingIngredients, fromProduct, stacked = false } = props
+  const { attribute, value, genericIngredients, missingIngredients, fromProduct, stacked = false, named = false, after } = props
   const total = withUnit(value, attribute.unit)
   const missing = missingIngredients.length > 0
   const generic = genericIngredients.length > 0
-  if (!missing && !generic) return total
+  const printed = named ? `${attribute.name} ${total}` : total
+  if (!missing && !generic) {
+    return (
+      <>
+        {printed}
+        {after}
+      </>
+    )
+  }
 
   const allGeneric = generic && !fromProduct
   const countAlone = missing && !fromProduct && size(value).num === 0n
@@ -63,8 +75,15 @@ export function TotalMark(props: TotalMarkProps) {
 
   return (
     <span className={className(stacked, countAlone)}>
-      {countAlone ? null : <span className="total-mark-value">{total}</span>}
-      {countAlone ? null : ' '}
+      {countAlone ? (
+        named && attribute.name
+      ) : (
+        <span className="total-mark-value">
+          {printed}
+          {after}
+        </span>
+      )}
+      {countAlone && !named ? null : ' '}
       <button type="button" className="total-mark-button" aria-haspopup="dialog" onClick={() => setOpen(true)}>
         {generic && !countAlone ? (
           <span className="total-mark-part">
@@ -81,6 +100,7 @@ export function TotalMark(props: TotalMarkProps) {
         ) : null}
         <span className="visually-hidden">{t('totalMark.show', { name: attribute.name })}</span>
       </button>
+      {countAlone ? after : null}
       {/* at the end of the body: the total may be in a table or a form */}
       {createPortal(
         <Sheet
