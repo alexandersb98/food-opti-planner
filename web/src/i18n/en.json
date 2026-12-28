@@ -125,6 +125,7 @@
     "withdrawn": "No longer in the source",
     "attribute": "Attribute",
     "attributeFor": "Attribute for {column}",
+    "columnWithUnit": "{column} ({unit})",
     "convertsWith": "Converts with {unit}",
     "notMapped": "Not mapped",
     "createAttribute": "Create attribute…",
@@ -951,7 +952,8 @@
       "goals": "no goals | 1 goal | {n} goals",
       "basis": "the basis",
       "recipe_amounts": "no recipe amounts | 1 recipe amount | {n} recipe amounts",
-      "conversions": "no conversions | 1 conversion | {n} conversions"
+      "conversions": "no conversions | 1 conversion | {n} conversions",
+      "match_conversions": "no product conversions | 1 product conversion | {n} product conversions"
     },
     "fields": {
       "min": "minimum",
@@ -970,7 +972,8 @@
       "basis": "The basis of {name}",
       "recipe_amount": "The amount in {name}",
       "other": "{name}",
-      "conversion": "The conversion for {name}"
+      "conversion": "The conversion for {name}",
+      "match_conversion": "The conversion of the product {name}"
     },
     "refusal": {
       "conversion_needs_decimals": "{subject} ({number} {from}) would need {decimals} decimals as {to}. Raise {attribute}’s decimals first.",
@@ -979,11 +982,13 @@
       "conversion_rounds_to_zero": "{subject} ({number} {from}) would round to 0 in {to}. Use a smaller unit.",
       "unit_mismatch": "{attribute} is mapped from {name} ({source}), which is in {column}, so it can’t become {to}. Unmap the column on the data source page first.",
       "unit_has_dependents": "{name} has {dependents}, so its unit can’t change from {from} to {to}. Delete or change them first.",
-      "conversion_for_new_unit": "{name} has a conversion for {to}. Delete the conversion for {unit} first."
+      "conversion_for_new_unit": "{name} has a conversion for {to}. Delete the conversion for {unit} first.",
+      "product_conversion_for_new_unit": "{product}, a product of {name}, has a conversion for {unit}. Remove that conversion first."
     },
     "dependents": {
       "conversions": "{n} conversion | {n} conversions",
-      "lines": "{n} recipe line in another unit | {n} recipe lines in other units"
+      "lines": "{n} recipe line in another unit | {n} recipe lines in other units",
+      "matchConversions": "{n} product conversion | {n} product conversions"
     }
   },
   "conversions": {

@@ -426,6 +426,14 @@
             "title": "Key",
             "type": "string"
           },
+          "kind": {
+            "enum": [
+              "file",
+              "store"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
           "mapped_count": {
             "title": "Mapped Count",
             "type": "integer"
@@ -441,6 +449,7 @@
         },
         "required": [
           "key",
+          "kind",
           "name",
           "colour",
           "version",
@@ -492,6 +501,14 @@
             "title": "Key",
             "type": "string"
           },
+          "kind": {
+            "enum": [
+              "file",
+              "store"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
           "mapped_count": {
             "title": "Mapped Count",
             "type": "integer"
@@ -507,6 +524,7 @@
         },
         "required": [
           "key",
+          "kind",
           "name",
           "colour",
           "version",
@@ -3412,6 +3430,17 @@
             ],
             "title": "Lines"
           },
+          "match_conversions": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Match Conversions"
+          },
           "msg": {
             "title": "Msg",
             "type": "string"
@@ -3437,6 +3466,17 @@
               }
             ],
             "title": "Number"
+          },
+          "product": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product"
           },
           "source": {
             "anyOf": [

@@ -5,6 +5,7 @@ import { useT } from '../../i18n/i18n'
 import { Button } from '../../ui/button/Button'
 import { Field } from '../../ui/field/Field'
 import { Select, type SelectGroup, type SelectOption } from '../../ui/select/Select'
+import { columnLabel } from './columnLabel'
 
 /** The Attribute choice's value for Not mapped (attribute ids are numbers). */
 export const NOT_MAPPED = 'none'
@@ -64,7 +65,7 @@ export function SourceColumns({
       .map((a): SelectOption => {
         const holder = holders.get(a.id)
         return holder && holder.id !== column.id
-          ? { value: String(a.id), label: t('dataSource.takenOption', { attribute: a.name, column: holder.name }), disabled: true }
+          ? { value: String(a.id), label: t('dataSource.takenOption', { attribute: a.name, column: columnLabel(t, holder, columns) }), disabled: true }
           : { value: String(a.id), label: a.name }
       })
     const options: (SelectOption | SelectGroup)[] = [{ value: NOT_MAPPED, label: t('dataSource.notMapped') }]
@@ -113,6 +114,7 @@ export function SourceColumns({
               <ColumnRow
                 key={column.id}
                 column={column}
+                label={columnLabel(t, column, columns)}
                 options={optionsFor(column)}
                 saving={saving.has(column.id)}
                 error={errors[column.id] ?? ''}
@@ -137,12 +139,15 @@ export function SourceColumns({
  * Attribute choice that maps it (disabled while its save runs). */
 function ColumnRow({
   column,
+  label,
   options,
   saving,
   error,
   onChoose,
 }: {
   column: SourceColumn
+  /** The column's name for its choice, told apart from its namesakes'. */
+  label: string
   options: (SelectOption | SelectGroup)[]
   saving: boolean
   error: string
@@ -160,7 +165,7 @@ function ColumnRow({
           </span>
         ) : null}
       </div>
-      <Field className="ds-row-choice" label={t('dataSource.attributeFor', { column: column.name })} hideLabel error={error || undefined}>
+      <Field className="ds-row-choice" label={t('dataSource.attributeFor', { column: label })} hideLabel error={error || undefined}>
         {(control) => (
           <Select
             {...control}

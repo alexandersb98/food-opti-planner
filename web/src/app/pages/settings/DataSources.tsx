@@ -8,15 +8,19 @@ import { useT } from '../../i18n/i18n'
 import { LoadState } from '../../ui/loadState/LoadState'
 
 function caption(t: Translate, source: DataSourceSummary) {
+  // A store has no data file, so no version and no foods.
+  const file =
+    source.kind === 'file'
+      ? [t('settings.dataSources.version', { version: source.version }), t('settings.dataSources.foods', source.food_count)]
+      : []
   return [
-    t('settings.dataSources.version', { version: source.version }),
-    t('settings.dataSources.foods', source.food_count),
+    ...file,
     t('settings.dataSources.mapped', { mapped: source.mapped_count, n: source.column_count }, source.column_count),
   ].join(' · ')
 }
 
 /** The data sources, one entry each with its colour, version, foods and
- * mapped columns, opening the source's page. Loads on its own, so a failure
+ * mapped columns (a store: only the columns), opening the source's page. Loads on its own, so a failure
  * here leaves the units above working. */
 export function DataSources() {
   const t = useT()

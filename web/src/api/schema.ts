@@ -949,6 +949,11 @@ export interface components {
             imported_at: string;
             /** Key */
             key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "file" | "store";
             /** Mapped Count */
             mapped_count: number;
             /** Name */
@@ -976,6 +981,11 @@ export interface components {
             imported_at: string;
             /** Key */
             key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "file" | "store";
             /** Mapped Count */
             mapped_count: number;
             /** Name */
@@ -2001,12 +2011,16 @@ export interface components {
             kind?: string | null;
             /** Lines */
             lines?: number | null;
+            /** Match Conversions */
+            match_conversions?: number | null;
             /** Msg */
             msg: string;
             /** Name */
             name?: string | null;
             /** Number */
             number?: string | null;
+            /** Product */
+            product?: string | null;
             /** Source */
             source?: string | null;
             /**

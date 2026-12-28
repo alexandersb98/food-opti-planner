@@ -80,6 +80,31 @@ test('a conversion factor that rounds to zero is named by its unit', () => {
   )
 })
 
+test('product conversions are counted among what depends on the unit', () => {
+  const all = unitChangeRefusal({ type: 'unit_has_dependents', name: 'Oats', conversions: 2, lines: 3, match_conversions: 1 })
+  expect(refusalText(t, all, { from: 'g', to: 'l' })).toBe(
+    "Oats has 2 conversions, 3 recipe lines in other units and 1 product conversion, so its unit can’t change from g to l. Delete or change them first.",
+  )
+  const alone = unitChangeRefusal({ type: 'unit_has_dependents', name: 'Eggs', conversions: 0, lines: 0, match_conversions: 2 })
+  expect(refusalText(t, alone, { from: 'g', to: 'l' })).toBe(
+    "Eggs has 2 product conversions, so its unit can’t change from g to l. Delete or change them first.",
+  )
+})
+
+test("a product's conversion for the new unit names the product", () => {
+  const refusal = unitChangeRefusal({ type: 'conversion_for_new_unit', name: 'Milk', unit: 'kg', product: 'TEST Milk 3%' })
+  expect(refusalText(t, refusal, { from: 'g', to: 'kg' })).toBe(
+    'TEST Milk 3%, a product of Milk, has a conversion for kg. Remove that conversion first.',
+  )
+})
+
+test("a product's conversion factor that rounds to zero is named by the product", () => {
+  const refusal = unitChangeRefusal({ type: 'conversion_rounds_to_zero', kind: 'match_conversion', name: 'TEST Salt', field: 'factor', number: '0.0004', converted: '0' })
+  expect(refusalText(t, refusal, { from: 'g', to: 'kg' })).toBe(
+    'The conversion of the product TEST Salt (0.0004 g) would round to 0 in kg. Use a smaller unit.',
+  )
+})
+
 // Every `field` server/unit_change.py's Number can carry.
 test.each(['value', 'source_value', 'min', 'max', 'zero_reference', 'basis', 'amount', 'factor'])(
   'the refusal field %s has text',
