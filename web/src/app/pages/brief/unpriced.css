@@ -1,0 +1,13 @@
+/* The review's note on ingredients without a price: a rule in the margin,
+   as today's note has, and the names set in running rows. */
+
+.plan-unpriced { margin-top: var(--s5); padding-left: var(--s4); border-left: 3px solid var(--accent); }
+.plan-unpriced-text { font-family: var(--serif); font-size: 17px; line-height: 24px; color: var(--ink-2); max-width: 34em; }
+.plan-unpriced-names { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; column-gap: var(--s4); }
+.plan-unpriced-names li { min-width: 0; }
+.plan-unpriced-names a {
+  display: flex; align-items: center; min-width: var(--touch); min-height: var(--touch);
+  font-size: 15px; line-height: 20px; font-weight: 500; overflow-wrap: anywhere;
+}
+.plan-unpriced-rest { border-top: 0; }
+.plan-unpriced-rest > .disclosure-body { padding: 0; }

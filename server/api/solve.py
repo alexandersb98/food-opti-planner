@@ -168,11 +168,10 @@ def _read(db: DbSession) -> _Setup | Failure:
     stored = db.scalars(queries.recipes().order_by(models.Recipe.id)).all()
     # A recipe with a line that does not convert is left out (`translate.converts`).
     rows = [row for row in stored if translate.converts(row)]
-    only, never = translate.filter_names(plan, "only"), translate.filter_names(plan, "never")
     setup: _Setup | Failure
     if not stored:
         setup = "no_recipes"
-    elif not rows or not translate.usable_recipes(rows, tags, only, never):
+    elif not translate.could_use(plan, tags, stored):
         # The library refuses such a request.
         setup = "no_usable_recipes"
     else:
