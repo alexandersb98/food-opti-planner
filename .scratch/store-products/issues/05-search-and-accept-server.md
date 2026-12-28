@@ -18,11 +18,32 @@ Spec: decisions 3, 4 and 11; "Finding matches", the paragraph on Accept; "Screen
 
 Blocked by: 02, 03, 04
 
-Status: ready-for-agent
+Status: done
 
-- [ ] API tests with an injected store for each route and each error above, including Mathem off, blocked and unreadable
-- [ ] The same product accepted for two ingredients has one product row
-- [ ] Accept with the page failing: accepted, priced, no nutrition, no `fetched_at`
-- [ ] A hit with a URL on another host is refused
-- [ ] `list_ingredients` runs a constant number of queries
-- [ ] No database transaction is open while a page is being fetched
+- [x] API tests with an injected store for each route and each error above, including Mathem off, blocked and unreadable
+- [x] The same product accepted for two ingredients has one product row
+- [x] Accept with the page failing: accepted, priced, no nutrition, no `fetched_at`
+- [x] A hit with a URL on another host is refused
+- [x] `list_ingredients` runs a constant number of queries
+- [x] No database transaction is open while a page is being fetched
+
+## Comments
+
+**The API**
+- The accept is stored first, and the page is read after it, in a transaction of its own. So the match stands if the server stops in between, and a unit change meanwhile converts the match's conversion as usual.
+- `conversion` in `POST`: left out, a suggestion's own conversion is dropped, as the user did not tick it, while a product accepted already keeps its conversion. Null clears it in both. In `PUT` left out is unchanged, null clears.
+- `PUT` takes `make_default` (false changes nothing) and `conversion`. It and `DELETE` answer 404 for a product that is not accepted. Neither needs the store, so both work with Mathem off.
+- `DELETE` removes the match, so the product may be suggested again. `new_default` is ignored unless the default is removed. With no other accepted product it may be left out.
+- "First accepted" means that no other product is accepted. After the default was removed for `none`, a new product becomes the default only with `make_default`. **For ticket 07:** the spec makes it the default when there is none, so send `make_default: true` there if that is what the user should get.
+- Accepting a rejected product works, by hit or by `product_id`. `product_id` is refused (422 `unknown_product`) when the ingredient has no match with it.
+- Errors about the store have the loc `["store"]`; go by their type. 422 types: `one_product`, `not_a_store_address`, `another_product`, `unknown_product`, `new_default_required`, and those of the conversions.
+- The ingredient's `products` leave out `category` and `ingredients_text`, as the ingredient list has them for every ingredient.
+
+**For tickets 11 and 12**
+- `apply_page` takes the session first, as it looks up the source's columns.
+- Lock the ingredient's row before its matches change, and the product's before it changes, in that order, and make the change again after an `IntegrityError`: `products._write` and `_locked_ingredient` do this; make them public if needed.
+- When a page can't be read, a product that was known already gets the hit's fields, and keeps its nutrition, `fetched_at` and `removed_at`. Only a page that was read clears `removed_at`. A 404 at accept does not set it; the refresh does.
+- `store_runtime.mathem_store` turns the fetcher's `PageUnreadable` into `StoreUnreadable`.
+
+**Left as it is**
+- A lone surrogate (`"\ud800"`) in any text of a request gives a 500, in every route: FastAPI repeats the input in its 422, which can't be encoded. Nothing is stored.

@@ -89,12 +89,17 @@ Names that more than one ticket uses. The owning ticket creates them exactly lik
 - `StoreUnreadable(Exception)`: the page came, but is not in the shape we know.
 - `ProductHit` (frozen dataclass): `store_id, name, brand, pack_text: str`; `pack_amount: Decimal | None`, `pack_unit: str | None`; `price: Decimal`; `unit_price: Decimal | None`, `unit_price_unit: str | None`; `availability: Literal["available", "available_later", "sold_out"]`; `url: str`.
 - `ProductPage` (frozen dataclass): `hit: ProductHit`, `category: str`, `ingredients_text: str`, `nutrition_basis: Literal["g", "ml"] | None` (per 100 of it), `nutrition: dict[str, Decimal]` by column key.
-- `Store` (Protocol): `key: str`, `search(phrase: str) -> list[ProductHit]`, `product(url: str) -> ProductPage`. Implementations: `MathemStore(get: Callable[[str], str])` (a URL in, HTML out) and `FakeStore()`.
+- `Store` (Protocol): `key: str`, `search(phrase: str) -> list[ProductHit]`, `product(url: str) -> ProductPage`, `product_id(url: str) -> str | None` (the id in the address of a product's page at this store, None for any other address; fetches nothing). `search` and `product` raise only `ProductNotFound`, `StoreUnavailable` or `StoreUnreadable`. Implementations: `MathemStore(get: Callable[[str], str])` (a URL in, HTML out) and `FakeStore()`.
 - Column keys, names, units (`MATHEM_COLUMNS`): `price` Price kr · `energy_kj` Energy kJ · `energy_kcal` Energy kcal · `fat` · `saturated_fat` · `carbohydrates` · `sugars` · `protein` · `salt`, the last six in g.
 
 **Tables (04),** `server/models.py`: `Product`, `ProductValue`, `ProductMatch`; `Ingredient.product_matches`, `.products_searched_at`, `.no_product_needed`; `DataSource.kind` (`"file"` or `"store"`). `ProductMatch`: `status`, `rank`, `is_default`, `conversion_unit`, `conversion_factor` (the last two both set or both None, and None on a rejected match). `Settings.mathem_contact`, `.store_fake` and `.store_on` (either is set). `MATHEM_KEY` in `server/stores/base.py`.
 
-**App state (05):** `app.state.store: Store | None`, None when Mathem is off. Routes that need it answer 503 `store_not_configured`. `app.state.store_run`: one lock for matching and refresh runs; a second run answers 409 `already_running`.
+**App state (05):** `app.state.store: Store | None`, None when Mathem is off. Routes that need it answer 503 `store_not_configured`. `app.state.store_run`: one lock for matching and refresh runs; a second run answers 409 `already_running`. `create_app(store=...)` is for tests.
+
+**Products (05),** `server/products.py` (no FastAPI) and `server/api/products.py`
+- `search(store, phrase)`: the first 20 hits. `save_hit(db, store_key, hit) -> Product`: the hit's product, made or updated. `apply_page(db, product, page)`: a fetched page in place of all the product had, with `fetched_at` set and `removed_at` cleared. The caller commits.
+- In `server/api/products.py`: `ActiveStore`, the route parameter that answers 503 when Mathem is off. The store's failures answer 502 with the type `store_unreachable`, `store_blocked` or `store_unreadable`.
+- `Ingredient.products` in the API: the accepted matches, the default first, then the suggested by rank (`server/api/product_answers.py`).
 
 **Value rule (06),** `server/values_in_use.py`
 - `Origin = Literal["product", "generic", "missing"]`
