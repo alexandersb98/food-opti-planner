@@ -44,12 +44,18 @@ class Refused(Exception):
         self.msg = msg
 
 
+class UnitChanged(Exception):
+    """The conversion was typed for another unit than the ingredient has now."""
+
+
 @dataclass(frozen=True)
 class Conversion:
     """"1 `unit` = `factor` of the ingredient's own unit", for one match."""
 
     unit: str
     factor: Decimal
+    # The ingredient's own unit when the factor was typed, if a person typed it.
+    typed_for: str | None = None
 
 
 class Keep:
@@ -282,10 +288,12 @@ def set_conversion(
     ingredient: models.Ingredient, match: models.ProductMatch, conversion: Conversion | None
 ) -> None:
     """Give the match a conversion, or None for none. Raises `Refused` for a
-    unit that can't have one. The ingredient must be locked."""
+    unit that can't have one, and `UnitChanged`. The ingredient must be locked."""
     if conversion is None:
         match.conversion_unit = match.conversion_factor = None
         return
+    if conversion.typed_for is not None and units.ratio(conversion.typed_for, ingredient.unit) != 1:
+        raise UnitChanged
     # It may repeat a unit the ingredient has a conversion for: it wins, for
     # this product only.
     error = conversions.unit_error(ingredient, conversion.unit, [])

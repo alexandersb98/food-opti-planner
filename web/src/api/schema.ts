@@ -864,6 +864,8 @@ export interface components {
         AcceptProduct: {
             conversion?: components["schemas"]["ConversionFields"] | null;
             hit?: components["schemas"]["ProductHitFields"] | null;
+            /** Ingredient Unit */
+            ingredient_unit?: string | null;
             /** Make Default */
             make_default?: boolean | null;
             /** Product Id */
@@ -1698,6 +1700,8 @@ export interface components {
         /** ProductChange */
         ProductChange: {
             conversion?: components["schemas"]["ConversionFields"] | null;
+            /** Ingredient Unit */
+            ingredient_unit?: string | null;
             /**
              * Make Default
              * @default false
@@ -3175,6 +3179,15 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description The conversion was typed for another unit of the ingredient */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"];
+                };
+            };
             /** @description Neither or both of the product and the hit, a product without a match, a hit that is not the store's, or a unit that can't have a conversion */
             422: {
                 headers: {
@@ -3226,6 +3239,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description The conversion was typed for another unit of the ingredient */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"];
+                };
             };
             /** @description A unit that can't have a conversion */
             422: {
