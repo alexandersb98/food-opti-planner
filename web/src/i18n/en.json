@@ -908,6 +908,8 @@
     "today": "today",
     "todayJump": "Today",
     "mealIngredients": "{meal}, ingredients",
+    "unpriced": "unpriced",
+    "missing": "missing",
     "portions": "{portion} portion | {portion} portions",
     "ingredientsFor": "Ingredients for {portion} portion | Ingredients for {portion} portions",
     "mealTotals": "This meal’s totals",

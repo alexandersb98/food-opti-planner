@@ -5,6 +5,7 @@ import type { PlanResult } from '../../../api/types'
 import { dateRange, localDate } from '../../../dates'
 import { missRows } from '../../../misses'
 import { genericPart, planMarks } from '../../../planMarks'
+import { nothingKnown } from '../../../totals'
 import { useLoad } from '../../hooks/useLoad'
 import { useT } from '../../i18n/i18n'
 import { toast } from '../../shell/toast'
@@ -21,7 +22,7 @@ const amount = (value: string | undefined, unit: string) => `${value ?? ''} ${un
 
 /**
  * The Menu's colophon (R1): how the week turned out (the status, the
- * week's first attribute as a pull figure, the missed goals or "All goals
+ * week's first known attribute as a pull figure, the missed goals or "All goals
  * met") and the totals table, then the plan's actions. An unsaved plan is
  * saved or discarded, leading to Today or back to the review; a saved plan is deleted
  * (back to the archive) or used for today when it covers today and isn't
@@ -51,8 +52,10 @@ export function MenuColophon({ plan }: { plan: PlanResult }) {
   const canUseForToday = plan.saved && today !== null && used.data !== undefined && !usedToday
 
   const misses = missRows(plan, t)
-  const first = plan.attributes[0]
   const marks = useMemo(() => planMarks(plan.meals.flat().flatMap((meal) => meal.items), plan.attributes), [plan])
+  // the pull figure: the first attribute that something is known of
+  const pull = plan.attributes.findIndex((_, i) => !nothingKnown(plan.totals[i] ?? '0', marks[i]!))
+  const pulled = plan.attributes[pull]
   const collapsible = plan.attributes.length > SHOWN_COLLAPSED
   const rows = collapsible && !expanded ? plan.attributes.slice(0, SHOWN_COLLAPSED) : plan.attributes
   const name = dateRange(plan.start_date, plan.days)
@@ -129,13 +132,13 @@ export function MenuColophon({ plan }: { plan: PlanResult }) {
       </h2>
       <p className="lead-text dropcap colophon-standfirst">{turnedOut}</p>
 
-      {first ? (
+      {pulled ? (
         <p className="colophon-pull">
           <span className="colophon-big">
-            {plan.totals[0]}
-            {first.unit ? <small>{first.unit}</small> : null}
+            {plan.totals[pull]}
+            {pulled.unit ? <small>{pulled.unit}</small> : null}
           </span>
-          {t('menu.pullFor', { name: first.name.toLocaleLowerCase('en'), average: amount(plan.averages[0], first.unit) })}
+          {t('menu.pullFor', { name: pulled.name.toLocaleLowerCase('en'), average: amount(plan.averages[pull], pulled.unit) })}
         </p>
       ) : null}
 

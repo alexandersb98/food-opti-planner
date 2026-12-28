@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { Link } from 'react-router'
 import type { Attribute } from '../../../api/types'
 import { fraction, type Fraction } from '../../../fractions'
+import { nothingKnown } from '../../../totals'
 import { useT } from '../../i18n/i18n'
 import { Sheet } from '../sheet/Sheet'
 import './total-mark.css'
@@ -29,7 +30,8 @@ export interface TotalMarkProps {
   stacked?: boolean
   /** Print the attribute's name before the amount, where no heading does. */
   named?: boolean
-  /** Printed right after the amount: ", under 120". */
+  /** Printed right after the amount: ", under 120". The amount is then printed
+   * also when nothing adds to it. */
   after?: ReactNode
 }
 
@@ -58,7 +60,8 @@ export function TotalMark(props: TotalMarkProps) {
   }
 
   const allGeneric = generic && !fromProduct
-  const countAlone = missing && !fromProduct && size(value).num === 0n
+  // what follows the amount (", under 120") needs an amount before it
+  const countAlone = nothingKnown(value, props) && !after
   const missingText = t(attribute.is_price ? 'totalMark.unpriced' : 'totalMark.missing', missingIngredients.length)
   const genericText = genericWords()
 
@@ -100,7 +103,6 @@ export function TotalMark(props: TotalMarkProps) {
         ) : null}
         <span className="visually-hidden">{t('totalMark.show', { name: attribute.name })}</span>
       </button>
-      {countAlone ? after : null}
       {/* at the end of the body: the total may be in a table or a form */}
       {createPortal(
         <Sheet

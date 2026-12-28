@@ -276,7 +276,7 @@ test('the day’s totals have their marks, which list the ingredients without li
   expect(within(sheet).queryByRole('link')).toBeNull()
 })
 
-test('a missed goal keeps its bound beside the mark, also when nothing adds to the total', async () => {
+test('a missed goal keeps its amount and bound beside the mark, also when nothing adds to the total', async () => {
   today('2026-10-10')
   const goals = [resultGoal({ name: 'Energy per day', attribute: 0 }), resultGoal({ name: 'Cost per day', attribute: 1 })]
   const misses = [
@@ -287,8 +287,28 @@ test('a missed goal keeps its bound beside the mark, also when nothing adds to t
   shown.meals[0] = shown.meals[0]!.slice(1) // only the lunch, without any price
   await mountSaved(shown)
   const totals = dayTotals(day('Monday 21 Sep'))
-  expect(printed(totals)).toEqual(['Energy 1040 kcal, under 1200 · all generic', 'Cost 2 unpriced, under 5'])
+  expect(printed(totals)).toEqual(['Energy 1040 kcal, under 1200 · all generic', 'Cost 0 kr, under 5 + 2 unpriced'])
   expect(within(totals).getAllByText('(goal missed)')).toHaveLength(2)
+})
+
+test('a dish’s margin prints no 0 for a value that no ingredient has, and stays without marks', async () => {
+  today('2026-10-10')
+  const shown = markedWeek()
+  // beans and salt without protein either; the breakfast's cost is partly known
+  shown.attributes = [{ ...cost, is_price: true }, protein]
+  shown.meals = shown.meals.map(([breakfast, lunch, dinner]) => [
+    { ...breakfast!, totals: ['6', '0'], items: [item('Oats', null, [0, null], [1, '0']), item('Milk', 'Fabel Mjölk 3%')] },
+    { ...lunch!, totals: ['0', '0'], items: [item('Beans', null, [0, null], [1, null]), item('Salt', null, [0, '0'], [1, null])] },
+    dinner!,
+  ])
+  await mountSaved(shown)
+  const [breakfast, lunch] = courses(day('Monday 21 Sep')).map((course) => course.querySelector<HTMLElement>('.menu-margin')!)
+  expect(text(breakfast!)).toBe('Cost 6 kr, Protein 0 g')
+  expect(printedTotal(lunch!)).toBe('– kr– g')
+  const heard = lunch!.cloneNode(true) as HTMLElement
+  heard.querySelectorAll('[aria-hidden]').forEach((el) => el.remove())
+  expect(text(heard)).toBe('Cost unpriced, Protein missing')
+  expect(within(lunch!).queryByRole('button')).toBeNull()
 })
 
 test('a plan from before the marks shows no mark and no product', async () => {

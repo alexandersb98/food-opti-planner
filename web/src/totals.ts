@@ -85,6 +85,16 @@ export function countedIngredients(items: readonly Amount[], factorOf: FactorOf)
   return new Set(items.flatMap(({ ingredient, unit = '' }) => (factorOf(ingredient, unit) ? [ingredient.id] : [])))
 }
 
+/** Whether nothing is known of a total: ingredients miss the value, no product
+ * counts and the total is 0. Printed as a number it would look like a real 0,
+ * such as a free dish. */
+export function nothingKnown(
+  value: string,
+  marks: { missingIngredients: readonly unknown[]; fromProduct: boolean },
+): boolean {
+  return marks.missingIngredients.length > 0 && !marks.fromProduct && fraction(value).num === 0n
+}
+
 /** A plain decimal number rounded to at most `decimals` places, half away
  * from zero, without trailing zeros: "270.004" to 2 places is "270". */
 export function roundedText(text: string, decimals: number): string {

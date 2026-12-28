@@ -50,7 +50,7 @@ const FORMS: Array<[string, Partial<TotalMarkProps>, string]> = [
   ['a unit-less attribute', { attribute: { ...protein, unit: '' } }, '92'],
   ['with its name and what follows it', { named: true, after: ', under 120' }, 'Protein 92 g, under 120'],
   ['a generic part, with both', { named: true, after: ', under 120', generic: '15', genericIngredients: [oats] }, 'Protein 92 g, under 120 · 15 g generic'],
-  ['everything missing, with both', { named: true, after: ', under 120', value: '0', missingIngredients: [oats], fromProduct: false }, 'Protein 1 missing, under 120'],
+  ['everything missing, with both', { named: true, after: ', under 120', value: '0', missingIngredients: [oats], fromProduct: false }, 'Protein 0 g, under 120 + 1 missing'],
   ['a generic part', { generic: '15', genericIngredients: [oats] }, '92 g · 15 g generic'],
   ['all of it generic', { generic: '92', genericIngredients: [oats], fromProduct: false }, '92 g · all generic'],
   ['a generic part that rounds to 0', { genericIngredients: [oats] }, '92 g · 1 generic'],

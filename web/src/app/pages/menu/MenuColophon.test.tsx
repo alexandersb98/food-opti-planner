@@ -80,6 +80,25 @@ test('the colophon says how the week turned out, with the first attribute as a p
   expect(within(colophon).queryByRole('list')).toBeNull()
 })
 
+/** The week with one breakfast a day, whose only item misses `missing` (attribute indexes). */
+function unknownWeek(missing: number[], fields: Partial<PlanResult>) {
+  const marks = missing.map((attribute) => ({ attribute, origin: 'missing' as const, contribution: null }))
+  const items = [{ ingredient: 'Oats', unit: 'g', amount: '80', product: null, marks }]
+  const meals = Array.from({ length: 7 }, () => [resultMeal({ name: 'Breakfast', planned: true, recipe: 'Porridge', portion: '1', totals: ['0', '0'], items })])
+  return week({ attributes: [{ ...cost, is_price: true }, protein], meals, ...fields })
+}
+
+test('the pull figure is the first attribute that something is known of', async () => {
+  const { colophon } = await mount(unknownWeek([0], { totals: ['0', '630'], averages: ['0', '90'] }))
+  expect(text(colophon.querySelector('.colophon-pull')!)).toBe('630gfor the week’s protein, about 90 g a day.')
+})
+
+test('with nothing known of any attribute there is no pull figure', async () => {
+  const { colophon } = await mount(unknownWeek([0, 1], { totals: ['0', '0'], averages: ['0', '0'] }))
+  expect(colophon.querySelector('.colophon-pull')).toBeNull()
+  expect(within(colophon).getAllByRole('cell').map(printedTotal)).toEqual(['1 unpriced', '1 unpriced', '1 missing', '1 missing'])
+})
+
 const proteinGoal = resultGoal({ name: 'Protein per day', attribute: 1, min: '12' })
 const proteinMiss = resultMiss({ goal: 0, day: 2, bound: '12', actual: '10', amount: '2', percent: '16.7' })
 

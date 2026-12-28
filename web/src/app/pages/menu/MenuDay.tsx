@@ -2,9 +2,9 @@ import { memo, useCallback, useId, useMemo, useState, type CSSProperties } from 
 import { Link } from 'react-router'
 import type { PlanResult, ResultMeal } from '../../../api/types'
 import { dayLine, dayValues } from '../../../misses'
-import { genericPart, planMarks } from '../../../planMarks'
+import { genericPart, planMarks, type PlanMarks } from '../../../planMarks'
 import { portionAmount, portionFigure } from '../../../portions'
-import { roundedText } from '../../../totals'
+import { nothingKnown, roundedText } from '../../../totals'
 import { useT } from '../../i18n/i18n'
 import { TotalMark } from '../../ui/totalMark/TotalMark'
 import { dayParts } from './menuText'
@@ -141,6 +141,7 @@ function Course({
   detailId: string
 }) {
   const t = useT()
+  const marks = useMemo(() => planMarks(meal.items, plan.attributes), [meal, plan])
   if (!meal.planned || meal.recipe === null) {
     return (
       <li className="menu-course is-skip">
@@ -185,14 +186,25 @@ function Course({
           {margins.map((attribute, i) => (
             <span key={i} className="menu-fig">
               <span className="visually-hidden">{`${i > 0 ? ', ' : ''}${attribute.name} `}</span>
-              <b>{meal.totals[i] ?? '0'}</b> {attribute.unit}
+              {nothingKnown(meal.totals[i] ?? '0', marks[i]!) ? (
+                <>
+                  <span aria-hidden="true">
+                    <b>–</b> {attribute.unit}
+                  </span>
+                  <span className="visually-hidden">{t(attribute.is_price ? 'menu.unpriced' : 'menu.missing')}</span>
+                </>
+              ) : (
+                <>
+                  <b>{meal.totals[i] ?? '0'}</b> {attribute.unit}
+                </>
+              )}
             </span>
           ))}
         </p>
       ) : null}
       <div id={detailId} className="menu-detail" hidden={!open}>
         {open ? (
-          <MealDetail plan={plan} meal={meal} portion={portion} count={count} />
+          <MealDetail plan={plan} meal={meal} marks={marks} portion={portion} count={count} />
         ) : null}
       </div>
     </li>
@@ -201,9 +213,20 @@ function Course({
 
 /** An opened meal: its ingredients, each with the product it was when the plan
  * was made, and its totals with their marks. */
-function MealDetail({ plan, meal, portion, count }: { plan: PlanResult; meal: ResultMeal; portion: string; count: number }) {
+function MealDetail({
+  plan,
+  meal,
+  marks,
+  portion,
+  count,
+}: {
+  plan: PlanResult
+  meal: ResultMeal
+  marks: readonly PlanMarks[]
+  portion: string
+  count: number
+}) {
   const t = useT()
-  const marks = useMemo(() => planMarks(meal.items, plan.attributes), [meal, plan])
   return (
     <>
       <p className="menu-detail-head">{t('menu.ingredientsFor', { portion }, count)}</p>
