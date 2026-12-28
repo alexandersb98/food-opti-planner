@@ -1,0 +1,147 @@
+# Store products and prices from Mathem: tickets
+
+Tickets for [the spec](../../../docs/superpowers/specs/2026-12-27-store-products-design.md) ("the spec"), one file per ticket, numbered in dependency order (blockers first). An agent in a fresh context needs three things: the spec, this README, and its one ticket.
+
+**Before starting:** the spec's status line still says "Waiting for the user's approval". Get that approval, and the answers to "Questions for the owner" below, before the first ticket is started.
+
+## Tickets
+
+| # | Ticket | Blocked by | Wave | Spec phase |
+|---|---|---|---|---|
+| 01 | [A blank value is missing, not 0](01-blank-is-missing.md) | none | 1 | P2 prefactor |
+| 02 | [Polite fetching from one host](02-polite-fetching.md) | none | 1 | P1 |
+| 03 | [Reading Mathem's pages, and a fake store](03-reading-mathem-pages.md) | none | 1 | P1 |
+| 04 | [Product tables, and Mathem as a data source](04-product-tables-and-source.md) | 01 | 2 | P1 |
+| 05 | [Search and accept a product (server)](05-search-and-accept-server.md) | 02, 03, 04 | 3 | P1 |
+| 06 | [The value rule, in recipe totals and the planner](06-value-rule.md) | 04 | 3 | P2 |
+| 07 | [Products on the ingredient page](07-ingredient-page-products.md) | 05, 06 | 4 | P1 |
+| 08 | [Marks on recipes, and the value in use on the ingredient page](08-marks-on-recipes.md) | 06 | 4 | P2 |
+| 09 | [Frozen plans keep products and marks (server)](09-frozen-plan-marks.md) | 06 | 4 | P2 |
+| 10 | [Warn about unpriced ingredients before planning](10-unpriced-warning.md) | 06 | 4 | P2 |
+| 11 | [AI matching, one batch per call (server)](11-ai-matching-server.md) | 05 | 4 | P3 |
+| 12 | [Refreshing products, one batch per call (server)](12-refresh-server.md) | 05 | 4 | P4 |
+| 13 | [Marks and product names on The Menu](13-marks-on-the-menu.md) | 08, 09 | 5 | P2 |
+| 14 | [The Products page: reviewing suggestions](14-products-page.md) | 07 | 5 | P3 |
+| 15 | [Find products: the run and its progress](15-find-products-run.md) | 11, 14 | 6 | P3 |
+| 16 | [Refresh on open, Refresh prices, and removed products](16-refresh-in-the-app.md) | 12, 15 | 7 | P4 |
+| 17 | [End-to-end flow, sample data, settings and docs](17-end-to-end-and-docs.md) | 10, 13, 16 | 8 | all |
+
+## Parallel waves
+
+A ticket's wave is one more than the latest wave among its blockers. A ticket can start as soon as its own blockers are done; the waves are the coarse schedule.
+
+| Wave | Tickets | Subagents | What exists afterwards |
+|---|---|---|---|
+| 1 | 01, 02, 03 | 3 | Blanks are missing; a polite fetcher; a page reader with a fake store |
+| 2 | 04 | 1 | Tables, and Mathem's columns can be mapped |
+| 3 | 05, 06 | 2 | Products can be accepted through the API; their values count in totals and plans |
+| 4 | 07, 08, 09, 10, 11, 12 | 6 | Products by hand in the app (P1); most of P2; servers for P3 and P4 |
+| 5 | 13, 14 | 2 | P2 complete: costs visible everywhere. The review page |
+| 6 | 15 | 1 | P3 complete |
+| 7 | 16 | 1 | P4 complete |
+| 8 | 17 | 1 | One end-to-end flow, docs, deploy setting |
+
+The longest chain is 01 → 04 → 05 → 07 → 14 → 15 → 16 → 17, so eight steps is the minimum however many agents run.
+
+If fewer than six agents run in wave 4, start 07 first (it is on the longest chain), then 11 and 12, then 08 and 09 (13 needs both), then 10.
+
+**A good place to stop and look** is after 13: the phases P1 and P2 are then complete, and the app is useful with products picked by hand.
+
+## Dependency graph
+
+```mermaid
+graph LR
+  T01[01 Blank is missing] --> T04[04 Tables + source]
+  T02[02 Polite fetching] --> T05[05 Search + accept, server]
+  T03[03 Page reader + fake] --> T05
+  T04 --> T05
+  T04 --> T06[06 Value rule]
+  T05 --> T07[07 Ingredient page products]
+  T06 --> T07
+  T06 --> T08[08 Marks on recipes]
+  T06 --> T09[09 Frozen plan marks]
+  T06 --> T10[10 Unpriced warning]
+  T05 --> T11[11 AI matching, server]
+  T05 --> T12[12 Refresh, server]
+  T08 --> T13[13 Marks on The Menu]
+  T09 --> T13
+  T07 --> T14[14 Products page]
+  T11 --> T15[15 Find products run]
+  T14 --> T15
+  T12 --> T16[16 Refresh in the app]
+  T15 --> T16
+  T10 --> T17[17 End to end + docs]
+  T13 --> T17
+  T16 --> T17
+```
+
+## Shared interfaces
+
+Names that more than one ticket uses. The owning ticket creates them exactly like this; if it must differ, it changes this section in the same commit.
+
+**Fetching (02),** `server/stores/errors.py` and `server/stores/polite.py`
+- `ProductNotFound(Exception)`: the page answered 404 or 410.
+- `StoreUnavailable(Exception)` with `reason: Literal["unreachable", "blocked"]`.
+- `PoliteFetcher.get(url: str) -> FetchedPage`.
+
+**Store (03),** `server/stores/base.py`
+- `StoreUnreadable(Exception)`: the page came, but is not in the shape we know.
+- `ProductHit` (frozen dataclass): `store_id, name, brand, pack_text: str`; `pack_amount: Decimal | None`, `pack_unit: str | None`; `price: Decimal`; `unit_price: Decimal | None`, `unit_price_unit: str | None`; `availability: Literal["available", "available_later", "sold_out"]`; `url: str`.
+- `ProductPage` (frozen dataclass): `hit: ProductHit`, `category: str`, `ingredients_text: str`, `nutrition_basis: Literal["g", "ml"] | None` (per 100 of it), `nutrition: dict[str, Decimal]` by column key.
+- `Store` (Protocol): `key: str`, `search(phrase: str) -> list[ProductHit]`, `product(url: str) -> ProductPage`. Implementations: `MathemStore(get: Callable[[str], str])` (a URL in, HTML out) and `FakeStore()`.
+- Column keys, names, units (`MATHEM_COLUMNS`): `price` Price kr · `energy_kj` Energy kJ · `energy_kcal` Energy kcal · `fat` · `saturated_fat` · `carbohydrates` · `sugars` · `protein` · `salt`, the last six in g.
+
+**Tables (04),** `server/models.py`: `Product`, `ProductValue`, `ProductMatch`; `Ingredient.product_matches`, `.products_searched_at`, `.no_product_needed`; `DataSource.kind` (`"file"` or `"store"`).
+
+**App state (05):** `app.state.store: Store | None`, None when Mathem is off. Routes that need it answer 503 `store_not_configured`. `app.state.store_run`: one lock for matching and refresh runs; a second run answers 409 `already_running`.
+
+**Value rule (06),** `server/values_in_use.py`
+- `Origin = Literal["product", "generic", "missing"]`
+- `ValueInUse` (frozen dataclass): `per_unit: Fraction | None` (per one of the ingredient's own unit; None when missing), `origin: Origin`, `problem: Problem | None`; `Problem(from_unit: str, to_unit: str)` says why the default product's value could not be used.
+- `ValueRule.load(db: Session) -> ValueRule` and `rule.value(ingredient, attribute) -> ValueInUse`. No other code reads `ingredient.values` or a product's values to add up a total.
+- `Attribute.is_price: bool` in the API: Mathem's `price` column is mapped to it. Its missing values are called "unpriced"; every other attribute's are "missing".
+
+**Runs (11, 12).** Both work in small calls that the browser repeats, never in a server task. Common to both: the request has `skip: list[int]` (ids that failed earlier in this run, so one bad page cannot loop forever); the answer has `done: int`, `failed: list[int]`, `remaining: int` and `stopped` (null, or why the run must end).
+
+## Conventions (all tickets)
+
+- **Branches.** The feature has one integration branch, and each ticket its own worktree and branch from it. A ticket merges the integration branch into its own before it reports done. Don't merge the feature to `main` between 01 and 08: a blank changes meaning before the screens show it, and `main` deploys.
+- **Migrations are serial.** `0017` belongs to 01, `0018` to 04, `0019` to 09. No other ticket adds one; one that finds it must takes the next number and says so in Comments. Each migration has a test in `tests/server/test_migrations.py` that starts from a database with rows.
+- **Generated files.** `web/openapi.json`, `web/src/api/schema.ts` and `web/src/test-units.json` come from `npm run gen:api`. Never merge them by hand: take either side and generate again.
+- **Shared lists.** `web/src/app/stores/sharedLists.ts` names what every write invalidates. A ticket that adds a write route adds its line, in the same commit as `gen:api`.
+- **Hot files in wave 4.** 07 and 08 both touch `IngredientForm.tsx`: each adds one line to it and keeps the rest in its own component file. 07 to 12 add messages to `en.json`, inside their own namespace and never at the end of the file. On a conflict, keep both sides.
+- **Exact numbers.** Values, prices and amounts are `Decimal` or `Fraction` on the server, strings in the API and `Fraction` (`web/src/fractions.ts`) in the browser. Never `float`, never `Number()` for arithmetic.
+- **No internet, no Mathem content.** Tests and fixtures use invented products in the shape of Mathem's pages. Nothing copied from the site is committed. No CI job contacts Mathem.
+- **Untrusted text.** Product names, categories and ingredient texts are data: never HTML, and in a prompt they go in a marked block, as the recipe import does.
+- **Tests.** Test first. Server: `python3 -m pytest`, and CI runs it on Postgres too (`TEST_DATABASE_URL`). Web: `npm run lint`, `npm run typecheck` and `npm test` in `web/`, through `mountApp` and `fakeServer`. All green before a ticket is done.
+- **Look.** UI tickets follow the look and primitives of the React app: the Conventions in [the React frontend's README](../../react-frontend/issues/README.md), and its "Screenshot checks" (390 × 844 and 1280 × 800, paper and evening), with the backend started with `STORE_FAKE=true` once 05 has landed. Screenshots are not committed.
+- **Status.** Set `Status: in-progress` when starting and `Status: done` when finished; append what the next tickets need to know under `## Comments`.
+
+## Review focus
+
+Situations the spec implies that are easy to miss. Each has a test in the ticket named.
+
+1. An ingredient's unit is changed (g to kg) while a match has its own conversion: the conversion's factor must follow, or prices are wrong by 1000 (04).
+2. The user answers **Keep mine** on a blank value, then saves the form: the value stays blank and the question does not come back (01).
+3. One product page that never parses must not make a run repeat for ever (11, 12, 15, 16).
+4. The app is open in two tabs and both start a run: no double AI calls, no error shown to the user (15, 16).
+5. The user edits a recipe in the browser: its live totals and the server's agree to the last decimal, also for a product priced per pack with a conversion (06).
+
+## Decided here, not in the spec
+
+Small calls made while splitting the work. Say so if one is wrong.
+
+1. **The Cost attribute and Mathem's data source row are created the first time the server starts with the contact setting,** not by a migration. A migration would give every installation a Cost attribute, also those that never use Mathem, and break the sample data, which needs an empty catalogue. If the user later unmaps or deletes Cost, it does not come back.
+2. **If an attribute named Cost exists with another unit,** the new one is called "Cost (Mathem)".
+3. **The setting is `MATHEM_CONTACT`.** `STORE_FAKE=true` swaps in the fake store for tests, screenshots and the end-to-end run; the deploy job refuses it, as it does the fake AI.
+4. **A removed product** clears "last searched" on the ingredients that have it as default, so the normal matching run finds replacements for the review list.
+5. **Pages:** Products comes after Ingredients in the Contents.
+6. **Design decision #32** (ingredients and products as separate concepts) in the main design document is amended in ticket 17, when the code matches.
+
+## Questions for the owner
+
+Each has a default that the tickets follow until answered.
+
+1. **"Search again" and AI.** The spec calls it the way to retry an ingredient, and also says the user types the phrase. Default: it opens the same by-hand search as on the ingredient page, lists Mathem's hits and spends no AI call. The alternative is that AI ranks the hits for the typed phrase, one call each time. (14)
+2. **A pack in "st" with a price per kg.** The spec uses the unit price only when the pack size can't be read. A pepper sold as "1 st" at a price per kg then counts as unpriced for an ingredient in g, although the price per kg would work. Default: follow the spec. Suggestion: also use the unit price when the pack's unit doesn't convert. (06)
+3. **Every number starts out as generic.** Before products are accepted, all totals read like "Protein 92 g · 92 g generic", and attributes Mathem has no column for (fibre, vitamins) always will. Default: follow the spec. The alternative is to mark generic values only for attributes that a Mathem column is mapped to. (06)
