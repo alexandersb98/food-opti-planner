@@ -105,8 +105,8 @@ second:
 
 | When | What |
 |---|---|
-| **Find products**, or a new ingredient is added, or an accepted product is found to be no longer sold | One search page for each ingredient that was never searched for, or needs a replacement |
-| You search by hand, or press **Search again** | One search page |
+| **Find products**, or a new ingredient is added, or an accepted product is found to be no longer sold (all three only with an AI key) | One search page for each ingredient that was never searched for, or needs a replacement |
+| You search by hand, or press **Search again** (ranked by AI with an AI key, else as Mathem lists them) | One search page |
 | You accept a product | That product's page, for its nutrition and price |
 | The app is opened | The pages of accepted products last read over 7 days ago. After trouble with Mathem, not again by itself for an hour |
 | **Refresh prices** | The pages of all accepted products, now |
@@ -119,9 +119,17 @@ owner chose to go ahead because the app is private, so keep it that way.
 [`docs/deploy.md`](docs/deploy.md), "Products from Mathem"). Accepted products stay in
 use with the price and nutrition they last had, and nothing more is fetched.
 
+<a id="mathem-changed"></a>**If the app says "Mathem's site may have changed",** it
+couldn't read any of the pages it got. Nothing is lost: accepted products keep the
+price and nutrition they last had. Try again some hours later. If it stays, the site
+probably has a new shape, and the code that reads it needs fixing:
+`server/stores/mathem.py`, with the invented pages in
+`tests/server/test_store_mathem.py` changed to match first. Turn the feature off
+until then, as above.
+
 **The Cost attribute** (kr) is made the first time the server starts with the
 contact, and Mathem's price fills it. Which of your attributes the nutrients fill
-(Protein, Fat, ...) you choose once, under Settings, Data sources, **Mathem**.
+(protein, fat, fibre and so on) you choose once, under Settings, Data sources, **Mathem**.
 Until then a product gives only its price.
 
 **AI calls.** Find products uses two AI calls for every 10 ingredients, from the same
@@ -130,7 +138,8 @@ ingredients take about 60 calls: more than one day's worth. Either let it stop a
 press **Find products** again the next day, as what it found is kept, or raise the
 limit for that day. Adding an ingredient uses two calls and Search again one.
 Accepting products and refreshing prices use none, unless a product is no longer
-sold: a replacement is then searched for, also after the refresh on opening the app. Without an AI key you can still
+sold: a replacement is then searched for, also after the refresh on opening the app (at most 20
+ingredients then, about 4 calls). Without an AI key you can still
 search and accept by hand, one ingredient at a time.
 
 A script to build the Livsmedelsverket data file,
@@ -199,8 +208,8 @@ tests and local use only, and the deploy refuses it.
 
 To fill an empty local database with sample data, run `npm run sample-data` in
 `web/` with the backend started with `DATA_SOURCES_DIR=tests/data/data_sources` and
-the login password in `PLANNER_PASSWORD`. It changes nothing in a database that is in
-use. With `STORE_FAKE=true` on the backend it adds products too: some accepted, one to
+the login password in `PLANNER_PASSWORD`. It changes nothing in a database in which
+something was added or changed since its first start. With `STORE_FAKE=true` on the backend it adds products too: some accepted, one to
 review and an ingredient without a price.
 
 The session cookie is `Secure`. Chrome and Firefox accept it on

@@ -12,7 +12,7 @@ Spec: "Testing", the end-to-end flow; the introduction to the Decisions (the cha
 
 Blocked by: 10, 13, 16
 
-Status: done, except the try against the real site
+Status: done
 
 - [ ] The end-to-end test passes in CI, and the older steps in it still do
 - [x] Sample data on a fresh database with and without the fake store
@@ -27,10 +27,11 @@ Status: done, except the try against the real site
 
 **End to end.** `catalog.e2e.ts` has a second, short test for the products (9 s; the first takes about 90 s). It makes its own ingredients and recipe through the API. It is skipped without the fake store, but not in CI, where a missing store fails it. The first test passes with and without the store.
 
-**Sample data** tells a fake store from a real one by accepting a product with the fake's address, which Mathem's reader refuses without fetching anything. It also refuses now when the plan's setup was changed or a plan was made. Beyond the ticket: a cost goal, and own costs for most ingredients.
+**Sample data** tells a fake store from a real one by accepting a product with the fake's address, which Mathem's reader refuses without fetching anything. It refuses a database in which anything was changed since its first start, as far as that can be told: the plan's setup, a preference, a source tag's rule, a Cost that was deleted or unmapped. A source's colour and the plan's start date can't be told, and are kept. Beyond the ticket: a cost goal, and own costs for most ingredients.
 
 **The deploy**
 - `MATHEM_CONTACT` is read from a repository **secret**, else from the variable the ticket names. A variable is printed in the job's log, which is public when the repository is. `docs/deploy.md` recommends the secret.
+- A value may not contain `|~|` or end in `|~`, as `|~|` separates the values for gcloud.
 - Any value of the repository variable `STORE_FAKE` fails the job, and the deploy removes it from the service if someone set it there by hand.
 
 **Where each row of the spec's Errors table is tested** (none was missing). Server tests are in `tests/server/`, app tests in `web/src/app/pages/`.
@@ -62,11 +63,13 @@ Status: done, except the try against the real site
 15. "No match found" became the list "Without a match".
 16. The ingredient's page shows the value in use only where it comes from the product, or why it can't.
 
-**For the try against the real site** (needs the owner's go-ahead and contact)
-1. One search, for example for onion: how many of the 20 hits have a pack size, and which texts are refused. Prices and unit prices agree with the page.
-2. Accept one product: its nutrition and price are right. Try one sold by volume (per 100 ml) if there is room for another request.
-3. **Refresh prices** with that one product: "1 product checked", and the name is unchanged.
-4. With a real AI key, Find products for a few ingredients: whether the phrases find the right things, the plain product comes first, and a suggested conversion is sensible.
-5. A search page and a product page are well under the 2 MB limit.
-6. Not seen on a real page so far: a multipack text, "<" in a nutrient, energy over 999 kJ, and an empty search result.
-7. Note what differed here, without copying any of the site's content.
+**The try against the real site** (2026-12-28, on the owner's say-so and with their contact; three requests: one search, one product, one refresh of it)
+- **Search:** all 42 items on the page were read, of which the app uses the first 20. Every one had a price, a unit price and an availability, and 41 had a pack size. The one refused was right to refuse: its pack price and unit price disagree, probably as the unit price goes by the drained weight. A country before the size is no trouble, and multipacks came as their total weight.
+- **Product page:** name, price, category and list of ingredients were read, and every nutrient was the same as in the table on the page. Only fibre was missing: the page lists it and the app didn't read it. It is now a tenth column, which the user maps to an attribute like the others.
+- **Refresh:** one checked, none removed, and nothing changed but the time it was read.
+- The pages were about 770 kB (search) and 515 kB (product), well under the 2 MB limit. They came in 0.6 to 1.2 seconds, without redirects.
+
+Beyond this and fibre nothing differed from the fixtures. **Still not tried:**
+- the phrases and the ranking of a real AI (there was no key), and the conversions it suggests;
+- a product that is no longer sold, one sold by volume or by the piece, and a search without hits;
+- the app's own connection to the address it has checked, as the requests went through a proxy. The first search in the deployed app shows whether that works.

@@ -173,17 +173,27 @@ Importing a recipe from a link or pasted text asks an AI service, and so does **
 products** (step 5c). This step is optional: without it the app works as before,
 and **Import recipe** on the Recipes page is disabled ("Needs an AI key").
 
-Make an API key at the provider (Anthropic by default) and store it:
+Make an API key at the provider (Anthropic by default) and store it. In a new Cloud
+Shell, first run `gcloud config set project` with your project id:
 
 ```
 read -rsp 'AI API key: ' VALUE; echo
 printf '%s' "$VALUE" | gcloud secrets create ai-api-key --data-file=-
 ```
 
-Step 6 below gives `meal-planner-run` read access to the secrets in
-its list. If you made this one, add `ai-api-key` to that list (or run
-the same `add-iam-policy-binding` command for it alone), and in step 8
-also set the repository variable `AI_ENABLED` to `true`, so that the
+The app also has to be allowed to read it. If you are doing the steps in order,
+add `ai-api-key` to the list in step 6. If you come back to this later, or used
+`scripts/setup-gcp.sh`, the app's account exists already, and this is the whole
+command (with your own project id):
+
+```
+PROJECT_ID=meal-planner-xyz     # yours
+gcloud secrets add-iam-policy-binding ai-api-key --project="$PROJECT_ID" \
+  --member="serviceAccount:meal-planner-run@$PROJECT_ID.iam.gserviceaccount.com" \
+  --role=roles/secretmanager.secretAccessor
+```
+
+Then set the repository variable `AI_ENABLED` to `true` (step 8), so that the
 deploy passes the secret to the app.
 
 The settings, all optional:
@@ -233,7 +243,8 @@ see that it works, open `/api/health`: it says `"store_configured": true`.
 
 After the first start with it there is an attribute **Cost** (kr), filled by Mathem's
 prices. To use the nutrition too, open Settings in the app, then **Mathem** under
-Data sources, and choose which attribute each column fills.
+Data sources, and choose which attribute each column (protein, fat, fibre and so on)
+fills.
 
 **What is fetched, and how often.** One page at a time, at most one a second: a search
 for each ingredient when you press **Find products** or add an ingredient, the page of a
@@ -248,9 +259,17 @@ products** again the next day (what it found is kept), or set `AI_DAILY_LIMIT` t
 100 for the first time and remove it afterwards, each time with **Run workflow**. The
 day changes at midnight UTC. Your provider charges for the calls.
 
+Afterwards it takes little: two calls when you add an ingredient, one for **Search
+again**, and two for every 10 ingredients whose product is no longer sold, to find a
+replacement. That search also follows the refresh on opening the app, for at most 20
+ingredients at a time, so about 4 calls.
+
 **To turn it off,** delete the secret (and the variable, if you made one) and **Run
 workflow**. Accepted products keep the prices and nutrition they last had, and
 nothing more is fetched.
+
+**If the app says "Mathem's site may have changed",** see
+[the README](../README.md#mathem-changed) for what to do.
 
 The deploy refuses a repository variable `STORE_FAKE`, which puts invented products in
 place of Mathem's for tests, and removes it from the service if it is there.

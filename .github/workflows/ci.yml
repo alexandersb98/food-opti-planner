@@ -178,8 +178,9 @@ jobs:
           remove=""
           for name in AI_PROVIDER AI_MODEL AI_DAILY_LIMIT MATHEM_CONTACT STORE_FAKE; do
             value="${!name}"
-            if [[ "$value" == *"$sep"* ]]; then
-              echo "$name must not contain $sep" >&2
+            # One that ends in the separator's start would split too early.
+            if [[ "$value|~" == *"$sep"* ]]; then
+              echo "$name must not contain $sep or end in |~" >&2
               exit 1
             fi
             if [ -n "$value" ]; then

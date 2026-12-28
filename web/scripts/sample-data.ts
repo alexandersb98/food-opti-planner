@@ -2,15 +2,17 @@
 // for screenshot checks: attributes, ingredients (with conversions and tags, one
 // added from the test data source), tags with a tag group, recipes with sections
 // and instructions, a plan setup with Must and Prefer goals and a recipe filter,
-// and one solved, saved plan used for today. With the fake store on
+// and one solved, saved plan of 7 days, which Today shows if the backend's first start was in the last 7 days. With the fake store on
 // (STORE_FAKE=true) also products: some accepted, one waiting for review, costs
 // that some ingredients have of their own, one without any price and a goal on the cost.
 //
 // Usage (backend started as in the README, with DATA_SOURCES_DIR=tests/data/data_sources):
 //   npm run sample-data
 // Settings: PLANNER_API (default http://localhost:8000), PLANNER_PASSWORD (default "sample").
-// Refuses any host but localhost, and any database that holds more than a first
-// start puts there. Never asks a real store for anything.
+// Refuses any host but localhost, and any database in which something was added
+// or changed since its first start, as far as that can be told: a source's colour
+// and the plan's start date can't, and are left as they are. Never asks a real
+// store for anything.
 
 const api = new URL(process.env.PLANNER_API ?? 'http://localhost:8000')
 const password = process.env.PLANNER_PASSWORD ?? 'sample'
@@ -45,19 +47,13 @@ interface Attribute extends Row {
   unit: string; decimals: number; ingredient_count: number; goal_count: number; mapping_count: number; is_price: boolean
 }
 interface Plan {
-  days: number; meals: { name: string }[]; skips: unknown[]; minimums: unknown[]; goals: unknown[]; tag_filters: unknown[]
+  start_date: string; solve_time_limit: number; days: number; meals: { name: string }[]; skips: unknown[]; minimums: unknown[]; goals: unknown[]; tag_filters: unknown[]
 }
 interface Hit { store_id: string; name: string; price: string; [field: string]: unknown }
 interface Product { product_id: number; name: string }
-interface Tag extends Row { source: unknown }
-interface DataSource { key: string; columns: { id: number; key: string }[] }
+interface Tag extends Row { source: unknown; derive: string; group: number[] }
+interface DataSource { key: string; kind: string; columns: { id: number; key: string }[] }
 interface Food { id: number; name: string }
-
-function localDate(): string {
-  const now = new Date()
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
-}
 
 /** The Cost attribute as the first start with the store on makes it: Mathem's
  * price is mapped to it and nothing else uses it. */
@@ -65,9 +61,21 @@ const isMadeAtStartup = (row: Attribute) =>
   row.name === 'Cost' && row.unit === 'kr' && row.decimals === 2 && row.is_price &&
   row.mapping_count === 1 && row.ingredient_count === 0 && row.goal_count === 0
 
-/** Whether the plan's setup, which the sample data replaces, is the one a new database has. */
+/** Whether the attributes are those of a new database: Cost if there is a store
+ * among the sources, else none. */
+const areFirstAttributes = (attributes: Attribute[], sources: DataSource[]) =>
+  sources.some((source) => source.kind === 'store')
+    ? attributes.length === 1 && isMadeAtStartup(attributes[0])
+    : attributes.length === 0
+
+/** Whether a tag is a data source's, as its file made it. */
+const isFirstTag = (tag: Tag) => tag.source !== null && tag.derive === 'any' && tag.group.length === 0
+
+/** Whether the plan's setup, which the sample data replaces, is the one a new
+ * database has. Its start date is the day of the first start, which can't be
+ * told from one that was chosen, so the sample data keeps it. */
 const isFirstPlan = (plan: Plan) =>
-  plan.days === 7 && plan.meals.map((meal) => meal.name).join() === 'Breakfast,Lunch,Dinner' &&
+  plan.days === 7 && plan.solve_time_limit === 30 && plan.meals.map((meal) => meal.name).join() === 'Breakfast,Lunch,Dinner' &&
   [plan.skips, plan.minimums, plan.goals, plan.tag_filters].every((rows) => rows.length === 0)
 
 /** What the fake store calls yellow onion. The store that the server uses
@@ -94,18 +102,22 @@ async function hasFakeStore(onion: number): Promise<boolean> {
 async function main() {
   await post('/api/login', { password })
 
-  const [attributes, ingredients, recipes, tags, plan, plans] = await Promise.all([
+  const [attributes, ingredients, recipes, tags, sources, preferences, plan, plans] = await Promise.all([
     get<Attribute[]>('/api/attributes'),
     get<Row[]>('/api/ingredients'),
     get<Row[]>('/api/recipes'),
     get<Tag[]>('/api/tags'),
+    get<DataSource[]>('/api/data-sources'),
+    get<Record<string, string | null>>('/api/preferences'),
     get<Plan>('/api/plan'),
     get<{ unsaved: unknown; saved: unknown[] }>('/api/plan-results'),
   ])
-  const ownAttributes = attributes.filter((row) => !isMadeAtStartup(row))
-  const ownTags = tags.filter((tag) => tag.source === null)
-  const hasPlans = plans.unsaved !== null || plans.saved.length > 0 || !isFirstPlan(plan)
-  if (ownAttributes.length || ingredients.length || recipes.length || ownTags.length || hasPlans) {
+  const isNew =
+    areFirstAttributes(attributes, sources) && ingredients.length === 0 && recipes.length === 0 && tags.every(isFirstTag) &&
+    isFirstPlan(plan) && plans.unsaved === null && plans.saved.length === 0 &&
+    preferences['unit.mass'] === 'g' && preferences['unit.volume'] === 'dl' && preferences['unit.energy'] === 'kcal' &&
+    preferences.last_data_source === null
+  if (!isNew) {
     console.log(
       'This database is in use already, so nothing was changed. The sample data goes into an empty database only: ' +
         'start the backend with a new one, such as DATABASE_URL=sqlite:///./sample.db.',
@@ -147,7 +159,7 @@ async function main() {
 
   // One ingredient from the data source, after mapping its columns to attributes.
   const ingredient: Record<string, number> = {}
-  const source = (await get<DataSource[]>('/api/data-sources')).find((s) => s.key === 'testsource')
+  const source = sources.find((s) => s.key === 'testsource')
   if (source) {
     const detail = await get<DataSource>(`/api/data-sources/${source.key}`)
     for (const column of detail.columns) {
@@ -339,14 +351,14 @@ async function main() {
     })
   }
 
-  // The plan setup: a week of three meals from today, lunch skipped at the weekend's end,
+  // The plan setup: a week of three meals from the day of the first start, lunch skipped at the weekend's end,
   // a Must and two Prefer goals (three with products), and no fish.
   const goal = (name: string, changes: Record<string, unknown>) => ({
     attribute_id: attribute[name], min: null, max: null, applies_to: 'day', must: false, importance: 3,
     zero_reference: null, ...changes,
   })
   await put('/api/plan', {
-    start_date: localDate(),
+    start_date: plan.start_date,
     days: 7,
     meals: [{ name: 'Breakfast' }, { name: 'Lunch' }, { name: 'Dinner' }],
     skips: [{ day: 6, meal: 1 }],
@@ -371,7 +383,7 @@ async function main() {
 
   console.log(
     `Sample data added to ${api.origin}: ${Object.keys(attribute).length} attributes, ${Object.keys(tag).length} tags, ` +
-      `${Object.keys(ingredient).length} ingredients, ${book.length} recipes and a saved plan (id ${outcome.plan.id}) used for today. ` +
+      `${Object.keys(ingredient).length} ingredients, ${book.length} recipes and a saved plan (id ${outcome.plan.id}) for 7 days from ${plan.start_date}. ` +
       (withProducts ? 'With products of the fake store.' : 'No products: they need a backend started with STORE_FAKE=true.'),
   )
 }

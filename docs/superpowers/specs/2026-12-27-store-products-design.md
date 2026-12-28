@@ -4,8 +4,9 @@
 [`.scratch/store-products/issues/`](../../../.scratch/store-products/issues/README.md).
 Approved by the user on 2026-12-28, the parts marked *(proposed)* included. The
 text was corrected afterwards to match what was built; the last ticket there
-(end-to-end flow and docs) lists the differences. Not tried yet: the finished app
-against the real site and a real AI.
+(end-to-end flow and docs) lists the differences. Its reader was tried
+against the real site on 2026-12-28 (one search, one product, one refresh); a real
+AI hasn't been tried yet.
 
 **Path:** Architectural (new tables, a scraper, a new use of AI, a change to
 which values the planner uses, new screens).
@@ -122,7 +123,7 @@ Checked on 2026-12-27 with a few requests:
 - **Product page** (`/se/products/<id>-<slug>/`) embeds the same JSON record as
   the search, and in it the categories, the ingredients and "Näringsvärde per
   100g/ml" with energy (kJ and kcal), fat, saturated fat, carbohydrates, sugars,
-  protein and salt. This record is what is read. The page also has schema.org
+  fibre, protein and salt. This record is what is read. The page also has schema.org
   `Product` JSON-LD, which is not used: its name lacks the brand, and it calls a
   product that is only `available_later` in stock (corrected 2026-12-28).
 - **`robots.txt`** disallows neither page type (only search URLs with `filter_`).
