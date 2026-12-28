@@ -197,6 +197,16 @@ test('what is left over keeps its place when a later run finds it, and nothing s
   expect(empty()).toBe('2 to review, further down.')
 })
 
+test('the last one to review isn’t called the last when there are more further down', async () => {
+  const refused = ingredient({ ...onion, conversions: [], products: [], rejected_product_ids: [10], review_group: 'without_match' })
+  const page = await openLeftOver([onion], { 'POST /api/ingredients/1/products/reject': { body: refused } })
+  await page.user.click(find())
+  await page.answer(found({ done: 2, with_suggestions: 2 }), review([onion, food(8, 'Saffron'), food(9, 'Tofu')], 0))
+  await waitFor(() => expect(counts()).toContain('3 to review'))
+  await page.user.click(screen.getByRole('button', { name: 'None of these for Onion' }))
+  await waitFor(() => expect(document.querySelector('.rev-end')?.textContent).toBe('2 to review, further down.'))
+})
+
 test('once all that a run left has been searched for, its end says that', async () => {
   const page = await openLeftOver([])
   await page.user.click(find())
