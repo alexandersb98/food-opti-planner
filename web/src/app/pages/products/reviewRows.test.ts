@@ -111,6 +111,26 @@ test('counts go by the server’s group, whoever answered', () => {
   expect([row(next, 2).answer, counts(next)]).toEqual([{ kind: 'settled' }, [1, 0, 0, 2]])
 })
 
+test('those the last run could not get have a section, until a later run finds them where they are', () => {
+  const never = food(7, 'Saffron', { products: [], products_searched: false, review_group: 'never_searched' })
+  const first = merged(NOTHING, review([onion], 0, 3), [never])
+  expect([names(first, 'left_over'), counts(first)]).toEqual([['Saffron'], [1, 0, 3, 0]])
+  // a new run is going on, and the server only counts them
+  const during = merged(first, review([onion, egg], 0, 2))
+  expect([row(during, 7).answer, counts(during)]).toEqual([null, [2, 0, 2, 0]])
+  const after = merged(during, review([onion, egg, food(7, 'Saffron')]))
+  expect([row(after, 7).section, row(after, 7).food.products, counts(after)]).toEqual(['left_over', [lok], [3, 0, 0, 0]])
+})
+
+test('one never searched for that was deleted or accepted elsewhere, when all ingredients were read', () => {
+  const never = (id: number, name: string) => food(id, name, { products: [], products_searched: false, review_group: 'never_searched' })
+  const [saffron, tofu, miso] = [never(7, 'Saffron'), never(8, 'Tofu'), never(9, 'Miso')]
+  const first = merged(NOTHING, review([], 0, 3), [saffron, tofu, miso])
+  const next = merged(first, review([], 1, 1), [], [{ ...tofu, products: [took(lok)], review_group: 'done' }, miso])
+  expect([7, 8, 9].map((id) => row(next, id).answer)).toEqual([{ kind: 'deleted' }, { kind: 'settled' }, null])
+  expect(counts(next)).toEqual([0, 0, 1, 1])
+})
+
 test('one that was never searched for is only counted by the server, so its row stays as it is', () => {
   const due: Partial<Food> = { products_searched: false, products: [], review_group: 'never_searched' }
   const water = unneeded(5, 'Water')

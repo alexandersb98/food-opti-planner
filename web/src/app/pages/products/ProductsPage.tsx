@@ -1,84 +1,181 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react'
 import { api } from '../../../api/client'
 import type { ProductReview } from '../../../api/types'
 import { useLoad } from '../../hooks/useLoad'
-import { useStoreConfigured } from '../../hooks/useStoreConfigured'
 import { useT } from '../../i18n/i18n'
 import { toast } from '../../shell/toast'
 import { Button } from '../../ui/button/Button'
 import { LoadState } from '../../ui/loadState/LoadState'
 import * as answers from '../../stores/reviewAnswers'
-import type { Answer, Writing } from '../../stores/reviewAnswers'
+import { answered, findRun, type RunAnswer, type RunState } from '../../stores/productRun'
+import type { Answer, Food, Writing } from '../../stores/reviewAnswers'
 import { answerText } from './answerText'
+import { FindProducts } from './FindProducts'
 import { countsNow, isInTrouble, merged, NOTHING, withResult, type Group, type ReviewRow, type ReviewState, type Section } from './reviewRows'
 import { Row } from './Row'
 import { goTo, isOutOfSight } from './rowFocus'
+import { isLeft, listsRemaining } from './runEnd'
+import { Steady } from './Steady'
 import './review.css'
 
 /** How many unanswered ingredients of a section are drawn at a time. */
 const BATCH = 20
+/** ms between two looks at the server because the user came back to the page. */
+const LOOK_AGAIN = 5000
 
 /** The Products page: the suggestions from the store, reviewed one
- * ingredient at a time. */
+ * ingredient at a time, while a run finds more of them. */
 export function ProductsPage() {
   const t = useT()
-  const page = useLoad(async (signal): Promise<{ data?: Loaded }> => {
-    const at = answers.mark()
-    const { data } = await api.GET('/api/products/review', { signal })
-    return { data: data && { review: data, at } }
-  })
+  const hasUnsearched = useRef(false)
+  const page = useLoad((signal) => load(signal, hasUnsearched.current))
+  const run = useSyncExternalStore(findRun.subscribe, findRun.getSnapshot)
+  const { reload } = page
+
+  // After each answer of a run, what it stored is merged into the list.
+  const heard = useSyncExternalStore(answered.subscribe, answered.getSnapshot)
+  const read = useRef(heard)
+  useEffect(() => {
+    if (read.current === heard) return
+    read.current = heard
+    reload()
+  }, [heard, reload])
+
+  // Until this answers, and if it can't be read, nobody has said that
+  // anything is off: a run or a search then says what is wrong itself.
+  const health = useLoad((signal) => api.GET('/api/health', { signal })).data
+  const off = health?.store_configured === false ? 'store' : health?.ai_configured === false ? 'ai' : null
+  const running = run.phase !== 'idle'
+
+  // What the last call or another tab's run found may be stored only later:
+  // the user is likely to come back to see.
+  const review = useReview(page.data)
+  const counts = page.data ? review.counts : null
+  const looksAgain = run.unsure && counts?.never_searched !== 0
+  useEffect(() => {
+    if (!looksAgain) return
+    let last = -Infinity
+    const look = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - last < LOOK_AGAIN) return
+      last = Date.now()
+      reload()
+    }
+    document.addEventListener('visibilitychange', look)
+    window.addEventListener('focus', look)
+    return () => {
+      document.removeEventListener('visibilitychange', look)
+      window.removeEventListener('focus', look)
+    }
+  }, [looksAgain, reload])
+
+  const { rows } = review
+  useEffect(() => {
+    hasUnsearched.current = rows.some((row) => row.group === 'never_searched')
+  }, [rows])
+  const unsearched = rows.filter((row) => row.section === 'left_over' && row.group === 'never_searched').length
+  // Until the list read after the end is there, or can't be had.
+  const isListed = page.data?.run === run
+  const left = !listsRemaining(run) ? 0 : isListed ? unsearched : page.failed ? 0 : null
+
   return (
-    <article className="rev">
+    <Steady>
       <div className="cover rev-cover">
         <h1 className="cover-title display rev-title">
           <em>{t('shell.pages.products.title')}</em>
         </h1>
         <p className="standfirst">{t('review.intro')}</p>
-        {/* ticket 15: Find products */}
+        {counts || running ? <FindProducts counts={counts} left={left} off={off} /> : null}
         {/* ticket 16: Refresh prices */}
       </div>
-      {page.data ? <Review loaded={page.data} /> : <LoadState of={page} message={t('review.loadFailed')} />}
-    </article>
+      {counts && page.failed ? <LoadState of={page} message={t('review.reloadFailed')} /> : null}
+      {counts ? (
+        <Review
+          review={review}
+          storeOff={off === 'store'}
+          finding={running ? 'now' : off ? 'off' : 'ready'}
+          unsearched={unsearched}
+          isLast={listsRemaining(run)}
+          hasEnded={run.end !== null}
+        />
+      ) : (
+        <LoadState of={page} message={t('review.loadFailed')} />
+      )}
+    </Steady>
   )
 }
 
-/** The server's list, asked for `at` a mark: answers since then may not be in it. */
+/** The server's list, asked for `at` a mark: answers since then may not be in
+ * it. `leftOver`: those the `run` couldn't get, which it only counts. */
 interface Loaded {
   review: ProductReview
+  leftOver: readonly Food[]
+  /** All ingredients, if they were read. */
+  foods?: readonly Food[]
+  run: RunState<RunAnswer>
   at: number
 }
 
-const opened = (state: ReviewState, { review, at }: Loaded) => answers.since(at).reduce(withResult, merged(state, review))
+/** `hasUnsearched`: whether the page lists any never searched for, of which
+ * the review doesn't say what became. */
+async function load(signal: AbortSignal, hasUnsearched: boolean): Promise<{ data?: Loaded }> {
+  const at = answers.mark()
+  const run = findRun.getSnapshot()
+  const { data: review } = await api.GET('/api/products/review', { signal })
+  if (!review) return {}
+  const isNeeded = listsRemaining(run)
+  if (!isNeeded && !hasUnsearched) return { data: { review, leftOver: [], run, at } }
+  // Not the list the app keeps, which may be from before another tab's change.
+  const { data: foods } = await api.GET('/api/ingredients', { signal })
+  if (!foods) return { data: isNeeded ? undefined : { review, leftOver: [], run, at } }
+  const listed = new Set([review.to_review, review.without_match, review.no_product].flat().map((food) => food.id))
+  const leftOver = foods.filter((food) => food.review_group === 'never_searched' && !listed.has(food.id) && isLeft(run, food))
+  return { data: { review, leftOver, foods, run, at } }
+}
 
-/** The list. When `page` is loaded again it is merged into what is there. */
-function Review({ loaded }: { loaded: Loaded }) {
+const opened = (state: ReviewState, { review, leftOver, foods, at }: Loaded) =>
+  answers.since(at).reduce(withResult, merged(state, review, leftOver, foods))
+
+interface Reviewed {
+  rows: readonly ReviewRow[]
+  counts: ProductReview['counts']
+  writing: ReadonlyMap<number, Writing>
+  /** The last answer, for those who listen. */
+  said: { name: string; answer: string } | null
+}
+
+/** The list with the user's answers in it. One that is loaded again is merged
+ * into what is there. */
+function useReview(loaded: Loaded | undefined): Reviewed {
   const t = useT()
-  const storeOff = useStoreConfigured() === false
-  const [shown, setShown] = useState(() => ({ loaded, state: opened(NOTHING, loaded), writing: answers.getSnapshot().writing }))
-  if (shown.loaded !== loaded) setShown({ ...shown, loaded, state: opened(shown.state, loaded) })
+  const [shown, setShown] = useState(() => ({
+    loaded,
+    state: loaded ? opened(NOTHING, loaded) : NOTHING,
+    writing: answers.getSnapshot().writing,
+  }))
+  if (loaded && shown.loaded !== loaded) setShown({ loaded, state: opened(shown.state, loaded), writing: answers.getSnapshot().writing })
   const { state, writing } = shown
   const { rows } = state
-  const [said, setSaid] = useState<{ name: string; answer: string } | null>(null)
+  const [said, setSaid] = useState<Reviewed['said']>(null)
   const counts = useMemo(() => countsNow(state), [state])
 
+  const isOpen = loaded !== undefined
   const answered = useRef(new Set<number>())
   // A layout effect, so that no answer comes between the drawing and this.
-  useLayoutEffect(
-    () =>
-      answers.attend((result) => {
-        // In one go, so that a row is never drawn between its answer being
-        // on its way and being there.
-        setShown((last) => ({ ...last, writing: answers.getSnapshot().writing, state: result ? withResult(last.state, result) : last.state }))
-        if (!result) return
-        if (result.write) answered.current.add(result.id)
-        const { write, outcome, unsure, now, deleted } = result
-        if (deleted && write) setSaid({ name: write.food.name, answer: t('review.answered.deleted') })
-        else if (write?.meant && now && outcome === null && !unsure) {
-          setSaid({ name: write.food.name, answer: answerText(t, write.meant, write.food, now) })
-        }
-      }),
-    [t],
-  )
+  useLayoutEffect(() => {
+    if (!isOpen) return
+    return answers.attend((result) => {
+      // In one go, so that a row is never drawn between its answer being
+      // on its way and being there.
+      setShown((last) => ({ ...last, writing: answers.getSnapshot().writing, state: result ? withResult(last.state, result) : last.state }))
+      if (!result) return
+      if (result.write) answered.current.add(result.id)
+      const { write, outcome, unsure, now, deleted } = result
+      if (deleted && write) setSaid({ name: write.food.name, answer: t('review.answered.deleted') })
+      else if (write?.meant && now && outcome === null && !unsure) {
+        setSaid({ name: write.food.name, answer: answerText(t, write.meant, write.food, now) })
+      }
+    })
+  }, [t, isOpen])
 
   // Trouble is told on its row; if that is out of sight, in a toast as well,
   // together with any other that is.
@@ -94,9 +191,53 @@ function Review({ loaded }: { loaded: Loaded }) {
     toast(t(`review.failure.${key}`, { name: food.name, n: told.length }, told.length), { label: t('review.failure.show'), run: () => goTo(id) })
   }, [rows, writing, t])
 
+  return { rows, counts, writing, said }
+}
+
+function Review({
+  review: { rows, counts, writing, said },
+  storeOff,
+  finding,
+  unsearched,
+  isLast,
+  hasEnded,
+}: {
+  review: Reviewed
+  storeOff: boolean
+  /** Whether products are being searched for, can be, or can't. */
+  finding: 'now' | 'ready' | 'off'
+  /** How many of those left over still are to be searched for. */
+  unsearched: number
+  /** Whether it is the last run that left them. */
+  isLast: boolean
+  /** Whether the end of a run is told above, with what to do next. */
+  hasEnded: boolean
+}) {
+  const t = useT()
   const of = (section: Section) => rows.filter((row) => row.section === section)
   const shared = { storeOff, writing }
   const toReview = of('to_review')
+  const leftOver = of('left_over')
+  // Found after they were put in another section, where they stay.
+  const further = rows.filter((row) => row.section !== 'to_review' && row.group === 'to_review').length
+
+  function leftOverLead() {
+    const parts = [t('review.leftOver.lead', leftOver.length)]
+    if (leftOver.every((row) => row.answer?.kind === 'deleted')) parts.push(t('review.leftOver.gone', leftOver.length))
+    else if (unsearched === 0) parts.push(t('review.leftOver.none', leftOver.length))
+    else {
+      if (unsearched < leftOver.length) parts.push(t('review.leftOver.some', unsearched))
+      if (finding === 'now') parts.push(t('review.leftOver.now'))
+      else if (isLast) parts.push(t('review.leftOver.one', unsearched))
+    }
+    return parts.join(' ')
+  }
+
+  function hint() {
+    if (isLast && unsearched > 0) return 'emptyLeft'
+    // Not another piece of advice beside the one the end gives.
+    return emptyHint(counts, finding === 'ready' && hasEnded && counts.never_searched > 0 ? 'now' : finding)
+  }
 
   return (
     <>
@@ -104,24 +245,31 @@ function Review({ loaded }: { loaded: Loaded }) {
       <p className="visually-hidden" role="status">
         {said ? t('review.said', { ...said, left: t('review.count.to_review', counts.to_review) }) : ''}
       </p>
-      {storeOff ? <p className="rev-off">{t('review.off')}</p> : null}
       {toReview.length > 0 ? (
-        <RowList {...shared} rows={toReview} title={t('review.toReview')} end={t('review.allDone')} />
+        <RowList {...shared} rows={toReview} title={t('review.toReview')} end={further > 0 ? t('review.further', further) : t('review.allDone')} />
       ) : (
         <div className="empty-state">
-          <p>{t('review.emptyTitle')}</p>
-          <p className="empty-state-hint">
-            {t(`review.${emptyHint(counts)}`)}
-          </p>
+          {further > 0 ? (
+            <p>{t('review.further', further)}</p>
+          ) : (
+            <>
+              <p>{t('review.emptyTitle')}</p>
+              <p className="empty-state-hint">{t(`review.${hint()}`)}</p>
+            </>
+          )}
         </div>
       )}
+      <RowList {...shared} rows={leftOver} title={t('review.leftOver.title')} lead={leftOverLead()} />
       <RowList {...shared} rows={of('without_match')} title={t('review.withoutMatch')} />
       <RowList {...shared} rows={of('no_product')} title={t('review.noProduct')} lead={t('review.noProductLead')} />
     </>
   )
 }
 
-function emptyHint({ without_match, never_searched, done }: ProductReview['counts']) {
+function emptyHint({ without_match, never_searched, done }: ProductReview['counts'], finding: 'now' | 'ready' | 'off') {
+  if (finding === 'now') return 'emptyNow'
+  if (without_match + never_searched + done === 0) return 'emptyNone'
+  if (finding === 'off' && never_searched > 0) return 'emptyOff'
   if (without_match + done === 0) return 'emptyNever'
   if (never_searched > 0) return 'emptySome'
   return without_match > 0 ? 'emptyRest' : 'emptyDone'

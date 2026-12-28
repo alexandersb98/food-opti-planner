@@ -13,6 +13,7 @@ import { createRunningHeadOverride, RunningHeadContext } from './runningHead'
 import { loginPath } from './session'
 import { Toast } from './Toast'
 import { useMissedAnswers } from './useMissedAnswers'
+import { useRunEnd } from './useRunEnd'
 import './shell.css'
 
 /** The app shell every page but the login page sits in: the masthead, the
@@ -44,6 +45,7 @@ export function Shell() {
   }, [navigate])
 
   useMissedAnswers()
+  useRunEnd(page?.id === 'products')
 
   function closeContents(how: ContentsClose) {
     // closed at once, so the page is no longer inert and can take focus

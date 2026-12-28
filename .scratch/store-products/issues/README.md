@@ -111,6 +111,10 @@ Names that more than one ticket uses. The owning ticket creates them exactly lik
 - `FindProductSheet`: `onSuggested` turns on the AI mode (Search again), and `finalFocus` says where the focus goes when it closes; `accepting` lets the page send the accept itself. `usePieceWords` (`pieceWords.ts`) explains what "1 st" is; `conversionPrice` and `smallMoney` (`products.ts`) give the price a conversion leads to.
 - `stores/productWrite.ts` (`carryOut`): one change of an ingredient's products and what came of it, also when its answer is lost. `stores/reviewAnswers.ts`: the Products page's answers on their way, at most 4 accepts at a time. `pages/products/reviewRows.ts` (`merged`, `withResult`, `countsNow`): the page's list as plain data.
 
+**Runs in the browser (15),** `web/src/app/stores/productRun.ts`
+- `createRun<Answer>()`: a run with `start(call)`, `stop()` and a state (`phase`, `answers`, `done`, `failed`, `remaining`, `end`, and `unsure` when the last call may still be stored). The runs of a tab take turns. `findRun` and `findProducts(ids?)` are the one on the Products page, `findNew(id)` searches for a new ingredient in the background, and `answered` changes after each answer and each end of any run.
+- `RunPlace` (`pages/products/RunProgress.tsx`) shows a run.
+
 **Value rule (06),** `server/values_in_use.py`
 - `Origin = Literal["product", "generic", "missing"]`
 - `ValueInUse` (frozen dataclass): `per_unit: Fraction | None` (per one of the ingredient's own unit; None when missing), `origin: Origin`, `problem: Problem | None`; `Problem(from_unit: str, to_unit: str)` says why the default product's value could not be used (for the price: neither the pack's nor the unit price converts, in the order the spec gives; `from_unit` is the pack's unit, or the unit price's when the pack's size is unknown, or "" when there is neither price per a unit).

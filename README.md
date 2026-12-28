@@ -201,7 +201,8 @@ password in `E2E_PASSWORD`:
 `E2E_PASSWORD=... E2E_BASE_URL=http://localhost:8000 npm run e2e` in
 `web/` (after `npx vite build`, so uvicorn serves the app; the first
 run needs `npx playwright install chromium`). CI runs them against the
-built container and Postgres.
+built container and Postgres. `products.e2e.ts` answers the API itself
+and only needs the app to be served.
 
 See [`docs/superpowers/specs/2026-09-15-meal-optimizer-design.md`](docs/superpowers/specs/2026-09-15-meal-optimizer-design.md)
 for the design notes and decisions made so far,

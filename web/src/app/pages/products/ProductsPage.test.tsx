@@ -744,7 +744,7 @@ test('a long list is drawn a part at a time, and grows as it is answered', async
 
 test.each([
   ['never searched', review({}, 12), /^No products have been searched for yet/],
-  ['some never searched', review({}, 3, 12), 'Some ingredients haven’t been searched for yet. Suggestions turn up here when they have.'],
+  ['some never searched', review({}, 3, 12), 'Some ingredients haven’t been searched for yet. Find products, above, does that.'],
   ['all done', review({}, 0, 12), 'Every ingredient has a product, or needs none.'],
   ['some without a match', review({ without_match: [saffron] }, 0, 12), 'No suggestions are waiting for an answer.'],
 ])('nothing to review: %s', async (_, answer, said) => {

@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { attribute, conversion, ingredient, ingredientSource, tag } from '../../../test-data'
+import { NEW_WAIT } from '../../stores/productRun'
 import { fakeServer, mountApp, unitRoutes, type FakeServer } from '../../test-app'
 
 // The ingredient page (stories 155–157, 161, 162), ported from the Vue
@@ -161,7 +162,15 @@ test('Save sends the typed values, leaving out empty ones, and returns to the li
 
 test('a new ingredient starts in grams per 100, and the basis follows the unit', async () => {
   const { sent, handler } = recorder(201, (body) => ({ ...ingredient({ id: 8, name: '' }), ...body }))
-  const page = await openForm('/ingredients/new', { 'POST /api/ingredients': handler })
+  const searched: unknown[] = []
+  const page = await openForm('/ingredients/new', {
+    'POST /api/ingredients': handler,
+    'GET /api/health': { body: { database: true, ai_configured: true, store_configured: true } },
+    'POST /api/products/find': (body) => {
+      searched.push(body)
+      return { body: { done: 1, with_suggestions: 0, failed: [], remaining: 0, stopped: null } }
+    },
+  })
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('New ingredient')
   expect([value('Name'), value('Measured in'), value('Value basis')]).toEqual(['', 'g', '100'])
   expect(document.activeElement).toBe(box('Name'))
@@ -185,6 +194,22 @@ test('a new ingredient starts in grams per 100, and the basis follows the unit',
   await save(page)
   expect(sent).toEqual([{ name: 'Egg', unit: 'st', basis: '1', values: [{ attribute_id: 2, value: '6.3' }], tag_ids: [] }])
   await waitFor(() => expect(where(page.router)).toBe('/ingredients'))
+  // its products are searched for in the background
+  await waitFor(() => expect(searched).toEqual([{ ingredient_ids: [8], skip: [] }]), { timeout: 4000 })
+})
+
+test('a changed ingredient is not searched for, which would cost AI calls each time', async () => {
+  const page = await openForm('/ingredients/7', {
+    'PUT /api/ingredients/7': { body: oats },
+    'GET /api/health': { body: { database: true, ai_configured: true, store_configured: true } },
+    'POST /api/products/find': { body: { done: 1, with_suggestions: 0, failed: [], remaining: 0, stopped: null } },
+  })
+  await type(page, 'Fat', '6.5')
+  await save(page)
+  await waitFor(() => expect(where(page.router)).toBe('/ingredients'))
+  await new Promise((resolve) => setTimeout(resolve, NEW_WAIT + 200))
+  expect(page.calls).toContain('PUT /api/ingredients/7')
+  expect(page.calls).not.toContain('POST /api/products/find')
 })
 
 test('a new ingredient starts in the preferred mass unit', async () => {
