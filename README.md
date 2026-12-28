@@ -105,7 +105,7 @@ second:
 
 | When | What |
 |---|---|
-| **Find products**, or a new ingredient is added | One search page for each ingredient that was never searched for |
+| **Find products**, or a new ingredient is added, or an accepted product is found to be no longer sold | One search page for each ingredient that was never searched for, or needs a replacement |
 | You search by hand, or press **Search again** | One search page |
 | You accept a product | That product's page, for its nutrition and price |
 | The app is opened | The pages of accepted products last read over 7 days ago. After trouble with Mathem, not again by itself for an hour |
@@ -129,7 +129,8 @@ daily limit as recipe import (`AI_DAILY_LIMIT`, 50 unless you set it). So 300
 ingredients take about 60 calls: more than one day's worth. Either let it stop and
 press **Find products** again the next day, as what it found is kept, or raise the
 limit for that day. Adding an ingredient uses two calls and Search again one.
-Accepting products and refreshing prices use none. Without an AI key you can still
+Accepting products and refreshing prices use none, unless a product is no longer
+sold: a replacement is then searched for, also after the refresh on opening the app. Without an AI key you can still
 search and accept by hand, one ingredient at a time.
 
 A script to build the Livsmedelsverket data file,

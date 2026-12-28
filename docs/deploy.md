@@ -257,9 +257,10 @@ place of Mathem's for tests, and removes it from the service if it is there.
 
 **If you change the deploy command:** a round of Find products or Refresh prices can take
 minutes, and the server ends it by itself in time for Cloud Run's limit,
-`--timeout=360` (seconds) in `.github/workflows/ci.yml`. The times it allows itself are
-in the code (`server/product_matching.py` and `server/product_refresh.py`), so a
-lower `--timeout` needs a change there too, or rounds are cut off in the middle.
+`--timeout=360` (seconds) in `.github/workflows/ci.yml`. The slowest one takes up to
+340 seconds. The times are set in the code (the sum is explained at `WAIT` in
+`server/store_run.py`), so a lower `--timeout` needs a change there too, or rounds are
+cut off in the middle.
 `--max-instances=1` matters as well: only one search or refresh runs at a time, and
 each instance keeps track of its own only.
 

@@ -196,7 +196,8 @@ jobs:
             env_flags+=("--update-env-vars=^$sep^$update")
           fi
           # The longest calls (Find products, Refresh prices) end
-          # by themselves in time for --timeout: a lower one needs a change there too.
+          # by themselves in time for --timeout. The sum is at WAIT in server/store_run.py:
+          # a lower one needs a change there too.
           gcloud run deploy "$SERVICE" --quiet \
             --project="$PROJECT" --region="$REGION" --image="$IMAGE" \
             --min-instances=0 --max-instances=1 --cpu=1 --memory=2Gi \
