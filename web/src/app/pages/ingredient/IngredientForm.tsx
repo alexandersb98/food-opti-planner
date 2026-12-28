@@ -404,7 +404,14 @@ function IngredientEditor({
         </section>
       ) : null}
 
-      {stored && !inSheet ? <Products ingredient={stored} attributes={attributes} onChange={followIngredient} onReread={rereadIngredient} /> : null}
+      {stored && !inSheet ? (
+        <Products
+          ingredient={stored}
+          attributes={attributes}
+          onChange={followIngredient}
+          onReread={rereadIngredient}
+        />
+      ) : null}
 
       {stored ? <IngredientUse ingredient={stored} onDelete={remove} deleteFailed={deleteFailed} /> : null}
 
