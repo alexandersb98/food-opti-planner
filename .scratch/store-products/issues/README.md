@@ -94,7 +94,7 @@ Names that more than one ticket uses. The owning ticket creates them exactly lik
 
 **Tables (04),** `server/models.py`: `Product`, `ProductValue`, `ProductMatch`; `Ingredient.product_matches`, `.products_searched_at`, `.no_product_needed`; `DataSource.kind` (`"file"` or `"store"`). `ProductMatch`: `status`, `rank`, `is_default`, `conversion_unit`, `conversion_factor` (the last two both set or both None, and None on a rejected match). `Settings.mathem_contact`, `.store_fake` and `.store_on` (either is set). `MATHEM_KEY` in `server/stores/base.py`.
 
-**App state (05):** `app.state.store: Store | None`, None when Mathem is off. Routes that need it answer 503 `store_not_configured`. `app.state.store_run`: one lock for matching and refresh runs; a second run answers 409 `already_running`. A route takes it with `with store_run.hold(app.state.store_run):` (`server/store_run.py`, 11 and 12), which raises `AlreadyRunning` when another run has it. `/api/health` answers `store_configured` beside `ai_configured`: whether Mathem is on. `create_app(store=...)` is for tests.
+**App state (05):** `app.state.store: Store | None`, None when Mathem is off. Routes that need it answer 503 `store_not_configured`. `app.state.store_run`: one lock for matching and refresh runs; a second run answers 409 `already_running`. `/api/health` answers `store_configured` beside `ai_configured`: whether Mathem is on. `create_app(store=...)` is for tests.
 
 **Products (05),** `server/products.py` (no FastAPI) and `server/api/products.py`
 - `search(store, phrase)`: the first 20 hits. `save_hit(db, store_key, hit) -> Product`: the hit's product, made if it is new; the hit fills it only as long as its page was never read. `apply_page(db, product, page)`: a fetched page in place of all the product had, with `fetched_at` set and `removed_at` cleared. The caller commits. `save_hit(..., fresh=True)` is for a hit the server has just fetched itself: it also fills a product whose page was read, and clears `removed_at` (11).
@@ -112,7 +112,8 @@ Names that more than one ticket uses. The owning ticket creates them exactly lik
 - `ValueRule.load(db: Session) -> ValueRule` and `rule.value(ingredient, attribute) -> ValueInUse`. No other code reads `ingredient.values` or a product's values to add up a total.
 - `Attribute.is_price: bool` in the API: Mathem's `price` column is mapped to it. Its missing values are called "unpriced"; every other attribute's are "missing".
 
-**Runs (11, 12).** Both work in small calls that the browser repeats, never in a server task. Common to both: the request has `skip: list[int]` (ids that failed earlier in this run, so one bad page cannot loop forever); the answer has `done: int`, `failed: list[int]`, `remaining: int` (without those in `skip` and `failed`) and `stopped` (null, or why the run must end).
+**Runs (11, 12).** Both work in small calls that the browser repeats, never in a server task. Common to both: the request has `skip: list[int]` (ids that failed earlier in this run, so one bad page cannot loop forever); the answer has `done: int`, `failed: list[int]`, `remaining: int` and `stopped` (null, or why the run must end). `remaining` leaves out what failed or was skipped, so a run is over at 0.
+- `server/store_run.py`: `with only_run(app.state.store_run):` holds the lock for one call, or raises `AlreadyRunning`, which the route answers with 409 (loc `["store"]`, type `already_running`). Use it inside the route, not as a dependency: a dependency lets go only after the answer is sent.
 
 ## Conventions (all tickets)
 
