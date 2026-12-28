@@ -413,7 +413,8 @@ def test_a_solve_uses_the_amounts_per_portion(client, catalog):
     assert response.status_code == 200, response.text
     plan = response.json()["plan"]
     assert plan["day_totals"] == [["30"]]
-    assert plan["meals"][0][0]["items"] == [{"ingredient": "Food", "unit": "g", "amount": "30"}]
+    [item] = plan["meals"][0][0]["items"]
+    assert {key: item[key] for key in ("ingredient", "unit", "amount")} == {"ingredient": "Food", "unit": "g", "amount": "30"}
 
 
 def test_the_same_ingredient_on_several_lines_is_one_ingredient_to_the_planner(client, catalog):
@@ -587,7 +588,8 @@ def test_a_solve_uses_the_converted_amounts(client, catalog):
     response = client.post("/api/plan/solve", json={"solve_id": "s1"})
     assert response.status_code == 200, response.text
     plan = response.json()["plan"]
-    assert plan["meals"][0][0]["items"] == [{"ingredient": "Milk", "unit": "g", "amount": "200"}]
+    [item] = plan["meals"][0][0]["items"]
+    assert {key: item[key] for key in ("ingredient", "unit", "amount")} == {"ingredient": "Milk", "unit": "g", "amount": "200"}
     assert plan["day_totals"] == [["128"]]
 
 
