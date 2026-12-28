@@ -60,6 +60,7 @@ _NUTRIENTS = {
     "mättat fett": "saturated_fat",
     "kolhydrater": "carbohydrates",
     "sockerarter": "sugars",
+    "fibrer": "fibre",
     "protein": "protein",
     "salt": "salt",
 }

@@ -57,7 +57,7 @@ def test_the_first_start_with_the_store_on_makes_the_source_and_cost(start, sett
     with start(**setting) as client:
         [source] = sources(client)
         assert (source["key"], source["kind"], source["name"]) == ("mathem", "store", "Mathem")
-        assert (source["food_count"], source["column_count"], source["mapped_count"]) == (0, 9, 1)
+        assert (source["food_count"], source["column_count"], source["mapped_count"]) == (0, len(MATHEM_COLUMNS), 1)
         columns = {(c["key"], c["name"], c["unit"], c["withdrawn"]) for c in mathem(client)["columns"]}
         assert columns == {(c.key, c.name, c.unit, False) for c in MATHEM_COLUMNS}
         assert attributes(client) == [("Cost", "kr", 2, 1)]
@@ -92,7 +92,7 @@ def test_a_deleted_cost_stays_deleted(start):
         assert price(client)["attribute_id"] is None
     with start() as client:
         assert attributes(client) == []
-        assert (mathem(client)["column_count"], price(client)["attribute_id"]) == (9, None)
+        assert (mathem(client)["column_count"], price(client)["attribute_id"]) == (len(MATHEM_COLUMNS), None)
 
 
 @pytest.mark.parametrize(
@@ -154,7 +154,7 @@ def test_two_starts_at_the_same_time_make_it_once(engine, monkeypatch, caplog):
     assert caplog.records == []
     with Session(engine) as db:
         assert [s.key for s in db.scalars(select(models.DataSource))] == ["mathem"]
-        assert len(db.scalars(select(models.SourceColumn)).all()) == 9
+        assert len(db.scalars(select(models.SourceColumn)).all()) == len(MATHEM_COLUMNS)
         assert [a.name for a in db.scalars(select(models.Attribute))] == ["Cost"]
 
 

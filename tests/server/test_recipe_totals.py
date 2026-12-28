@@ -178,7 +178,7 @@ def test_the_lists_take_as_many_queries_however_many_products(store_client, cata
         statements.clear()
         assert store_client.get(path).status_code == 200
         # Without the ids, of which there are more: a failure shows the extra query.
-        return sorted(re.sub(r"IN \([^()]*\)", "IN ()", statement) for statement in statements)
+        return sorted(re.sub(r"IN \((?:[^()]|%\(\w+\)s)*\)", "IN ()", statement) for statement in statements)
 
     first = queries_with(1)
     for n in (2, 3, 4):

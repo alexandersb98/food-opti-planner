@@ -288,6 +288,7 @@ def test_every_field_of_a_product_page():
         "saturated_fat": Decimal(3),
         "carbohydrates": Decimal("48.2"),
         "sugars": Decimal("0.5"),
+        "fibre": Decimal(9),
         "protein": Decimal("5.10"),
         "salt": Decimal("1.20"),
     }
