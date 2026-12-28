@@ -1,8 +1,8 @@
 # Store Products and Prices, Starting with Mathem
 
-**Status:** Waiting for the user's approval. Decisions 1–12 were agreed in
-brainstorming. Everything marked *(proposed)* was filled in for this document
-and has not been discussed.
+**Status:** Approved by the user on 2026-12-28, the parts marked *(proposed)*
+included. Being built from the tickets in
+[`.scratch/store-products/issues/`](../../../.scratch/store-products/issues/README.md).
 
 **Path:** Architectural (new tables, a scraper, a new use of AI, a change to
 which values the planner uses, new screens).

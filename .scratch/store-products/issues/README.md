@@ -2,7 +2,7 @@
 
 Tickets for [the spec](../../../docs/superpowers/specs/2026-12-27-store-products-design.md) ("the spec"), one file per ticket, numbered in dependency order (blockers first). An agent in a fresh context needs three things: the spec, this README, and its one ticket.
 
-**Before starting:** the spec's status line still says "Waiting for the user's approval". Get that approval before the first ticket is started.
+The owner approved the spec on 2026-12-28. The integration branch is `claude/fervent-ramanujan-9bhk77`.
 
 ## Tickets
 
