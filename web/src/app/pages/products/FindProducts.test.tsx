@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { Ingredient, IngredientProduct, ProductReview, ReviewIngredient } from '../../../api/types'
 import { ingredient, product } from '../../../test-data'
+import { toastStore } from '../../shell/toast'
 import { fakeServer, mountApp, unitRoutes, type FakeReply, type FakeServer } from '../../test-app'
 
 // Find products on the Products page: the run, seen by who started it.
@@ -262,6 +263,22 @@ test('a list that can’t be read again keeps what is there and says so', async 
   up = true
   await page.user.click(screen.getByRole('button', { name: 'Try again' }))
   await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+})
+
+test('trouble told once in a toast is not told again as the list grows', async () => {
+  const page = await openPage(review([onion], 25), { 'POST /api/ingredients/1/products/reject': 500, 'GET /api/ingredients/1': { body: ingredient({ ...onion, conversions: [] }) } })
+  const heard = vi.fn()
+  const stop = toastStore.subscribe(heard)
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({ top: 5000, bottom: 5050, height: 0 } as DOMRect) // out of sight
+  await page.user.click(screen.getByRole('button', { name: 'None of these for Onion' }))
+  await waitFor(() => expect(heard).toHaveBeenCalledTimes(1))
+  await page.user.click(find())
+  await page.answer(found({ done: 10, remaining: 15 }), review([onion, egg], 15))
+  await page.answer(found({ done: 15 }), review([onion, egg, salt], 0))
+  await waitFor(() => expect(names('To review')).toEqual(['Onion', 'Egg']))
+  expect(within(screen.getByRole('form', { name: 'Onion' })).getByRole('alert')).toBeDefined()
+  expect(heard).toHaveBeenCalledTimes(1)
+  stop()
 })
 
 test('logged out in the middle: the login page, and nothing more is sent', async () => {

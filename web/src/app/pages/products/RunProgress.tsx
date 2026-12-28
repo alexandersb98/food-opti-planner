@@ -43,7 +43,6 @@ export function RunPlace({
   problem: boolean
   children: ReactNode
 }) {
-  const t = useT()
   const active = run.phase !== 'idle'
   const place = useRef<HTMLDivElement>(null)
   const hadFocus = useRef(false)

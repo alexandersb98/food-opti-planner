@@ -9,7 +9,7 @@ import { AcceptSheet, useAcceptQuestions, type AcceptAnswers, type Candidate } f
 import { FindProductSheet } from '../ingredient/FindProductSheet'
 import { answerText, lacksDefault } from './answerText'
 import { suggestions, type ReviewRow } from './reviewRows'
-import { entry, isIn, moveFocus, nextOpen, reveal, usesKeyboard } from './rowFocus'
+import { entry, isIn, moveFocus, nextOpen, reveal, rowId, usesKeyboard } from './rowFocus'
 import { Conversion, Options } from './RowOptions'
 import { acceptWrite, canUndo, noneWrite, noProductWrite, undoWrite } from './rowWrites'
 
@@ -133,6 +133,7 @@ export const Row = memo(function Row({
   return (
     <li
       ref={rowRef}
+      id={rowId(id)}
       className="rev-row"
       data-open={isOpen || undefined}
       data-answered={(pending ?? answer)?.kind}
@@ -250,13 +251,13 @@ export const Row = memo(function Row({
             onClose={close}
             finalFocus={finalFocus}
             ingredient={row.now}
-            onSuggested={(now) => {
+            onSuggested={(now, asked) => {
               setChosenId(null)
               setUnticked(new Set())
-              answers.heard(now)
+              answers.heard(now, asked)
             }}
             accepting={{ busy: !!writing, send: acceptAsked }}
-            onChange={answers.heard}
+            onChange={(now) => answers.heard(now)}
             onReread={() => answers.reread(id)}
           />
           {sheet.opened.sheet === 'accept' ? (

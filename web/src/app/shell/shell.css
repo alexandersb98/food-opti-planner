@@ -195,4 +195,8 @@ html:has(.masthead) { scroll-padding-top: calc(var(--mast) + var(--s2)); }
   transition: opacity .22s, transform .3s var(--ease-out);
 }
 .toast[data-shown] { opacity: 1; transform: translate(-50%, 0); }
+.toast:has(.toast-action) { display: flex; align-items: center; gap: 0 var(--s4); padding-block: 4px; }
+.toast[data-shown] .toast-action { pointer-events: auto; }
+.toast-action { flex: none; min-height: var(--touch); padding: 0 2px; border: 0; background: none; color: inherit; font-family: var(--sans); font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.toast-action:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; box-shadow: none; }
 

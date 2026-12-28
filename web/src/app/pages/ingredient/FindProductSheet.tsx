@@ -68,7 +68,7 @@ export function FindProductSheet({
 type FinderProps = {
   ingredient: ProductFood
   onClose: () => void
-  onSuggested?: (ingredient: Ingredient) => void
+  onSuggested?: (ingredient: Ingredient, asked: number) => void
   accepting?: {
     busy: boolean
     /** Gives what came of it, `unsure` when that can't be told, or undefined
