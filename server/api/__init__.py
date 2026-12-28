@@ -23,6 +23,7 @@ from . import (
     solve,
     tags,
     units,
+    unpriced,
 )
 
 protected = APIRouter(dependencies=[Depends(require_session)])
@@ -42,6 +43,7 @@ protected.include_router(recipes.router)
 protected.include_router(recipe_imports.router)
 protected.include_router(plan.router)
 protected.include_router(solve.router)
+protected.include_router(unpriced.router)
 protected.include_router(plan_results.router)
 
 router = APIRouter(prefix="/api")

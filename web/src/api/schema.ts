@@ -662,6 +662,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/plan/unpriced": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Unpriced
+         * @description The unpriced ingredients in the recipes the plan could use, by the
+         *     planner's rule (`translate.could_use`), or null when no goal is on the
+         *     price.
+         */
+        get: operations["unpriced_api_plan_unpriced_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/preferences": {
         parameters: {
             query?: never;
@@ -2393,6 +2415,24 @@ export interface components {
             unit?: string | null;
         };
         /**
+         * Unpriced
+         * @description The name of the attribute a store's price fills, and the ingredients
+         *     without a value for it, by name.
+         */
+        Unpriced: {
+            /** Attribute */
+            attribute: string;
+            /** Ingredients */
+            ingredients: components["schemas"]["UnpricedIngredient"][];
+        };
+        /** UnpricedIngredient */
+        UnpricedIngredient: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
+        /**
          * UpdatedValue
          * @description A value the source has moved on from: what the ingredient has now (null:
          *     nothing) and what it would get, both in the ingredient's basis.
@@ -4072,6 +4112,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unpriced_api_plan_unpriced_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Unpriced"] | null;
                 };
             };
         };

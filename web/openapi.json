@@ -4265,6 +4265,46 @@
         "title": "UnitChangeRefusal",
         "type": "object"
       },
+      "Unpriced": {
+        "description": "The name of the attribute a store's price fills, and the ingredients\nwithout a value for it, by name.",
+        "properties": {
+          "attribute": {
+            "title": "Attribute",
+            "type": "string"
+          },
+          "ingredients": {
+            "items": {
+              "$ref": "#/components/schemas/UnpricedIngredient"
+            },
+            "title": "Ingredients",
+            "type": "array"
+          }
+        },
+        "required": [
+          "attribute",
+          "ingredients"
+        ],
+        "title": "Unpriced",
+        "type": "object"
+      },
+      "UnpricedIngredient": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "UnpricedIngredient",
+        "type": "object"
+      },
       "UpdatedValue": {
         "description": "A value the source has moved on from: what the ingredient has now (null:\nnothing) and what it would get, both in the ingredient's basis.",
         "properties": {
@@ -6433,6 +6473,36 @@
           }
         },
         "summary": "Cancel",
+        "tags": [
+          "plan"
+        ]
+      }
+    },
+    "/api/plan/unpriced": {
+      "get": {
+        "description": "The unpriced ingredients in the recipes the plan could use, by the\nplanner's rule (`translate.could_use`), or null when no goal is on the\nprice.",
+        "operationId": "unpriced_api_plan_unpriced_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Unpriced"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Unpriced Api Plan Unpriced Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Unpriced",
         "tags": [
           "plan"
         ]
