@@ -29,3 +29,8 @@ Status: done
 - A `Retry-After` over 30 seconds is not remembered: the next `get` asks again. A run that stops on `StoreUnavailable` respects it; the browser should not start a new one by itself.
 - The contact must be printable ASCII and not blank, otherwise `PoliteFetcher(contact)` raises `ValueError`, whose message leaves the contact out.
 - Tests that go through `PoliteFetcher` pass their own `pace=Pace()` with a fake clock, as `tests/server/test_store_polite.py` does.
+
+**From the review (nothing blocking, left as they are)**
+- The one-second pace counts from the start of a connection attempt, so two GETs can reach the site slightly closer together than a second.
+- No test shows a second thread waiting during a back-off. Add one if `PoliteFetcher.get` is changed.
+- A long `Retry-After` is not remembered, so a run must really end on `StoreUnavailable` (tickets 11 and 12).
