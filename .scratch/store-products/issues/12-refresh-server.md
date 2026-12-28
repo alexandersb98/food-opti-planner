@@ -14,8 +14,28 @@ Spec: decisions 10 and 11; "Fetching from Mathem", Refresh and unreadable pages.
 
 Blocked by: 05
 
-Status: ready-for-agent
+Status: done
 
-- [ ] Tests: price change; sold out; removed, and removed again; back after being removed; network error; unreadable page; a run where all are unreadable
-- [ ] Tests: 23 due products take three calls; a forced run ends; `skip` is respected
-- [ ] A saved plan and a product that is only suggested are untouched
+- [x] Tests: price change; sold out; removed, and removed again; back after being removed; network error; unreadable page; a run where all are unreadable
+- [x] Tests: 23 due products take three calls; a forced run ends; `skip` is respected
+- [x] A saved plan and a product that is only suggested are untouched
+
+## Comments
+
+**For ticket 16**
+- A run: post `{force}`, then post `{force, cutoff, skip}` with the first answer's `cutoff` as it is and every id in `failed` so far. It is over when `remaining` is 0 or `stopped` is set. `remaining` leaves out the failed and the skipped, so the total for the progress is `done` + `failed` + `remaining` of the first answer.
+- `done` counts removed products too. "1 no longer sold" can't be counted from the answer: `rematch` holds ingredients, and only those that had the product as default. Add a field if the closing line needs it.
+- `stopped: "unreadable"` is about one call. The last call of a long run may hold one product, and stop with it. "Mathem's site may have changed" is only true when nothing in the whole run was read.
+- `stopped` is `unreachable`, `blocked` or `unreadable`; 409 has the type `already_running`, 503 `store_not_configured`.
+
+**How it works**
+- A product already marked as removed that is still gone changes nothing but `fetched_at`. Without that a forced run would never end.
+- The products due are taken in random order. Ten that never read, or one that always times out, end a run; in a fixed order every later run would end at the same place, and the rest would never be refreshed.
+- Each page is stored before the next is fetched, so whatever ends a call keeps the pages before it. An unexpected error in the reader counts as a page that can't be read.
+- A cutoff in the future counts as now, and one without a zone is refused (422). With a cutoff, `force` has no effect.
+- A product that loses its last ingredient while its page is read is still updated.
+- The lock is the process's own (`threading.Lock` from ticket 05), as Cloud Run runs one instance. During a deploy two instances can overlap, and could then each have a run.
+
+**Left as it is**
+- If the site answered 404 for all addresses, after changing them say, every product would be marked as removed and its ingredients searched again, with AI calls. The next page that is read, or a fresh hit in ticket 11, clears the mark.
+- Ten pages that each back off can take longer than Cloud Run's 360 seconds. The browser then sees an error, but nothing done is lost.

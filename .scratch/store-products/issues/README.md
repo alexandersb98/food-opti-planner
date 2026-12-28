@@ -108,7 +108,8 @@ Names that more than one ticket uses. The owning ticket creates them exactly lik
 - `ValueRule.load(db: Session) -> ValueRule` and `rule.value(ingredient, attribute) -> ValueInUse`. No other code reads `ingredient.values` or a product's values to add up a total.
 - `Attribute.is_price: bool` in the API: Mathem's `price` column is mapped to it. Its missing values are called "unpriced"; every other attribute's are "missing".
 
-**Runs (11, 12).** Both work in small calls that the browser repeats, never in a server task. Common to both: the request has `skip: list[int]` (ids that failed earlier in this run, so one bad page cannot loop forever); the answer has `done: int`, `failed: list[int]`, `remaining: int` and `stopped` (null, or why the run must end).
+**Runs (11, 12).** Both work in small calls that the browser repeats, never in a server task. Common to both: the request has `skip: list[int]` (ids that failed earlier in this run, so one bad page cannot loop forever); the answer has `done: int`, `failed: list[int]`, `remaining: int` and `stopped` (null, or why the run must end). `remaining` leaves out what failed or was skipped, so a run is over at 0.
+- `server/store_run.py`: `with only_run(app.state.store_run):` holds the lock for one call, or raises `AlreadyRunning`, which the route answers with 409 (loc `["store"]`, type `already_running`). Use it inside the route, not as a dependency: a dependency lets go only after the answer is sent.
 
 ## Conventions (all tickets)
 
