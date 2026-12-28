@@ -298,7 +298,13 @@ test('a food with no mapped values says so and can still be added', async () => 
 
 test('Add posts the food, the edited name and the tags left on, then opens the ingredient', async () => {
   const posts: unknown[] = []
+  const searched: unknown[] = []
   const app = await openSheet({
+    'GET /api/health': { body: { database: true, ai_configured: true, store_configured: true } },
+    'POST /api/products/find': (body) => {
+      searched.push(body)
+      return { body: { done: 1, with_suggestions: 0, failed: [], remaining: 0, stopped: null } }
+    },
     'POST /api/ingredients/from-source': (body) => {
       posts.push(body)
       return { status: 201, body: ingredient({ id: 9, name: 'Source oats' }) }
@@ -313,6 +319,8 @@ test('Add posts the food, the edited name and the tags left on, then opens the i
   await waitFor(() => expect(app.router.state.location.pathname).toBe('/ingredients/9'))
   expect(posts).toEqual([{ food_id: 1, name: 'Source oats', tag_ids: [5] }])
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Add from data source' })).toBeNull())
+  // its products are searched for in the background
+  await waitFor(() => expect(searched).toEqual([{ ingredient_ids: [9], skip: [] }]), { timeout: 4000 })
 })
 
 test('a second click while adding sends nothing more', async () => {
