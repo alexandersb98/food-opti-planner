@@ -44,6 +44,8 @@ export type RunEnd =
 
 const STOPS: readonly string[] = ['ai_limit', 'ai_failed', 'unreachable', 'blocked', 'unreadable']
 const REFUSALS: readonly string[] = ['already_running', 'store_not_configured', 'ai_not_configured']
+/** Ends that leave open what became of the last call, or of another's. */
+const UNSURE: readonly RunEnd[] = ['already_running', 'lost', 'error']
 
 export interface RunState<A extends RunAnswer> {
   /** `waiting`: for another search to end, with no call on its way.
@@ -58,6 +60,9 @@ export interface RunState<A extends RunAnswer> {
   worked: number
   /** How the last run ended, kept until the next one. */
   end: RunEnd | null
+  /** Whether the server may still have been storing something at the end:
+   * then `remaining` can be out of date, and the products are read again. */
+  unsure: boolean
 }
 
 export interface Run<A extends RunAnswer> extends Readable<RunState<A>> {
@@ -80,9 +85,14 @@ const EMPTY_CALLS = 1
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
-/** How many calls were answered so far, in any run: what they stored can be read. */
+/** ms after an unsure end until the products are read once more. */
+export const LATER = 30_000
+
+/** Goes up whenever the products are to be read again: after each answer and
+ * each end of any run, and a while after an unsure end. */
 const answers = createState(0)
 export const answered: Readable<number> = answers
+const heard = () => answers.set(answers.getSnapshot() + 1)
 
 /** The runs of this tab that are going on or waiting, and the last one's end. */
 let line = { length: 0, last: Promise.resolve() as Promise<unknown> }
@@ -99,15 +109,18 @@ function inTurn<T>(work: () => Promise<T>): Promise<T> {
 }
 
 export function createRun<A extends RunAnswer>(): Run<A> {
-  const empty: RunState<A> = { phase: 'idle', answers: [], done: 0, failed: [], remaining: null, worked: 0, end: null }
+  const empty: RunState<A> = { phase: 'idle', answers: [], done: 0, failed: [], remaining: null, worked: 0, end: null, unsure: false }
   const state = createState(empty)
   // Names the run, so that one that was ended or forgotten changes nothing.
   let current = 0
+  let later: ReturnType<typeof setTimeout> | undefined
   const now = state.getSnapshot
 
-  function finish(end: RunEnd): RunEnd {
+  function finish(end: RunEnd, unsure = false): RunEnd {
     current += 1
-    state.update({ phase: 'idle', end })
+    state.update({ phase: 'idle', end, unsure })
+    if (end !== 'signed_out') heard()
+    if (unsure) later = setTimeout(heard, LATER)
     return end
   }
 
@@ -121,8 +134,8 @@ export function createRun<A extends RunAnswer>(): Run<A> {
       const { answer, took, end }: Sent<A> = await send(call, [...now().failed], last)
       if (!isMine()) return null
       if (end !== null) {
-        if (end !== 'already_running' || !last || ++busy > BUSY_TRIES) return finish(end)
-        if (now().phase === 'stopping') return finish('stopped')
+        if (end !== 'already_running' || !last || ++busy > BUSY_TRIES) return finish(end, UNSURE.includes(end))
+        if (now().phase === 'stopping') return finish('stopped', true)
         state.update({ phase: 'waiting' })
         await sleep(BUSY_WAIT)
         continue
@@ -138,9 +151,8 @@ export function createRun<A extends RunAnswer>(): Run<A> {
         worked: now().worked + took,
       })
       const over = endOf(answer) ?? (now().phase === 'stopping' ? 'stopped' : empties > EMPTY_CALLS ? 'error' : null)
-      if (over) finish(over)
-      answers.set(answers.getSnapshot() + 1)
-      if (over) return over
+      if (over) return finish(over)
+      heard()
     }
     return null
   }
@@ -151,17 +163,19 @@ export function createRun<A extends RunAnswer>(): Run<A> {
     async start(call) {
       if (now().phase !== 'idle') return null
       const mine = ++current
+      clearTimeout(later)
       state.set({ ...empty, phase: line.length > 0 ? 'waiting' : 'running' })
       const end = await inTurn(() => go(call, mine))
       // Null: `stop` ended it while it waited.
       return end ?? (mine + 1 === current ? now().end : null)
     },
     stop() {
-      if (now().phase === 'waiting') finish('stopped')
+      if (now().phase === 'waiting') finish('stopped', true)
       else if (now().phase === 'running') state.update({ phase: 'stopping' })
     },
     reset() {
       current += 1
+      clearTimeout(later)
       state.set(empty)
     },
   }

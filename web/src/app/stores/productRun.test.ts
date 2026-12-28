@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 import { fakeServer, type FakeReply } from '../../test-server'
 import * as runs from './productRun'
 
@@ -233,6 +233,80 @@ test('whoever shows products hears of every answer of any run', async () => {
   await pass(runs.NEW_WAIT)
   stop()
   expect(heard).toHaveBeenCalledTimes(3)
+})
+
+/** Counts how often the products are to be read again. */
+function hearing() {
+  const heard = vi.fn()
+  onTestFinished(runs.answered.subscribe(heard))
+  return () => heard.mock.calls.length
+}
+
+test.each([
+  ['error', 500],
+  ['lost', () => Promise.reject(new TypeError('no connection'))],
+  ['already_running', BUSY],
+] as const)('an end without an answer is heard too, and once more a little later, as the last call may still be stored: %s', async (end, reply) => {
+  answering(reply)
+  const heard = hearing()
+  expect(await runs.findProducts()).toBe(end)
+  expect([heard(), state().unsure]).toEqual([1, true])
+  await pass(runs.LATER)
+  expect(heard()).toBe(2)
+  await pass(100 * runs.LATER)
+  expect(heard()).toBe(2)
+})
+
+test('an end that is certain is heard once', async () => {
+  answering(found({ done: 10, remaining: 20, stopped: 'unreachable' }), refusal(503, 'store_not_configured'))
+  const heard = hearing()
+  await runs.findProducts()
+  expect([heard(), state().unsure]).toEqual([1, false])
+  await runs.findProducts()
+  await pass(2 * runs.LATER)
+  expect([heard(), state().unsure]).toEqual([2, false])
+})
+
+test('Stop while another search has the server is heard, and once more later', async () => {
+  answering(found({ done: 10, remaining: 20 }), BUSY)
+  const heard = hearing()
+  void runs.findProducts()
+  await pass()
+  runs.findRun.stop()
+  expect([heard(), state().unsure]).toEqual([2, true])
+  await pass(runs.LATER)
+  expect(heard()).toBe(3)
+})
+
+test('Stop during a call that then finds the server busy: stopped, and nothing more is sent', async () => {
+  const second = later()
+  const bodies = answering(found({ done: 10, remaining: 20 }), second.reply)
+  const ended = runs.findProducts()
+  await pass()
+  runs.findRun.stop()
+  second.release(BUSY)
+  expect(await ended).toBe('stopped')
+  await pass(10 * runs.BUSY_WAIT)
+  expect(state()).toMatchObject({ phase: 'idle', end: 'stopped', unsure: true, done: 10 })
+  expect(bodies).toHaveLength(2)
+})
+
+test('a new run takes the place of the later look', async () => {
+  const next = later()
+  answering(500, next.reply)
+  const heard = hearing()
+  await runs.findProducts()
+  void runs.findProducts()
+  await pass(2 * runs.LATER)
+  expect([heard(), state().unsure]).toEqual([1, false])
+})
+
+test('after a logout nothing is read again', async () => {
+  answering(401)
+  const heard = hearing()
+  await runs.findProducts()
+  await pass(2 * runs.LATER)
+  expect(heard()).toBe(0)
 })
 
 test('a long run is told at its first answer and at each quarter', () => {
