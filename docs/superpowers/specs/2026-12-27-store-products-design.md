@@ -158,7 +158,9 @@ unit, and its origin (`product`, `generic` or `missing`).
   with the product's price by weight or volume: the pack's first, else the unit
   price, by any conversion. If that exists and the two differ by more than a
   factor of 2 either way, the one by weight or volume is used. Otherwise the
-  choice stands. So with "1 kg = 16 st", the same bag gives 1.25 kr per onion, not
+  choice stands. A unit price per litre is compared only when the product's
+  nutrition is per 100 ml, as for stock cubes it may be per litre of made stock.
+  So with "1 kg = 16 st", the same bag gives 1.25 kr per onion, not
   20 kr, while a pepper at 9.90 kr each, 6 kr by weight, stays at 9.90 kr (a
   second refinement from the review, 2026-12-28).
 - **A conversion accepted with a product belongs to that match,** and is used only

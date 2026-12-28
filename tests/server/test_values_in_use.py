@@ -258,6 +258,20 @@ def test_a_price_per_piece_gives_way_to_a_very_different_one_by_weight(
     assert RULE.value(row, COST) == from_product(expected)
 
 
+@pytest.mark.parametrize(("basis", "expected"), [("g", "25/12"), (None, "25/12"), ("ml", "0.5")])
+def test_a_price_per_litre_replaces_a_piece_only_for_a_product_measured_in_ml(basis, expected):
+    """12 stock cubes for 25 kr, 4 kr per litre of stock made with them."""
+    cubes = product(price="25", pack=("12", "st"), unit_price=("4", "l"), basis=basis)
+    row = ingredient("st", conversions=[("l", "8")], default=cubes)
+    assert RULE.value(row, COST) == from_product(expected)
+
+
+def test_a_pack_in_litres_replaces_a_piece_whatever_the_nutrition_is_per():
+    oil = product(price="50", pack=("1", "l"), unit_price=("50", "st"), basis="g")
+    row = ingredient("st", conversions=[("l", "100")], default=oil)
+    assert RULE.value(row, COST) == from_product("0.5")
+
+
 def test_the_attribute_a_stores_price_fills_is_a_price():
     assert [RULE.is_price(a) for a in (COST, PROTEIN, FIBRE)] == [True, False, False]
     assert not ValueRule().is_price(COST)
