@@ -24,6 +24,13 @@ def test_a_hit_leads_to_its_page():
     assert store.product(hit.url).hit == hit
 
 
+def test_only_its_own_addresses_have_a_product_id():
+    store = FakeStore()
+    assert {store.product_id(page.hit.url) for page in PRODUCTS} == {page.hit.store_id for page in PRODUCTS}
+    for url in ("https://www.mathem.se/se/products/1-x/", "http://store.invalid/products/1/", "https://store.invalid/products/01/", ""):
+        assert store.product_id(url) is None
+
+
 def test_a_phrase_matches_on_all_its_words():
     store = FakeStore()
     assert [hit.name for hit in store.search("lök röd")] == ["Fabel Röd Lök"]
