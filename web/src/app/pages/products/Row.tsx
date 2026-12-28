@@ -35,7 +35,7 @@ type Call = Parameters<ReturnType<typeof useProductWrite>['write']>[0]
  * height, saying what was answered, and Undo takes that back.
  */
 export const Row = memo(function Row({
-  row: { id, food, answer },
+  row: { id, section, food, answer },
   storeOff,
   change,
   say,
@@ -308,7 +308,7 @@ export const Row = memo(function Row({
   ) : null
 
   return (
-    <li ref={rowRef} className="rev-row" data-open={!isAnswered || undefined} data-answered={answer?.kind}>
+    <li ref={rowRef} className="rev-row" data-open={!isAnswered || undefined} data-answered={answer?.kind} data-mark={mark || undefined}>
       <form
         aria-labelledby={nameId}
         noValidate
@@ -344,7 +344,7 @@ export const Row = memo(function Row({
               onChange={() => show({ sheet: 'accept', product: chosen })}
             />
           </>
-        ) : (
+        ) : section === 'without_match' ? null : ( // the section says so already
           <p className="rev-no-match">{t('review.noMatch')}</p>
         )}
         <div className="rev-answers">

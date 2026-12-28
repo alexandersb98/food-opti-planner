@@ -106,6 +106,9 @@ Names that more than one ticket uses. The owning ticket creates them exactly lik
 **Matching (11),** `server/product_matching.py` (no FastAPI) and `server/api/product_matching.py`
 - `POST /api/products/find`: `ingredient_ids` (null: all due), `skip`; answers as under Runs, plus `with_suggestions`. `stopped`: null, `ai_limit`, `ai_failed`, `unreachable`, `blocked` or `unreadable`. 503 `ai_not_configured` without AI.
 - `POST /api/ingredients/{id}/products/suggest`: `phrase`; answers `ingredient`, `hits`, `ranked` and `reason` (null when ranked, else `ai_not_configured`, `ai_limit` or `ai_failed`). A store that fails answers 502, as the search does.
+- `GET /api/products/review` (`server/product_review.py`): `to_review`, `without_match`, `no_product` and `counts` (`to_review`, `without_match`, `never_searched`, `done`); every ingredient is in exactly one group. `Counts.to_review` in `GET /api/counts` is the same number.
+- `POST /api/ingredients/{id}/products/reject` (all suggestions), `POST .../products/reopen` (undoes an accept or a reject: `suggestions` with their conversions, `ingredient_unit`, `default_product_id`) and `PUT /api/ingredients/{id}/no-product` (`no_product_needed`). All answer the ingredient, and none needs the store.
+- `FindProductSheet`: `onSuggested` turns on the AI mode (Search again), and `finalFocus` says where the focus goes when it closes. `usePieceWords` (`pieceWords.ts`) explains what "1 st" is; `conversionPrice` and `smallMoney` (`products.ts`) give the price a conversion leads to.
 
 **Value rule (06),** `server/values_in_use.py`
 - `Origin = Literal["product", "generic", "missing"]`

@@ -61,7 +61,7 @@ function Review({ review }: { review: ProductReview }) {
         <div className="empty-state">
           <p>{t('review.emptyTitle')}</p>
           <p className="empty-state-hint">
-            {t(counts.never_searched > 0 || counts.done === 0 ? 'review.emptyNever' : counts.without_match > 0 ? 'review.emptyRest' : 'review.emptyDone')}
+            {t(`review.${emptyHint(counts)}`)}
           </p>
         </div>
       )}
@@ -69,6 +69,12 @@ function Review({ review }: { review: ProductReview }) {
       <RowList {...shared} rows={of('no_product')} title={t('review.noProduct')} lead={t('review.noProductLead')} />
     </>
   )
+}
+
+function emptyHint({ without_match, never_searched, done }: ProductReview['counts']) {
+  if (without_match + done === 0) return 'emptyNever'
+  if (never_searched > 0) return 'emptySome'
+  return without_match > 0 ? 'emptyRest' : 'emptyDone'
 }
 
 function Counts({ counts }: { counts: ProductReview['counts'] }) {

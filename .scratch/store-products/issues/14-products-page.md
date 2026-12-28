@@ -18,9 +18,27 @@ Spec: "Screens", Products, with its sketch and bullets.
 
 Blocked by: 07, 11
 
-Status: in-progress
+Status: done
 
-- [ ] API tests: each group and count; reject keeps accepted products; no product needed, set and cleared
-- [ ] App tests: accept the preselected and another one; the conversion ticked and unticked; none of these; search again, ranked, unranked and refused (409) while a run is going; more than 3 suggestions; the default question; a failure; the empty page
-- [ ] Review 5 ingredients by keyboard only; screen-reader names tell the ingredients' buttons apart
-- [ ] The shell's tests for folios and page turning are updated, not loosened
+- [x] API tests: each group and count; reject keeps accepted products; no product needed, set and cleared
+- [x] App tests: accept the preselected and another one; the conversion ticked and unticked; none of these; search again, ranked, unranked and refused (409) while a run is going; more than 3 suggestions; the default question; a failure; the empty page
+- [x] Review 5 ingredients by keyboard only; screen-reader names tell the ingredients' buttons apart
+- [x] The shell's tests for folios and page turning are updated, not loosened
+
+## Comments
+
+What differs from the text above, or was added:
+
+- An answered ingredient stays where it is, equally high, with its answer and **Undo**, instead of vanishing: nothing moves under the finger, and a mistake is one tap to correct. It is gone at the next visit. The focus goes to the next ingredient at once, and the counts follow.
+- `POST /api/ingredients/{id}/products/reopen` is an addition, for that Undo: the answered products are suggested again with their conversions, and the default is as it was.
+- "To review" leaves out an ingredient with a default that is still sold, even if suggestions are left over from before the accept. An ingredient whose default the store has removed is to review again as soon as it has suggestions.
+- **None of these** rejects every suggestion the ingredient has on the server, also one that a run added after the page was loaded.
+- 20 unanswered ingredients of a section are drawn at a time. With 300 ingredients and 3 suggestions each the answer is 387 kB (12 kB compressed, with near-identical test products), in about 65 ms on SQLite.
+
+For ticket 15 (Find products) and 16 (Refresh prices), in `web/src/app/pages/products/`:
+
+- The marked lines are in the cover of `ProductsPage`. The rows and counts live in `Review`, one level down, which reads the server's answer once. A run needs to add rows while the user is answering: append with `reviewRows` and leave the rows that are there, or an answer and its Undo are lost. Reloading `page` alone does not change the rows.
+- `counts.never_searched` is not the number of ingredients a run will take. Take that from `remaining` of `POST /api/products/find`.
+- While a run is going, Search again answers 409 and says so; accepting and the other answers work.
+- The texts for an empty page (`review.emptyNever`, `review.emptySome`) should point to Find products once it is there.
+- A refresh changes prices of products on the page. The rows show the prices from when the page was loaded.

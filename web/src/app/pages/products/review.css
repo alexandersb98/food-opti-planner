@@ -21,7 +21,7 @@
 .rev-end { padding: var(--s5) 0; text-align: center; font-family: var(--serif); font-style: italic; font-size: var(--fs-lead); line-height: var(--lh-lead); color: var(--ink-2); }
 
 /* ---------- one ingredient ---------- */
-.rev-row { padding: var(--s4) 0 var(--s2); border-bottom: 1px solid var(--rule); scroll-margin: calc(var(--mast) + var(--s2)) 0 var(--s4); }
+.rev-row { padding: var(--s4) 0 var(--s3); border-bottom: 1px solid var(--rule); scroll-margin: calc(var(--mast) + var(--s2)) 0 var(--s4); }
 .rev-section .rev-row + .rev-row { padding-top: var(--s5); }
 .rev-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s4); }
 .rev-name { min-width: 0; font-size: 22px; line-height: 28px; overflow-wrap: anywhere; hyphens: auto; }
@@ -60,11 +60,19 @@
 .rev-answers > * { grid-area: 1 / 1; }
 .rev-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); align-self: start; }
 .rev-actions[data-hidden] { visibility: hidden; }
-.rev-words { display: flex; flex-wrap: wrap; gap: 0 var(--s5); }
+.rev-words { margin-left: -2px; display: flex; flex-wrap: wrap; gap: 0 var(--s5); }
 .rev-answered { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s5); align-self: start; min-height: var(--touch); }
 .rev-answer { flex: 1; min-width: 0; font-family: var(--serif); font-style: italic; font-size: 18px; line-height: 24px; color: var(--good); overflow-wrap: anywhere; }
 .rev-row:not([data-answered="accepted"]) .rev-answer, .rev-answer[data-pending] { color: var(--ink-2); }
 .rev-alert { margin: var(--s1) 0 var(--s2); }
+
+/* marked before: one line, with its Undo at the end */
+.rev-row[data-mark] { padding-block: var(--s1); }
+.rev-section .rev-row[data-mark] + .rev-row[data-mark] { padding-top: var(--s1); }
+.rev-row[data-mark] form { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--s4); }
+.rev-row[data-mark] .rev-head { flex: 1; min-width: 0; }
+.rev-row[data-mark] .rev-answers { flex: none; padding: 0; }
+.rev-row[data-mark] .rev-answer { display: none; }
 
 /* answered: the choice stays to be seen, the rest steps back */
 .rev-row[data-answered] :is(.rev-option:not([data-chosen]), .rev-conversion) { opacity: .45; }

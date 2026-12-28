@@ -1182,6 +1182,7 @@
     "emptyTitle": "Nothing to review.",
     "emptyNever": "No products have been searched for yet. Suggestions turn up here when they have. You can also open an ingredient and find its product yourself.",
     "emptyDone": "Every ingredient has a product, or needs none.",
+    "emptySome": "Some ingredients haven’t been searched for yet. Suggestions turn up here when they have.",
     "emptyRest": "No suggestions are waiting for an answer.",
     "allDone": "That was the last one.",
     "more": "Show {n} more",
