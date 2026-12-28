@@ -8,6 +8,15 @@ import './run.css'
  * products at a second or more each, and the AI twice. */
 const SLOW = 45_000
 
+/** What a run says of itself while it goes on. */
+export interface RunWords {
+  /** Before the first answer. */
+  starting: string
+  progress: (so: { done: number; total: number }) => string
+  /** What to expect, until there is a time left to give. */
+  first: string
+}
+
 /**
  * The place of a run on the Products page: what starts it (`children`), or
  * how far it has come with a Stop, and how it ended (`outcome`). The focus
@@ -16,6 +25,7 @@ const SLOW = 45_000
  */
 export function RunPlace({
   name,
+  words,
   run,
   onStop,
   outcome,
@@ -24,6 +34,7 @@ export function RunPlace({
 }: {
   /** What the run is called, as on its button. */
   name: string
+  words: RunWords
   run: RunState<RunAnswer>
   onStop: () => void
   /** How the last run ended, in words; null when there is nothing to say. */
@@ -52,10 +63,10 @@ export function RunPlace({
       onFocus={() => (hadFocus.current = true)}
       onBlur={() => (hadFocus.current = false)}
     >
-      {active ? <Progress name={name} run={run} onStop={onStop} /> : null}
+      {active ? <Progress name={name} words={words} run={run} onStop={onStop} /> : null}
       <div role="status">
         {active ? (
-          <span className="visually-hidden">{said ? t('review.run.progress', said) : t('review.run.starting')}</span>
+          <span className="visually-hidden">{said ? words.progress(said) : words.starting}</span>
         ) : outcome ? (
           <p className="run-outcome" data-problem={problem || undefined}>
             {outcome}
@@ -67,7 +78,7 @@ export function RunPlace({
   )
 }
 
-function Progress({ name, run, onStop }: { name: string; run: RunState<RunAnswer>; onStop: () => void }) {
+function Progress({ name, words, run, onStop }: { name: string; words: RunWords; run: RunState<RunAnswer>; onStop: () => void }) {
   const t = useT()
   const { phase, done, failed, remaining } = run
   const taken = done + failed.length
@@ -75,11 +86,11 @@ function Progress({ name, run, onStop }: { name: string; run: RunState<RunAnswer
   const slow = useSlow(`${phase} ${run.answers.length}`)
   const left = secondsLeft(run)
   const count =
-    phase === 'waiting' ? t('review.run.waiting') : total === null ? t('review.run.starting') : t('review.run.progress', { done, total })
+    phase === 'waiting' ? t('review.run.waiting') : total === null ? words.starting : words.progress({ done, total })
 
   function note() {
     if (phase === 'stopping') return t('review.run.stoppingNote')
-    const pace = slow && phase === 'running' ? t('review.run.slow') : left === null ? t('review.run.first') : leftText(left)
+    const pace = slow && phase === 'running' ? t('review.run.slow') : left === null ? words.first : leftText(left)
     return `${pace} ${t('review.run.leave')}`
   }
   function leftText(seconds: number) {

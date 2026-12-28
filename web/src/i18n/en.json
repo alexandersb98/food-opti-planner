@@ -1177,6 +1177,9 @@
     "find": {
       "title": "Find products",
       "lead": "AI looks at Mathem for the 1 ingredient not searched for yet, and suggests up to 3 products to choose from. That takes some seconds, and {calls} of the day’s AI calls. | AI looks at Mathem for the {n} ingredients not searched for yet, and suggests up to 3 products for each. That takes a second or more per ingredient, and about {calls} of the day’s AI calls.",
+      "starting": "Searching Mathem…",
+      "progress": "{done} of {total} searched",
+      "first": "They are searched for up to 10 at a time, and suggestions turn up below after each round.",
       "allSearched": "Every ingredient has been searched for. A new one is searched for when you add it.",
       "noIngredients": "There are no ingredients yet. Once you have added some, their products are found here.",
       "aiOff": "Finding products for all ingredients in one go needs an AI key, and the server has none. You can still open an ingredient and find its product yourself.",
@@ -1205,10 +1208,7 @@
       "elsewhereStopped": "The search for products stopped. See Products."
     },
     "run": {
-      "starting": "Searching Mathem…",
       "waiting": "Waiting for another search to end…",
-      "progress": "{done} of {total} searched",
-      "first": "They are searched for up to 10 at a time, and suggestions turn up below after each round.",
       "slow": "Still searching: Mathem can be slow.",
       "leftLittle": "Less than a minute left.",
       "left": "About 1 minute left. | About {n} minutes left.",

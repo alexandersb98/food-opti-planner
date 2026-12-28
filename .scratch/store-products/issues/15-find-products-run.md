@@ -44,7 +44,7 @@ For ticket 16:
 - `createRun<ProductsRefreshed>()` gives a run of its own. `start(call)` takes the call: `(skip, last) => api.POST('/api/products/refresh', { body: { force, cutoff: last?.cutoff, skip } })`. All `answers` are kept in its state, for the sums of `removed` and the `rematch`. Its failures come as the `end`, never as an error thrown.
 - Runs made with `createRun` take turns in a tab already; one that waits has the phase `waiting`.
 - For `rematch`, `findProducts(ids)` is the run shown on the page, and it answers null, doing nothing, if that run is going on.
-- `RunPlace` (`RunProgress.tsx`) draws any run: the progress and Stop, or how it ended and the button given as its children. Its words are `review.run.*`; "searched" in `progress`, `starting` and `first` are about finding, so a refresh needs its own.
+- `RunPlace` (`RunProgress.tsx`) draws any run: the progress and Stop, or how it ended and the button given as its children. What it says that is about finding comes as its `words`; the rest is `review.run.*`.
 - The page reloads its list after each answer of any run (`answered`).
 
 Not verified: a real store or AI, Safari, and a real screen reader.

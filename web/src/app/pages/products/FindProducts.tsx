@@ -32,6 +32,11 @@ export function FindProducts({ counts, off }: { counts: Counts; off: 'store' | '
   return (
     <RunPlace
       name={t('review.find.title')}
+      words={{
+        starting: t('review.find.starting'),
+        progress: (so) => t('review.find.progress', so),
+        first: t('review.find.first'),
+      }}
       run={run}
       onStop={findRun.stop}
       outcome={run.end && !off ? outcomeText(t, run) : null}
