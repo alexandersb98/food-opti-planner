@@ -22,15 +22,16 @@ Status: done
 
 - `web/src/planMarks.ts`: `planMarks(items, attributes)` gives each attribute's marks over a meal's, a day's or the plan's items; `genericPart(marks, attribute, days?)` rounds the exact sum once, divided by the days for an average. Each is worked out once per plan, day or opened meal, not on every render.
 - **`TotalMark` got two optional props:** `named` prints the attribute's name before the amount, and `after` prints something right after it (", under 120" for a missed goal). The Menu uses `stacked` in its lists of totals too, not only in the table: the amounts then stay on one line as before, with the marks quieter below, and a mark is 44 px to the touch without making the day much longer.
-- A missed goal keeps its bound also when nothing adds to the total: "Protein 6 missing, under 120".
+- A missed goal always shows its amount, also when nothing adds to it: "Protein 0 g, under 120" with "+ 6 missing" below. "Protein 6 missing, under 120" would read as if 6 were the amount.
 - `misses.ts`: a day's values are now data (`DayValue`: attribute, value, bound) instead of finished text, so that the mark can go beside them.
 - The average's list is titled "Cost a day: 5 kr", so that it isn't taken for the total's.
 - **With the owner, as for recipes:** a plan made while no ingredient had a product says "all generic" on every total. The Menu adds no condition of its own: when it is said is `allGeneric` in `TotalMark.tsx`. To hide it for such a plan, `planMarks` is the place to leave the generic ones out; it would need to know whether any item of the plan has a `product`.
-- **Not marked, as the ticket names only three places:** the two figures in a dish's margin and the colophon's large figure, which show the first attributes. If Cost is among them, a dish without any price reads "0 kr" there.
+- **No "0 kr" where nothing is known:** `nothingKnown` in `totals.ts` says when (something is missing, no product counts, the total is 0), for `TotalMark` and for the two places without marks. A dish's margin then prints "– kr" ("unpriced" or "missing" to a screen reader). The colophon's large figure is the first attribute that something is known of, and is left out if there is none. On a new installation Cost is the first attribute, so this is the normal case. A partly priced figure is not marked in either place.
+- **Left as it is:** an average that rounds to 0 while a small part of it is generic reads "0 kr · 1 generic". Rare.
 - **For ticket 17:** `npm run sample-data` refuses a backend started with `STORE_FAKE=true` on an empty database, as the Cost attribute made at the start counts as a catalogue row. Start without it, add the sample data, then start again with it.
 
 **Checks**
 - web-design-guidelines: nothing to change beyond the app's own conventions (its number format, a sheet that is not in the address).
 - Screenshots, phone and desktop, both editions: a week with few marks, with many, without any product, and an old one; an opened day; the colophon; long and hostile product names; missed goals. The old plan is the same to the pixel as before this ticket, also opened and expanded.
 - In Chromium at 320, 390 and 1280 px with every meal open: nothing scrolls sideways, and every mark is at least 38 px high to the touch where marks are close (44 px otherwise). The list opens by Enter and the focus comes back.
-- The end-to-end flow passes on a local SQLite database.
+- The end-to-end flow passes on a local SQLite database, also with ticket 07 merged in.
