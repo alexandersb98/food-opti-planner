@@ -546,6 +546,35 @@ test('a conversion the default lacks can be added, then removed', async () => {
   expect(page.calls.filter((c) => c === 'PUT /api/ingredients/3')).toEqual([])
 })
 
+test('a basis that can’t be converted for want of the units is asked again before a save', async () => {
+  const page = await openPage(onion([yellowIn, redIn]), {
+    'GET /api/units': 500,
+    [`PUT ${PRODUCTS}/2`]: { body: onion([{ ...redIn, is_default: true }], { unit: 'kg', basis: '0.05' }) },
+  })
+  await page.user.clear(proteinBox())
+  await page.user.type(proteinBox(), '9.9')
+  await page.user.click(button('Make default: Fabel Röd Lök'))
+  await waitFor(() => expect(names()).toEqual(['Fabel Röd Lök (default)']))
+  await page.user.click(screen.getByRole('button', { name: 'Save' }))
+  const basis = screen.getByRole<HTMLInputElement>('textbox', { name: 'Value basis' })
+  expect([basis.value, basis.getAttribute('aria-invalid'), proteinBox().value]).toEqual(['', 'true', '9.9'])
+  expect(screen.getByRole<HTMLInputElement>('combobox', { name: 'Measured in' }).value).toBe('kg')
+  expect(page.calls.filter((c) => c === 'PUT /api/ingredients/3')).toEqual([])
+})
+
+test('one conversion that the price and the nutrition both need is offered once, after both', async () => {
+  await openPage(onion([yellowIn], { values_in_use: [problem(1, 'ml'), problem(2, 'l')] }))
+  await waitFor(() => expect(within(section()).getAllByRole('button', { name: /^Add 1/ })).toHaveLength(1))
+  const text = rows()[0]!.textContent
+  expect(text.indexOf('Add 1 dl')).toBeGreaterThan(text.indexOf('Its nutrition isn’t used'))
+  expect(text.indexOf('Its nutrition isn’t used')).toBeGreaterThan(text.indexOf('Its price isn’t used'))
+})
+
+test('the note under a field says where its conversion is added', async () => {
+  await openPage(onion([eggsIn], { values_in_use: [problem(1, 'ml'), problem(2, 'st')] }))
+  expect(screen.getAllByText(/would fix that\. See Products below\.$/)).toHaveLength(2)
+})
+
 test('a product with one conversion points to Conversions for another', async () => {
   await openPage(onion([{ ...eggsIn, conversion: { unit: 'st', factor: '58' } }], { values_in_use: [problem(1, 'ml')] }))
   expect(rows()[0]!.textContent).toContain('Add 1 dl = … g under Conversions.')

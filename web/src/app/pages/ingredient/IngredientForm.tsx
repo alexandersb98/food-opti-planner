@@ -163,7 +163,7 @@ function IngredientEditor({
     const before = latest.current
     latest.current = fresh
     setStored(fresh)
-    setDraft((d) => followStored(d, before, fresh, ratio))
+    setDraft((d) => followStored(d, before, fresh, { units, ratio }))
   }
 
   async function rereadIngredient() {

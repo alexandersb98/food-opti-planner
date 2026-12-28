@@ -47,22 +47,23 @@ test('the masthead has the wordmark, home to Today, and the running head', async
   expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeDefined()
 })
 
-test('the Contents list the nine pages in order, with folios and descriptions', async () => {
+test('the Contents list the ten pages in order, with folios and descriptions', async () => {
   fakeServer(session)
   const { user } = await mountApp('/')
   const contents = await openContents(user)
 
   const links = within(within(contents).getByRole('navigation')).getAllByRole('link')
-  expect(links.map((link) => [link.querySelector('.contents-name')?.textContent, within(link).getByText(/^page \d$/).textContent])).toEqual([
+  expect(links.map((link) => [link.querySelector('.contents-name')?.textContent, within(link).getByText(/^page \d+$/).textContent])).toEqual([
     ['Today', 'page 1'],
     ['Plan the week', 'page 2'],
     ['The Menu', 'page 3'],
     ['The recipe index', 'page 4'],
     ['The archive', 'page 5'],
     ['Ingredients', 'page 6'],
-    ['Attributes', 'page 7'],
-    ['Tags', 'page 8'],
-    ['Settings', 'page 9'],
+    ['Products', 'page 7'],
+    ['Attributes', 'page 8'],
+    ['Tags', 'page 9'],
+    ['Settings', 'page 10'],
   ])
   expect(links.map((link) => link.getAttribute('href'))).toEqual(
     ['/', '/plan/schedule', '/plans/new', '/recipes', '/plans', '/ingredients', '/products', '/attributes', '/tags', '/settings'],
@@ -91,6 +92,7 @@ test('the Contents show the catalogue counts, fresh each time they open', async 
   await openContents(user)
   expect(await within(entry('The recipe index')).findByText('9 recipes')).toBeDefined()
   expect(within(entry('Ingredients')).getByText('1 ingredient')).toBeDefined()
+  expect(within(entry('Products')).getByText('nothing to review')).toBeDefined()
   expect(within(entry('Attributes')).getByText('no attributes')).toBeDefined()
   expect(calls.filter((call) => call === 'GET /api/counts')).toHaveLength(2)
 })
@@ -99,7 +101,7 @@ test('the Contents open at once, without waiting for the counts', async () => {
   fakeServer({ ...session, 'GET /api/counts': () => new Promise(() => {}) })
   const { user } = await mountApp('/')
   const contents = await openContents(user)
-  expect(within(contents).getAllByRole('link')).toHaveLength(9)
+  expect(within(contents).getAllByRole('link')).toHaveLength(10)
   expect(within(contents).queryByText(/recipes$/)).toBeNull()
 })
 

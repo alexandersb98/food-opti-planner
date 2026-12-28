@@ -68,7 +68,7 @@ function note(name: string) {
   return ids.map((id) => document.getElementById(id)?.textContent).join(' ')
 }
 
-const PRICE_UNUSABLE = 'Its product’s price isn’t used: st doesn’t convert to g. “1 st = … g” would fix that.'
+const PRICE_UNUSABLE = 'Its product’s price isn’t used: st doesn’t convert to g. “1 st = … g” would fix that. See Products below.'
 
 test('each value says what is in use: the product’s, its own, none, or why the product’s can’t be', async () => {
   await openPage(egg)
@@ -102,9 +102,9 @@ test('a small value keeps two figures', async () => {
 
 test.each([
   ['nutrition per 100 g of a food in pieces', { ...egg, unit: 'st', values_in_use: [unusable(2, 'g', 'st')] }, 'Protein',
-    'Its product’s value isn’t used: g doesn’t convert to st. “1 kg = … st” would fix that.'],
+    'Its product’s value isn’t used: g doesn’t convert to st. “1 kg = … st” would fix that. See Products below.'],
   ['nutrition per 100 ml of a food in g', { ...egg, values_in_use: [unusable(2, 'ml', 'g')] }, 'Protein',
-    'Its product’s value isn’t used: ml doesn’t convert to g. “1 dl = … g” would fix that.'],
+    'Its product’s value isn’t used: ml doesn’t convert to g. “1 dl = … g” would fix that. See Products below.'],
   ['a pack without a size', { ...egg, values_in_use: [unusable(1, '', 'g')] }, 'Cost',
     'Its product’s price isn’t used: the pack’s size couldn’t be read.'],
   ['a unit of the attribute that no conversion of food reaches', { ...egg, values_in_use: [unusable(4, 'kJ', 'portion')] }, 'Energy',

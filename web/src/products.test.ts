@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { catalogue } from './app/stores/units'
-import { money, packSize, priceUse, productPage, unitToAsk, type Priced } from './products'
+import { money, packSize, priceUse, productPage, smallMoney, unitToAsk, type Priced } from './products'
 import { conversion, productHit, unitCatalogue } from './test-data'
 
 const units = catalogue(unitCatalogue().units)
@@ -72,4 +72,11 @@ test.each([
   ['kg', 'dl', 'kg'],
 ])('a product’s %s is asked for %s as 1 %s', (unit, own, asked) => {
   expect(unitToAsk(units, unit, own)).toBe(asked)
+})
+
+test('a small price keeps enough decimals to be less than a tenth wrong', () => {
+  expect(['4/58', '153/10000', '8/1000', '12/1', '0/1'].map((text) => {
+    const [num, den] = text.split('/').map(BigInt)
+    return smallMoney({ num: num!, den: den! })
+  })).toEqual(['0.07', '0.015', '0.008', '12.00', '0.00'])
 })
