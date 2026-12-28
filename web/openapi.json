@@ -441,13 +441,18 @@
           "tags": {
             "title": "Tags",
             "type": "integer"
+          },
+          "to_review": {
+            "title": "To Review",
+            "type": "integer"
           }
         },
         "required": [
           "recipes",
           "ingredients",
           "attributes",
-          "tags"
+          "tags",
+          "to_review"
         ],
         "title": "Counts",
         "type": "object"
@@ -2019,6 +2024,19 @@
         "title": "NewConversion",
         "type": "object"
       },
+      "NoProduct": {
+        "properties": {
+          "no_product_needed": {
+            "title": "No Product Needed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "no_product_needed"
+        ],
+        "title": "NoProduct",
+        "type": "object"
+      },
       "Plan": {
         "properties": {
           "days": {
@@ -2800,6 +2818,43 @@
         "title": "ProductHitFields",
         "type": "object"
       },
+      "ProductReview": {
+        "description": "The lists are by name.",
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/ReviewCounts"
+          },
+          "no_product": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewIngredient"
+            },
+            "title": "No Product",
+            "type": "array"
+          },
+          "to_review": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewIngredient"
+            },
+            "title": "To Review",
+            "type": "array"
+          },
+          "without_match": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewIngredient"
+            },
+            "title": "Without Match",
+            "type": "array"
+          }
+        },
+        "required": [
+          "to_review",
+          "without_match",
+          "no_product",
+          "counts"
+        ],
+        "title": "ProductReview",
+        "type": "object"
+      },
       "ProductsRefreshed": {
         "description": "What one call did. The run is over when nothing remains, or when\n`stopped` says why it must end; what was done is kept.",
         "properties": {
@@ -3291,6 +3346,40 @@
         "title": "RefreshProducts",
         "type": "object"
       },
+      "Reopen": {
+        "description": "The suggestions an answer was about, as they were before it.",
+        "properties": {
+          "default_product_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Product Id"
+          },
+          "ingredient_unit": {
+            "maxLength": 20,
+            "title": "Ingredient Unit",
+            "type": "string"
+          },
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/Suggestion"
+            },
+            "title": "Suggestions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "suggestions",
+          "ingredient_unit"
+        ],
+        "title": "Reopen",
+        "type": "object"
+      },
       "ResultAttribute": {
         "properties": {
           "decimals": {
@@ -3570,6 +3659,80 @@
         "title": "ResultMiss",
         "type": "object"
       },
+      "ReviewCounts": {
+        "description": "Every ingredient is in one of these.",
+        "properties": {
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "never_searched": {
+            "title": "Never Searched",
+            "type": "integer"
+          },
+          "to_review": {
+            "title": "To Review",
+            "type": "integer"
+          },
+          "without_match": {
+            "title": "Without Match",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "to_review",
+          "without_match",
+          "never_searched",
+          "done"
+        ],
+        "title": "ReviewCounts",
+        "type": "object"
+      },
+      "ReviewIngredient": {
+        "description": "An ingredient with what is needed to choose a product for it.",
+        "properties": {
+          "conversions": {
+            "items": {
+              "$ref": "#/components/schemas/ProductConversion"
+            },
+            "title": "Conversions",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "products": {
+            "items": {
+              "$ref": "#/components/schemas/IngredientProduct"
+            },
+            "title": "Products",
+            "type": "array"
+          },
+          "searched": {
+            "title": "Searched",
+            "type": "boolean"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "unit",
+          "conversions",
+          "products",
+          "searched"
+        ],
+        "title": "ReviewIngredient",
+        "type": "object"
+      },
       "Section-Input": {
         "properties": {
           "items": {
@@ -3839,6 +4002,29 @@
           "reason"
         ],
         "title": "SuggestedProducts",
+        "type": "object"
+      },
+      "Suggestion": {
+        "properties": {
+          "conversion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConversionFields"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "product_id": {
+            "title": "Product Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "product_id"
+        ],
+        "title": "Suggestion",
         "type": "object"
       },
       "SwitchRule": {
@@ -5584,6 +5770,62 @@
         ]
       }
     },
+    "/api/ingredients/{ingredient_id}/no-product": {
+      "put": {
+        "description": "Mark that no product is needed, as for tap water, or clear the mark. Its\nsuggestions stay, for when it is cleared.",
+        "operationId": "set_no_product_api_ingredients__ingredient_id__no_product_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ingredient_id",
+            "required": true,
+            "schema": {
+              "title": "Ingredient Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoProduct"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingredient"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such ingredient"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set No Product",
+        "tags": [
+          "products"
+        ]
+      }
+    },
     "/api/ingredients/{ingredient_id}/products": {
       "post": {
         "description": "Accept a product, then read its page for the nutrition and the price of\ntoday. A page that can't be read is no error: `fetched_at` stays as it was,\nand a product whose page was read before keeps all it had.",
@@ -5655,6 +5897,108 @@
           }
         },
         "summary": "Accept Product",
+        "tags": [
+          "products"
+        ]
+      }
+    },
+    "/api/ingredients/{ingredient_id}/products/reject": {
+      "post": {
+        "description": "None of these: reject all its suggestions, which are then not suggested\nagain. The accepted products stay.",
+        "operationId": "reject_products_api_ingredients__ingredient_id__products_reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ingredient_id",
+            "required": true,
+            "schema": {
+              "title": "Ingredient Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingredient"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such ingredient"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reject Products",
+        "tags": [
+          "products"
+        ]
+      }
+    },
+    "/api/ingredients/{ingredient_id}/products/reopen": {
+      "post": {
+        "description": "Undo an Accept or a None of these: the products are suggestions again.\nOne the ingredient has no match with any more is left out.",
+        "operationId": "reopen_products_api_ingredients__ingredient_id__products_reopen_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ingredient_id",
+            "required": true,
+            "schema": {
+              "title": "Ingredient Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reopen"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingredient"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such ingredient"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reopen Products",
         "tags": [
           "products"
         ]
@@ -6784,6 +7128,28 @@
           }
         },
         "summary": "Refresh Products",
+        "tags": [
+          "products"
+        ]
+      }
+    },
+    "/api/products/review": {
+      "get": {
+        "description": "What is left to review. The done ones are only counted, apart from\nthose marked No product needed, so that a mistake can be undone.",
+        "operationId": "product_review_page_api_products_review_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductReview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Product Review Page",
         "tags": [
           "products"
         ]

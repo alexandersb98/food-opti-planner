@@ -9,7 +9,7 @@ that a constraint refuses is made again on what the other one stored (`write`).
 No function here fetches while a transaction is open."""
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Literal
@@ -221,6 +221,54 @@ def remove_match(
         db.flush()  # the default is gone before another one is set
         if heir is not None:
             heir.is_default = True
+
+    write(db, change)
+
+
+def reject_suggestions(db: Session, ingredient_id: int) -> None:
+    """Reject all an ingredient's suggestions. A rejected match has no conversion."""
+
+    def change() -> None:
+        ingredient = locked_ingredient(db, ingredient_id)
+        for match in ingredient.product_matches:
+            if match.status == "suggested":
+                match.status = "rejected"
+                set_conversion(ingredient, match, None)
+
+    write(db, change)
+
+
+def reopen(
+    db: Session, ingredient_id: int, suggestions: Mapping[int, Conversion | None], default_product_id: int | None
+) -> None:
+    """Make accepted or rejected products suggestions again, by product id, with
+    the conversion each had; one that is not allowed any more is left out. If
+    the default is among them, `default_product_id` takes over if it is accepted."""
+
+    def change() -> None:
+        ingredient = locked_ingredient(db, ingredient_id)
+        had_default = False
+        for match in ingredient.product_matches:
+            if match.product_id not in suggestions or match.status == "suggested":
+                continue
+            had_default = had_default or match.is_default
+            match.is_default = False
+            match.status = "suggested"
+            try:
+                set_conversion(ingredient, match, suggestions[match.product_id])
+            except (Refused, UnitChanged):
+                set_conversion(ingredient, match, None)
+        db.flush()  # the default is gone before another one is set
+        for match in ingredient.product_matches:
+            if had_default and match.product_id == default_product_id and match.status == "accepted":
+                match.is_default = True
+
+    write(db, change)
+
+
+def set_no_product_needed(db: Session, ingredient_id: int, no_product_needed: bool) -> None:
+    def change() -> None:
+        locked_ingredient(db, ingredient_id).no_product_needed = no_product_needed
 
     write(db, change)
 

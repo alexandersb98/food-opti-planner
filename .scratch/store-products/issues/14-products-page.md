@@ -18,7 +18,7 @@ Spec: "Screens", Products, with its sketch and bullets.
 
 Blocked by: 07, 11
 
-Status: ready-for-agent
+Status: in-progress
 
 - [ ] API tests: each group and count; reject keeps accepted products; no product needed, set and cleared
 - [ ] App tests: accept the preselected and another one; the conversion ticked and unticked; none of these; search again, ranked, unranked and refused (409) while a run is going; more than 3 suggestions; the default question; a failure; the empty page
