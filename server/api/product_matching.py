@@ -7,11 +7,10 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, HTTPException, Request, status
 from pydantic import BaseModel, StringConstraints
 
-from .. import product_matching, products
+from .. import product_matching, products, store_run
 from ..ai.draft import ProductMatcher
 from ..db import DbSession
 from ..fields import NO_NUL
-from ..store_run import AlreadyRunning, only_run
 from ..stores.base import StoreUnreadable
 from ..stores.errors import ProductNotFound, StoreUnavailable
 from .errors import FieldError, FieldErrors
@@ -77,9 +76,9 @@ def find_products(body: FindProducts, request: Request, store: ActiveStore, db: 
         error = FieldError(loc=["ai"], type="ai_not_configured", msg="Needs an AI key.")
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=[error.model_dump()])
     try:
-        with only_run(request.app.state.store_run):
+        with store_run.only_run(request.app.state.store_run, wait=store_run.WAIT):
             found = product_matching.find(db, store, matcher, body.ingredient_ids, body.skip)
-    except AlreadyRunning:
+    except store_run.AlreadyRunning:
         raise _already_running() from None
     return FoundProducts.model_validate(found, from_attributes=True)
 
@@ -94,9 +93,9 @@ def suggest_products(
     """Search again for one ingredient, with the user's phrase. The AI's picks
     replace its suggestions; without AI the hits come unranked."""
     try:
-        with only_run(request.app.state.store_run):
+        with store_run.only_run(request.app.state.store_run, wait=store_run.WAIT):
             suggested = product_matching.suggest(db, store, _matcher(request), ingredient_id, body.phrase)
-    except AlreadyRunning:
+    except store_run.AlreadyRunning:
         raise _already_running() from None
     except products.NoSuchRow:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No such ingredient") from None

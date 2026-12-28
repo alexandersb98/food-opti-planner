@@ -64,6 +64,10 @@
       },
       "AcceptedProducts": {
         "properties": {
+          "never_read": {
+            "title": "Never Read",
+            "type": "integer"
+          },
           "oldest": {
             "anyOf": [
               {
@@ -83,6 +87,7 @@
         },
         "required": [
           "products",
+          "never_read",
           "oldest"
         ],
         "title": "AcceptedProducts",

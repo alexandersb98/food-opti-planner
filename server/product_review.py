@@ -71,6 +71,7 @@ class Review:
     never_searched: int
     done: int
     accepted_products: int  # different ones, those removed included
+    never_read: int  # those of them whose page was never read
     oldest_check: datetime | None  # when the one read longest ago was read
 
 
@@ -95,13 +96,16 @@ def review(db: Session) -> Review:
         lists["no_product" if ingredient.no_product_needed else others.get(group, group)].append(ingredient)
     total, never = db.execute(select(func.count(), func.count(case((NEVER_SEARCHED, 1)))).select_from(Ingredient)).one()
     accepted = select(ProductMatch.product_id).where(ProductMatch.status == "accepted")
-    products, oldest = db.execute(
-        select(func.count(), func.min(models.Product.fetched_at)).where(models.Product.id.in_(accepted))
+    products, never_read, oldest = db.execute(
+        select(
+            func.count(), func.count(case((models.Product.fetched_at.is_(None), 1))), func.min(models.Product.fetched_at)
+        ).where(models.Product.id.in_(accepted))
     ).one()
     return Review(
         **lists,
         never_searched=never,
         done=total - never - len(lists["to_review"]) - len(lists["without_match"]),
         accepted_products=products,
+        never_read=never_read,
         oldest_check=oldest,
     )

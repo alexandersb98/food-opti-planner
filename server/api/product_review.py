@@ -39,6 +39,7 @@ class ReviewCounts(BaseModel):
 
 class AcceptedProducts(BaseModel):
     products: int  # different ones, those the store no longer has included
+    never_read: int  # those of them whose page was never read
     oldest: datetime | None  # when the one read longest ago was read, in UTC; null: none was
 
 
@@ -125,7 +126,9 @@ def product_review_page(db: DbSession) -> ProductReview:
         no_product=[_review_ingredient(row, "done") for row in found.no_product],
         to_replace=[_review_ingredient(row, "never_searched") for row in found.to_replace],
         sold_out=[_review_ingredient(row, "done") for row in found.sold_out],
-        accepted=AcceptedProducts(products=found.accepted_products, oldest=as_utc(found.oldest_check)),
+        accepted=AcceptedProducts(
+            products=found.accepted_products, never_read=found.never_read, oldest=as_utc(found.oldest_check)
+        ),
         counts=ReviewCounts(
             to_review=len(found.to_review),
             without_match=len(found.without_match),

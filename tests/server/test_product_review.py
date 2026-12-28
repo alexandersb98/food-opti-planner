@@ -138,7 +138,7 @@ def test_defaults_that_are_removed_or_sold_out(client, catalog, db):
 
 
 def test_how_many_products_are_accepted_and_the_oldest_check(client, catalog, db):
-    assert review(client)["accepted"] == {"products": 0, "oldest": None}
+    assert review(client)["accepted"] == {"products": 0, "never_read": 0, "oldest": None}
     onion, egg = catalog.ingredient("Onion"), catalog.ingredient("Egg")
     match = product_match(db, onion, "1", is_default=True)
     match.product.fetched_at = datetime(2026, 12, 14, 9, 30)
@@ -149,7 +149,7 @@ def test_how_many_products_are_accepted_and_the_oldest_check(client, catalog, db
     suggested.product.fetched_at = datetime(2026, 1, 1)
     product_match(db, egg, "4").product.fetched_at = None  # its page was never read
     db.commit()
-    assert review(client)["accepted"] == {"products": 3, "oldest": "2026-12-14T09:30:00Z"}
+    assert review(client)["accepted"] == {"products": 3, "never_read": 1, "oldest": "2026-12-14T09:30:00Z"}
 
 
 def test_an_ingredient_has_its_products_as_its_own_answer_gives_them(client, catalog, db):

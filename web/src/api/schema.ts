@@ -1043,6 +1043,8 @@ export interface components {
         };
         /** AcceptedProducts */
         AcceptedProducts: {
+            /** Never Read */
+            never_read: number;
             /** Oldest */
             oldest: string | null;
             /** Products */

@@ -585,11 +585,13 @@ def test_removing_the_default_and_a_refresh_lock_in_the_same_order(client, catal
 # --- one run at a time
 
 
-def test_a_second_run_is_refused(client, catalog, store, db):
+def test_a_second_run_is_refused_at_once(client, catalog, store, db):
     accepted(db, catalog.ingredient())
     seen = []
     store.on_fetch = lambda: seen.append(client.post("/api/products/refresh", json={}))
+    start = time.monotonic()
     assert outcome(refresh(client)) == result(done=1)
+    assert time.monotonic() - start < 5  # unlike Find products, it doesn't wait
     [second] = seen
     assert second.status_code == 409
     assert [(e["loc"], e["type"]) for e in second.json()["detail"]] == [(["store"], "already_running")]
