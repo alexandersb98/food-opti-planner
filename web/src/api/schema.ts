@@ -879,6 +879,8 @@ export interface components {
             id: number;
             /** Ingredient Count */
             ingredient_count: number;
+            /** Is Price */
+            is_price: boolean;
             /** Mapping Count */
             mapping_count: number;
             /** Name */
@@ -1333,6 +1335,8 @@ export interface components {
             updated_values: components["schemas"]["UpdatedValue"][];
             /** Values */
             values: components["schemas"]["IngredientValue-Output"][];
+            /** Values In Use */
+            values_in_use: components["schemas"]["ValueInUse"][];
         };
         /** IngredientFields */
         IngredientFields: {
@@ -2183,6 +2187,12 @@ export interface components {
         Total: {
             /** Attribute Id */
             attribute_id: number;
+            /** Generic */
+            generic: string;
+            /** Generic Ingredient Ids */
+            generic_ingredient_ids: number[];
+            /** Missing Ingredient Ids */
+            missing_ingredient_ids: number[];
             /** Value */
             value: string;
         };
@@ -2267,6 +2277,35 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** ValueInUse */
+        ValueInUse: {
+            /** Attribute Id */
+            attribute_id: number;
+            /** Den */
+            den: string | null;
+            /** Num */
+            num: string | null;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "product" | "generic" | "missing";
+            problem: components["schemas"]["ValueProblem"] | null;
+            /** Value */
+            value: string | null;
+        };
+        /**
+         * ValueProblem
+         * @description Why the default product's value can't be used: nothing converts
+         *     `from_unit` to `to_unit`. An empty `from_unit`: the product has a price,
+         *     but no unit it is for could be read.
+         */
+        ValueProblem: {
+            /** From Unit */
+            from_unit: string;
+            /** To Unit */
+            to_unit: string;
         };
     };
     responses: never;

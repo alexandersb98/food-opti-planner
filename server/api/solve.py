@@ -15,6 +15,7 @@ from meal_planner import plan as solve_plan
 
 from .. import freeze, models, queries, translate
 from ..db import DbSession
+from ..values_in_use import ValueRule
 from . import results
 
 router = APIRouter(prefix="/plan", tags=["plan"])
@@ -178,7 +179,7 @@ def _read(db: DbSession) -> _Setup | Failure:
         # Any PlanRequestError means the server let through what the library
         # refuses: a bug, so it is not caught.
         setup = _Setup(
-            request=translate.plan_request(plan, attributes, tags, rows),
+            request=translate.plan_request(plan, attributes, tags, rows, ValueRule.load(db)),
             start_date=plan.start_date,
             meal_names=[meal.name for meal in plan.meals],
             units={attribute.name: attribute.unit for attribute in attributes},

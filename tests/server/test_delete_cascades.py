@@ -71,7 +71,7 @@ def test_deleting_an_attribute_removes_it_from_recipe_totals(client, catalog):
     porridge = catalog.recipe(items={catalog.ingredient(values={energy: "389", protein: "17"}): "100"})
     assert client.delete(f"/api/attributes/{energy}").status_code == 204
     totals = client.get(f"/api/recipes/{porridge}").json()["totals"]
-    assert totals == [{"attribute_id": protein, "value": "17"}]
+    assert [(t["attribute_id"], t["value"]) for t in totals] == [(protein, "17")]
 
 
 def test_an_attribute_counts_its_goals(client, catalog):

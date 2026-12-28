@@ -10,6 +10,7 @@ from sqlalchemy import event, func, select, text
 from sqlalchemy.orm import Session
 
 from server import models, products
+from server.api.ingredients import get_ingredient
 from server.stores.base import StoreUnreadable
 from server.stores.errors import ProductNotFound, StoreUnavailable
 from server.stores.fake import FakeStore
@@ -645,3 +646,117 @@ def test_a_page_replaces_all_it_had(client, catalog, store, db):
     assert values(db, ONION) == {"protein": Decimal("2")}
     assert (product.pack_text, product.pack_amount, product.nutrition_basis) == ("Klass 1", None, "ml")
     assert product.removed_at is None
+
+
+# --- the values in use (the value rule itself: test_values_in_use.py)
+
+
+def cost_in_use(answer):
+    """The Cost that counts in an ingredient's answer: its origin, and the kr per g."""
+    [cost] = [v for v in answer["values_in_use"] if v["num"] is not None]
+    return cost["origin"], Decimal(cost["num"]) / Decimal(cost["den"])
+
+
+ONION_COST, RED_ONION_COST = ("product", Decimal("0.02")), ("product", Decimal("0.028"))
+
+
+def test_every_product_route_answers_the_values_in_use_after_it(client, catalog):
+    [cost] = [a["id"] for a in client.get("/api/attributes").json() if a["name"] == "Cost"]
+    onion = catalog.ingredient(values={cost: "5"})
+
+    def used(response):
+        assert response.status_code == 200, response.text
+        assert response.json() == client.get(f"/api/ingredients/{onion}").json()
+        assert [response.json()] == client.get("/api/ingredients").json()
+        return cost_in_use(response.json())
+
+    assert used(accept(client, onion, ONION)) == ONION_COST
+    assert used(accept(client, onion, RED_ONION)) == ONION_COST  # not the default
+    first, second = (p["product_id"] for p in client.get(f"/api/ingredients/{onion}").json()["products"])
+    assert used(change(client, onion, second, make_default=True)) == RED_ONION_COST
+    assert used(accept(client, onion, ONION, make_default=True)) == ONION_COST
+    assert used(remove(client, onion, first, new_default=second)) == RED_ONION_COST
+    assert used(remove(client, onion, second)) == ("generic", Decimal("0.05"))
+
+
+def test_a_conversion_of_the_match_counts_in_the_answer(client, catalog):
+    egg = catalog.ingredient("Egg")
+    answer = accept(client, egg, EGGS).json()
+    [problem] = [v["problem"] for v in answer["values_in_use"] if v["problem"]]
+    assert problem == {"from_unit": "st", "to_unit": "g"}
+    product = answer["products"][0]["product_id"]
+    answer = change(client, egg, product, conversion={"unit": "st", "factor": "50"}).json()
+    assert cost_in_use(answer) == ("product", Decimal("0.08"))
+
+
+def in_one_session(db, store, ingredient, *writes):
+    """The ingredient's answer before any of the writes and after each, all in
+    one session, so with everything of it loaded before each write."""
+    answers = [get_ingredient(ingredient, db)]
+    for write in writes:
+        write()
+        answers.append(get_ingredient(ingredient, db))
+    return [a.model_dump(mode="json") for a in answers]
+
+
+def test_a_default_loaded_before_an_accept_is_not_kept(client, catalog, store, db):
+    onion = catalog.ingredient()
+    pages = [FakeStore().product(f"https://store.invalid/products/{n}/").hit for n in (ONION, RED_ONION)]
+    before, first, second = in_one_session(
+        db, store, onion,
+        lambda: products.accept(db, store, onion, pages[0]),
+        lambda: products.accept(db, store, onion, pages[1], make_default=True),
+    )
+    assert before["values_in_use"] == []
+    assert (cost_in_use(first), cost_in_use(second)) == (ONION_COST, RED_ONION_COST)
+
+
+def test_a_default_loaded_before_a_switch_or_a_removal_is_not_kept(client, two, store, db):
+    onion, default, other = two
+    before, switched, removed, gone = in_one_session(
+        db, store, onion,
+        lambda: products.change_match(db, onion, other, conversion=products.KEEP, make_default=True),
+        lambda: products.remove_match(db, onion, other, default),
+        lambda: products.remove_match(db, onion, default, None),
+    )
+    assert [cost_in_use(a) for a in (before, switched, removed)] == [ONION_COST, RED_ONION_COST, ONION_COST]
+    assert gone["values_in_use"] == []
+
+
+def test_a_default_that_another_session_switched_is_not_kept(client, two, db):
+    onion, _, other = two
+    assert cost_in_use(get_ingredient(onion, db).model_dump(mode="json")) == ONION_COST
+    db.commit()
+    assert change(client, onion, other, make_default=True).status_code == 200
+    assert cost_in_use(get_ingredient(onion, db).model_dump(mode="json")) == RED_ONION_COST
+
+
+def test_a_products_route_does_not_query_more_for_more_products(client, catalog, db):
+    onion = catalog.ingredient()
+    default = accepted(client, onion)[0]["product_id"]
+    other = accepted(client, onion, RED_ONION)[1]["product_id"]
+
+    def statements():
+        """Of reading the ingredient, changing a match, accepting and removing."""
+        counts, engine, path = [], client.app.state.engine, f"/api/ingredients/{onion}"
+        for request in (
+            lambda: client.get(path),
+            lambda: change(client, onion, default, conversion=None),
+            lambda: accept(client, onion, RED_ONION),
+            lambda: remove(client, onion, other),
+        ):
+            seen = []
+            listener = lambda *args: seen.append(args[2])  # noqa: B023, E731
+            event.listen(engine, "before_cursor_execute", listener)
+            try:
+                assert request().status_code == 200
+            finally:
+                event.remove(engine, "before_cursor_execute", listener)
+            counts.append(len(seen))
+        accepted(client, onion, RED_ONION)
+        return counts
+
+    few = statements()
+    for n in range(5, 10):
+        product_match(db, onion, str(n), status="accepted" if n % 2 else "suggested")
+    assert statements() == few

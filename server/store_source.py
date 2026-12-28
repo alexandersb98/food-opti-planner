@@ -11,12 +11,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import models, source_loader, units
-from .stores.base import MATHEM_COLUMNS, MATHEM_KEY
+from .stores.base import MATHEM_COLUMNS, MATHEM_KEY, PRICE_KEY
 
 logger = logging.getLogger("uvicorn.error")  # as in source_loader
 
 NAME = "Mathem"
-PRICE_KEY = "price"
 COST_NAME = "Cost"
 COST_DECIMALS = 2
 ATTEMPTS = 3

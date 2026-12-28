@@ -1,10 +1,13 @@
-import type { Attribute, Ingredient } from './api/types'
-import { add, fraction, ONE, type Fraction } from './fractions'
+import type { Attribute, Ingredient, Total } from './api/types'
+import { add, fraction, ONE, times, type Fraction } from './fractions'
 
 // A recipe's per-portion totals, worked out in the editor as the user types
 // (C2): the whole recipe's lines, each in its ingredient's own unit, summed,
 // divided by the servings. Exact, with the server's rounding, so the editor
-// and the recipe list always show the same numbers.
+// and the recipe list always show the same numbers. Which value counts for an
+// ingredient is the server's to decide (`values_in_use`).
+
+const ZERO: Fraction = { num: 0n, den: 1n }
 
 /** Rounded to `decimals` places, half away from zero, without trailing
  * zeros: "233", "10.1", "-0.01". */
@@ -27,30 +30,51 @@ export type Amount = { ingredient: Ingredient; amount: string; unit?: string }
  * doesn't convert (`lineFactor`). */
 export type FactorOf = (ingredient: Ingredient, unit: string) => Fraction | null
 
-/** Each attribute's total for one portion, by attribute id: amount (in the
- * ingredient's own unit, by `factorOf`; a line that doesn't convert counts 0)
- * times value per basis, summed over all lines (amounts are for the whole
- * recipe) and divided by `servings` once; a missing value counts as 0. */
+/** Each attribute's total for one portion, by attribute id, as the server
+ * answers it (`_total` in `server/api/recipes.py`): amount (in the
+ * ingredient's own unit, by `factorOf`) times the value in use, summed over
+ * all lines (amounts are for the whole recipe) and divided by `servings`
+ * once; the part of it that is generic, and the ingredients that are generic
+ * or missing. A missing value counts as 0; a line that doesn't convert counts
+ * 0 and marks nothing. */
 export function portionTotals(
   items: readonly Amount[],
   attributes: readonly Attribute[],
   servings = 1,
   factorOf: FactorOf = () => ONE,
 ) {
-  const totals = new Map<number, string>()
+  const lines = items.flatMap(({ ingredient, amount, unit = '' }) => {
+    const factor = factorOf(ingredient, unit)
+    return factor ? [{ ingredient, amount: times(fraction(amount), factor) }] : []
+  })
+  const totals = new Map<number, Total>()
   for (const attribute of attributes) {
-    let sum: Fraction = { num: 0n, den: 1n }
-    for (const { ingredient, amount, unit = '' } of items) {
-      const value = ingredient.values.find((v) => v.attribute_id === attribute.id)
-      const factor = factorOf(ingredient, unit)
-      if (!value || !factor) continue
-      const [a, v, basis] = [fraction(amount), fraction(value.value), fraction(ingredient.basis)]
-      sum = add(sum, {
-        num: a.num * factor.num * v.num * basis.den,
-        den: a.den * factor.den * v.den * basis.num,
-      })
+    let sum = ZERO
+    let genericSum = ZERO
+    const generic = new Set<number>()
+    const missing = new Set<number>()
+    for (const { ingredient, amount } of lines) {
+      const value = ingredient.values_in_use.find((v) => v.attribute_id === attribute.id)
+      // The server leaves a missing value out, unless it says why.
+      if (!value || value.num === null || value.den === null) {
+        missing.add(ingredient.id)
+        continue
+      }
+      const part = times(amount, { num: BigInt(value.num), den: BigInt(value.den) })
+      sum = add(sum, part)
+      if (value.origin === 'generic') {
+        generic.add(ingredient.id)
+        genericSum = add(genericSum, part)
+      }
     }
-    totals.set(attribute.id, rounded({ num: sum.num, den: sum.den * BigInt(servings) }, attribute.decimals))
+    const perPortion = ({ num, den }: Fraction) => rounded({ num, den: den * BigInt(servings) }, attribute.decimals)
+    totals.set(attribute.id, {
+      attribute_id: attribute.id,
+      value: perPortion(sum),
+      generic: perPortion(genericSum),
+      generic_ingredient_ids: [...generic],
+      missing_ingredient_ids: [...missing],
+    })
   }
   return totals
 }

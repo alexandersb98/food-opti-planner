@@ -1008,6 +1008,7 @@
     "duplicate": "This ingredient has a conversion for that unit already.",
     "saveFailed": "Could not save the conversion.",
     "deleteFailed": "Could not delete the conversion.",
+    "refreshFailed": "Could not update the values in use, so the numbers here may be old.",
     "usedIn": "Used in {n} recipe | Used in {n} recipes",
     "inUse": "Can’t be deleted while a recipe uses it.",
     "unitInUse": "A recipe uses this unit, so only the number can change.",

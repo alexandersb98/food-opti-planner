@@ -1,6 +1,7 @@
 """/api/recipes: list, read, create, update and delete recipes (C1, C2), and
 the tags a recipe would get from its ingredients, for the editor."""
 
+from collections.abc import Sequence
 from decimal import Decimal
 from fractions import Fraction
 from typing import Annotated, Literal
@@ -12,6 +13,7 @@ from sqlalchemy import select
 from .. import conversions, line_units, models, queries, translate, units
 from ..db import DbSession
 from ..fields import Multiplier, Name, Number, plain
+from ..values_in_use import ValueInUse, ValueRule
 from .catalog import References, commit_named, get_or_404, in_list
 from .errors import NAME_IN_USE, FieldError
 from .ingredients import UNIT_NOT_FOR_INGREDIENT
@@ -93,8 +95,16 @@ class RecipeFields(RecipeBase):
 
 class Total(BaseModel):
     attribute_id: int
-    # Rounded to the attribute's decimals, as the planner counts it.
+    # The exact sum, rounded to the attribute's decimals. A plan's number can
+    # differ by one in the last decimal, as the planner counts in Decimals.
     value: str
+    # The part of it from ingredients' own values instead of a product's,
+    # rounded the same way, and those ingredients (`values_in_use`); then the
+    # ingredients without a value, which add 0. Each once, in line order. A
+    # line that does not convert is in neither.
+    generic: str
+    generic_ingredient_ids: list[int]
+    missing_ingredient_ids: list[int]
 
 
 class Recipe(RecipeBase):
@@ -115,12 +125,14 @@ class Ingredients(BaseModel):
 
 
 class _Responses:
-    """The attributes and tags every response refers to, read once per request."""
+    """The attributes, tags and value rule every response refers to, read once per request."""
 
     def __init__(self, db: DbSession):
         self.attributes = db.scalars(select(models.Attribute).order_by(models.Attribute.id)).all()
         self.tags = db.scalars(select(models.Tag).order_by(models.Tag.id)).all()
         self.library = translate.library_tags(self.tags)
+        self.rule = ValueRule.load(db)
+        self._values: dict[models.Ingredient, dict[int, ValueInUse]] = {}
 
     def derived_tag_ids(self, ingredients: list[models.Ingredient]) -> list[int]:
         """The tags a dish of these ingredients gets, by the library's rule. A
@@ -129,6 +141,12 @@ class _Responses:
         dish = [translate.ingredient(ingredient, self.library.names) for ingredient in ingredients]
         held = {d.name for d in self.library.defs if d.holds_for(dish)}
         return [tag.id for tag in self.tags if self.library.names[tag.name] in held]
+
+    def _values_of(self, ingredient: models.Ingredient) -> dict[int, ValueInUse]:
+        """Its values in use by attribute id, worked out once per request."""
+        if ingredient not in self._values:
+            self._values[ingredient] = self.rule.values(ingredient, self.attributes)
+        return self._values[ingredient]
 
     def response(self, row: models.Recipe) -> Recipe:
         # Each line's amount in its ingredient's own unit, worked out once; None
@@ -161,36 +179,50 @@ class _Responses:
             serving_cap_weight=row.serving_cap_weight,
             unconvertible=any(amount is None for amount in amounts.values()),
             derived_tag_ids=self.derived_tag_ids(list({item.ingredient: None for item in row.lines})),
-            totals=[
-                Total(attribute_id=a.id, value=_rounded(_total(row, a, amounts), a.decimals))
-                for a in self.attributes
-            ],
+            totals=self._totals(row, amounts),
         )
 
+    def _totals(self, row: models.Recipe, amounts: dict[int, Fraction | None]) -> list[Total]:
+        """Every attribute's total; `amounts` are the lines' by line id, None
+        for a line that does not convert."""
+        converted = [(i.ingredient, amount) for i in row.lines if (amount := amounts[i.id]) is not None]
+        return [
+            _total(a, [(i.id, amount, self._values_of(i)[a.id]) for i, amount in converted], row.servings)
+            for a in self.attributes
+        ]
 
-def _total(row: models.Recipe, attribute: models.Attribute, amounts: dict[int, Fraction | None]) -> Fraction:
-    """`attribute`'s total for one portion: each line's amount (in the
-    ingredient's own unit, `translate.line_amount`, by line id; a line that
-    does not convert counts 0) times that
-    ingredient's value per its basis, summed over all lines and divided by
-    the servings once. A missing or blank value adds 0.
+
+def _total(
+    attribute: models.Attribute, lines: Sequence[tuple[int, Fraction, ValueInUse]], servings: int
+) -> Total:
+    """`attribute`'s total for one portion of `lines`: each line's ingredient
+    id, amount (in the ingredient's own unit, `translate.line_amount`) and
+    value in use. Amount times value per unit, summed over all lines and
+    divided by the servings once. A missing value adds 0.
 
     Summed as whole-number fractions, so it is exact. The library's per-unit
-    values divide by the basis in Decimal, which cannot hold a third, and a
-    total landing on a rounding tie would then round the wrong way: 16.5 of a
-    value of 1 per basis 3 is exactly 5.5, but 5.4999... once divided. The
-    editor sums the same way (`web/src/totals.ts`), so both always agree.
+    values are Decimals, which cannot hold a third, and a total landing on a
+    rounding tie would then round the wrong way: 16.5 of a value of 1 per
+    basis 3 is exactly 5.5, but 5.4999... once divided. The editor sums the
+    same way (`web/src/totals.ts`), so both always agree.
     """
-    whole = sum(
-        (
-            amounts[item.id] * Fraction(value.value) / Fraction(item.ingredient.basis)
-            for item in row.lines
-            for value in item.ingredient.values
-            if value.attribute_id == attribute.id and value.value is not None and amounts[item.id] is not None
-        ),
-        Fraction(0),
+    whole = generic = Fraction(0)
+    ids: dict[str, dict[int, None]] = {"product": {}, "generic": {}, "missing": {}}  # in order, each once
+    for ingredient_id, amount, value in lines:
+        ids[value.origin][ingredient_id] = None
+        if value.per_unit is None:
+            continue
+        part = amount * value.per_unit
+        whole += part
+        if value.origin == "generic":
+            generic += part
+    return Total(
+        attribute_id=attribute.id,
+        value=_rounded(whole / servings, attribute.decimals),
+        generic=_rounded(generic / servings, attribute.decimals),
+        generic_ingredient_ids=list(ids["generic"]),
+        missing_ingredient_ids=list(ids["missing"]),
     )
-    return whole / row.servings
 
 
 def _rounded(total: Fraction, decimals: int) -> str:
