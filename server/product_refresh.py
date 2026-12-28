@@ -28,7 +28,7 @@ MAX_AGE = timedelta(days=7)
 # No page is started after this long in a call. One fetch can take 50 seconds,
 # and Cloud Run stops a request after 360.
 MAX_SECONDS = 240
-# So many products gone, and no page that can be read: the site has changed its
+# So many pages gone or unreadable, and none that reads: the site has changed its
 # addresses, rather than stopped selling them all.
 ALL_GONE = 5
 
@@ -76,7 +76,8 @@ def refresh(
     that it ends. `cutoff` is UTC without a zone; `skip` are the run's failed.
 
     A product is marked as removed once another page of the call was read, or at
-    the end if fewer than `ALL_GONE` wait for that. Else none is: they stay due."""
+    the end if fewer than `ALL_GONE` pages were gone or unreadable. Else none is:
+    they stay due."""
     now = models.now()
     if cutoff is None:
         cutoff = now if force else now - MAX_AGE
@@ -111,7 +112,7 @@ def refresh(
             gone.append(_Gone(product.id, asked_at))
         if readable:
             _store_all_removed(db, gone, answer)
-    if len(gone) >= ALL_GONE:
+    if gone and len(gone) + len(answer.failed) >= ALL_GONE:
         answer.stopped = "unreadable"  # these stay due
     else:
         _store_all_removed(db, gone, answer)

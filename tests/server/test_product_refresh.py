@@ -333,6 +333,15 @@ def test_four_products_can_all_be_gone(client, catalog, store, db):
     assert marked(db) == {"1", "2", "3", "4"}
 
 
+def test_pages_that_cannot_be_read_beside_the_gone_ones_say_the_site_has_changed(client, catalog, store, db, in_order):
+    onion = catalog.ingredient()
+    ids = [accepted(db, onion, str(n), is_default=n == 1) for n in range(1, 11)]
+    store.otherwise = UNREADABLE
+    store.pages = {str(n): GONE for n in range(1, 5)}
+    assert outcome(refresh(client)) == result(failed=ids[4:], remaining=4, stopped="unreadable")
+    assert marked(db) == set()
+
+
 @pytest.mark.parametrize("readable", ["1", "4", "10"])
 def test_one_page_that_reads_shows_that_the_others_are_gone(client, catalog, store, db, in_order, readable):
     onion = catalog.ingredient()
