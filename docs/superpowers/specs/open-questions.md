@@ -89,7 +89,8 @@ through with a pointer to it.
     `opened_on` on lots; freezing is a caller override).
 
 17. **Package sizes when buying. DEFERRED** (discussed, not decided; see also decision #32, which
-    adds the `Product` concept these options build on;
+    adds the `Product` concept these options build on. Products and prices from a store
+    are built since 2026-12-28, and a meal costs the amount used, as in option A;
     revisit before the shopping-list feature). `buy[f,d]` (#27) is
     continuous/discrete per the ingredient's granularity (#9), but real
     purchases come in packs (a 500 g bag, a 6-pack). Options discussed:

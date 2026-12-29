@@ -9,14 +9,16 @@ from sqlalchemy import distinct, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
-from .. import conversions, models, source_values, unit_change, units
+from .. import conversions, models, product_review, queries, source_values, unit_change, units
 from ..db import DbSession
 from ..fields import Name, Number
 from .catalog import References, commit_named, get_or_404, in_list
 from .conversions import Conversion
 from .conversions import answer as conversion_answer
 from .errors import NAME_IN_USE, FieldError, FieldErrors, invalid_fields
+from .product_answers import ProductState, product_state
 from .unit_changes import UNIT_CHANGE_REFUSED, UnitChange, UnitChangeRefusal, answer, refuse
+from .values_in_use import ValueInUse, ValuesInUse
 
 router = APIRouter(prefix="/ingredients", tags=["ingredients"])
 
@@ -57,8 +59,8 @@ class IngredientFields(BaseModel):
     ]
     # Values are typed per this many units ("per 100 g").
     basis: Annotated[Number, Field(gt=0)]
-    # Only the values typed in, at most one per attribute; any other
-    # attribute counts as 0.
+    # Only the values typed in, at most one per attribute. An attribute left
+    # out is blank: its value is missing, which is not 0.
     values: list[IngredientValue]
     tag_ids: list[int]
 
@@ -109,7 +111,7 @@ class SourceValuesAnswer(BaseModel):
     answer: Literal["accept", "keep"]
 
 
-class Ingredient(IngredientFields):
+class Ingredient(IngredientFields, ProductState):
     id: int
     # How many recipes use it; it can't be deleted while any does.
     recipe_count: int
@@ -120,6 +122,9 @@ class Ingredient(IngredientFields):
     # The values of its source that differ from what it last copied or
     # answered, by attribute id; empty for an ingredient with no link.
     updated_values: list[UpdatedValue]
+    # What counts in recipes and plans, by attribute id: its default product's
+    # value, else its own. An attribute left out is missing.
+    values_in_use: list[ValueInUse]
 
 
 class RecipeUse(BaseModel):
@@ -170,13 +175,19 @@ def _response(
     recipe_counts: dict[int, int],
     updates: dict[int, list[source_values.Update]],
     conversion_usage: dict[int, int],
+    in_use: ValuesInUse,
+    group: product_review.Group,
 ) -> Ingredient:
     return Ingredient(
         id=ingredient.id,
         name=ingredient.name,
         unit=ingredient.unit,
         basis=ingredient.basis,
-        values=[IngredientValue(attribute_id=v.attribute_id, value=v.value) for v in ingredient.values],
+        values=[
+            IngredientValue(attribute_id=v.attribute_id, value=v.value)
+            for v in ingredient.values
+            if v.value is not None
+        ],
         tag_ids=[tag.id for tag in ingredient.tags],
         recipe_count=recipe_counts.get(ingredient.id, 0),
         source=_source(ingredient),
@@ -185,13 +196,39 @@ def _response(
             UpdatedValue(attribute_id=u.attribute_id, value=u.current, new_value=u.proposed)
             for u in updates.get(ingredient.id, [])
         ],
+        values_in_use=in_use.answer(ingredient),
+        **dict(product_state(ingredient, group)),
+    )
+
+
+def _ingredients():
+    """Ingredients with everything their answers need, in a few queries. Read
+    anew, also what the session has: a write may have changed the default."""
+    return (
+        select(models.Ingredient)
+        .options(
+            selectinload(models.Ingredient.values),
+            selectinload(models.Ingredient.tags),
+            selectinload(models.Ingredient.conversions),
+            # With the values, as `with_product` loads the default product too:
+            # `populate_existing` drops what the later of the two doesn't load.
+            selectinload(models.Ingredient.product_matches)
+            .selectinload(models.ProductMatch.product)
+            .selectinload(models.Product.values),
+            selectinload(models.Ingredient.source_food).selectinload(models.SourceFood.source),
+            queries.with_product(),
+        )
+        .execution_options(populate_existing=True)
     )
 
 
 def _one(db: DbSession, ingredient: models.Ingredient) -> Ingredient:
-    """The answer for one ingredient, with its updates as they stand now."""
+    """The answer for one ingredient, with its updates as they stand now.
+    After a write, only once it is committed."""
+    ingredient = db.scalars(_ingredients().where(models.Ingredient.id == ingredient.id)).one()
     return _response(
-        ingredient, _recipe_counts(db), source_values.updates_for(db, [ingredient]), conversions.usage(db)
+        ingredient, _recipe_counts(db), source_values.updates_for(db, [ingredient]), conversions.usage(db),
+        ValuesInUse(db), product_review.groups(db, ingredient.id)[ingredient.id],
     )
 
 
@@ -214,38 +251,34 @@ def _fill(ingredient: models.Ingredient, body: IngredientFields, db: DbSession) 
         ingredient.name = body.name
         ingredient.unit = body.unit
         ingredient.basis = body.basis
-        by_attribute = {v.attribute_id: v for v in ingredient.values}
-        ingredient.values = [
-            _value(by_attribute.get(v.attribute_id), v)
-            for v in sorted(body.values, key=lambda v: v.attribute_id)
-        ]
+        ingredient.values = _values(ingredient.values, body.values)
         ingredient.tags = [tags[tag_id] for tag_id in sorted(set(body.tag_ids))]
 
 
-def _value(stored: models.IngredientValue | None, fields: IngredientValue) -> models.IngredientValue:
-    # A stored value is changed rather than replaced, as its primary key stays.
-    if stored is None:
-        return models.IngredientValue(attribute_id=fields.attribute_id, value=fields.value)
-    stored.value = fields.value
-    return stored
+def _values(stored: list[models.IngredientValue], typed: list[IngredientValue]) -> list[models.IngredientValue]:
+    """The rows after a save. A stored row is changed rather than replaced, as
+    its primary key stays. One left out is blanked if it remembers an answered
+    source number, so the same number is not offered again; else it goes."""
+    rows = {v.attribute_id: v for v in stored if v.source_value is not None}
+    for row in rows.values():
+        row.value = None
+    by_attribute = {v.attribute_id: v for v in stored}
+    for fields in typed:
+        row = by_attribute.get(fields.attribute_id) or models.IngredientValue(attribute_id=fields.attribute_id)
+        row.value = fields.value
+        rows[fields.attribute_id] = row
+    return [rows[attribute_id] for attribute_id in sorted(rows)]
 
 
 @router.get("")
 def list_ingredients(db: DbSession) -> list[Ingredient]:
-    ingredients = db.scalars(
-        select(models.Ingredient)
-        .options(
-            selectinload(models.Ingredient.values),
-            selectinload(models.Ingredient.tags),
-            selectinload(models.Ingredient.conversions),
-            selectinload(models.Ingredient.source_food).selectinload(models.SourceFood.source),
-        )
-        .order_by(models.Ingredient.id)
-    )
-    ingredients = list(ingredients)
+    ingredients = db.scalars(_ingredients().order_by(models.Ingredient.id)).all()
     recipe_counts, updates = _recipe_counts(db), source_values.updates_for(db, ingredients)
-    usage = conversions.usage(db)
-    return [_response(ingredient, recipe_counts, updates, usage) for ingredient in ingredients]
+    usage, in_use, groups = conversions.usage(db), ValuesInUse(db), product_review.groups(db)
+    return [
+        _response(ingredient, recipe_counts, updates, usage, in_use, groups[ingredient.id])
+        for ingredient in ingredients
+    ]
 
 
 @router.get("/{ingredient_id}", responses=NOT_FOUND)
@@ -326,10 +359,12 @@ def create_from_source(body: IngredientFromSource, db: DbSession) -> Ingredient:
 @router.post("/{ingredient_id}/unlink", responses=NOT_FOUND)
 def unlink_ingredient(ingredient_id: int, db: DbSession) -> Ingredient:
     """Cut the link to the source food and forget the source's numbers. The
-    values, tags and basis stay. An unlinked ingredient is answered as it is."""
+    values, tags and basis stay; a blank has nothing left to remember, so its
+    row goes. An unlinked ingredient is answered as it is."""
     ingredient = get_or_404(db, models.Ingredient, ingredient_id, "ingredient")
     ingredient.source_food_id = None
     ingredient.source_food = None
+    ingredient.values = [v for v in ingredient.values if v.value is not None]
     for value in ingredient.values:
         value.source_value = None
     db.commit()
@@ -367,7 +402,8 @@ def preview_unit_change(ingredient_id: int, body: IngredientUnitChange, db: DbSe
 
 @router.put("/{ingredient_id}", responses={**NOT_FOUND, **NAME_IN_USE, **UPDATE_UNPROCESSABLE})
 def update_ingredient(ingredient_id: int, body: IngredientFields, db: DbSession) -> Ingredient:
-    ingredient = get_or_404(db, models.Ingredient, ingredient_id, "ingredient")
+    # Locked, so that no product's conversion is stored in the old unit meanwhile.
+    ingredient = get_or_404(db, models.Ingredient, ingredient_id, "ingredient", lock=True)
     # Planned before anything changes (the plan reads the database, and the
     # new fields must not be flushed first). The basis converted is the
     # body's, as typed in the old unit.

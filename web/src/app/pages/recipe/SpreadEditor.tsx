@@ -4,7 +4,7 @@ import { ingredientWithPending } from '../../../importReview'
 import { lineFactor } from '../../../lineUnits'
 import { typedNumber } from '../../../numbers'
 import { servingsOf, type DraftLine } from '../../../recipeDraft'
-import { portionTotals } from '../../../totals'
+import { countedIngredients, portionTotals, type FactorOf } from '../../../totals'
 import { useUnits } from '../../hooks/useUnits'
 import { useT } from '../../i18n/i18n'
 import { Button } from '../../ui/button/Button'
@@ -17,6 +17,7 @@ import { useImportReview } from './ImportReview'
 import { LeaveGuard } from './LeaveGuard'
 import { SectionHead } from './SpreadView'
 import { LineEditor } from './LineEditor'
+import { Nutrition } from './Nutrition'
 import { spreadTags } from './spread'
 import { useRecipeDraft, type TextField } from './useRecipeDraft'
 
@@ -127,7 +128,7 @@ export function SpreadEditor({
   // divided by the servings as typed (1 while they aren't valid).
   const { sections, pending, servings: servingsText } = draft
   const servings = servingsOf(servingsText) ?? 1
-  const totals = useMemo(() => {
+  const { totals, counted } = useMemo(() => {
     const amounts = sections.flatMap((section) =>
       section.items.flatMap(({ ingredientId, amount, unit, skipped }) => {
         const ingredient = skipped || ingredientId === null ? undefined : ingredients.get(ingredientId)
@@ -135,9 +136,12 @@ export function SpreadEditor({
         return ingredient && number !== null ? [{ ingredient, amount: number, unit }] : []
       }),
     )
-    return portionTotals(amounts, attributes, servings, (ingredient, unit) =>
-      lineFactor(units.ratio, ingredientWithPending(ingredient, pending), unit),
-    )
+    const factorOf: FactorOf = (ingredient, unit) =>
+      lineFactor(units.ratio, ingredientWithPending(ingredient, pending), unit)
+    return {
+      totals: portionTotals(amounts, attributes, servings, factorOf),
+      counted: { ids: countedIngredients(amounts, factorOf), unsure: false },
+    }
   }, [sections, pending, servings, attributes, ingredients, units.ratio])
 
   const first = recipe ? spreadTags(recipe, tags)[0]?.tag.name : undefined
@@ -276,21 +280,7 @@ export function SpreadEditor({
           )}
         </div>
 
-        {attributes.length > 0 ? (
-          <table className="spread-nutri">
-            <caption>{t('recipe.perPortion')}</caption>
-            <tbody>
-              {attributes.map((attribute) => (
-                <tr key={attribute.id}>
-                  <th scope="row">{attribute.name}</th>
-                  <td>{`${totals.get(attribute.id) ?? '0'} ${attribute.unit}`.trim()}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : (
-          <p className="spread-none">{t('ingredients.noAttributes')}</p>
-        )}
+        <Nutrition attributes={attributes} totals={totals} counted={counted} ingredients={ingredients} />
 
         <Field label={t('recipe.source')} error={errors.sourceUrl} className="spread-source-field">
           {(control) => (

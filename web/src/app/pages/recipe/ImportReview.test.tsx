@@ -149,8 +149,14 @@ test('Pick ingredient opens the picker searching for the food; picking matches t
 test('+ New ingredient opens the form in a sheet named after the food; saving matches the line and asks for a factor', async () => {
   const honey: Ingredient = ingredient({ id: 9, name: 'Honey', unit: 'g' })
   const asked: unknown[] = []
+  const searched: unknown[] = []
   const created = recorder(201, () => honey)
   const { user, router, calls } = await openImport(undefined, {
+    'GET /api/health': { body: { database: true, ai_configured: true, store_configured: true } },
+    'POST /api/products/find': (body) => {
+      searched.push(body)
+      return { body: { done: 1, with_suggestions: 0, failed: [], remaining: 0, stopped: null } }
+    },
     'POST /api/ingredients': created.handler,
     'POST /api/recipe-imports/factor': (body) => {
       asked.push(body)
@@ -177,6 +183,8 @@ test('+ New ingredient opens the form in a sheet named after the food; saving ma
   expect(asked).toEqual([{ ingredient_id: 9, unit: 'msk', food: 'honey' }])
   await waitFor(() => expect(factorBox(2).value).toBe('15'))
   expect(line(2).getByRole('img', { name: 'Suggested by AI, not checked by you' })).toBeDefined()
+  // its products are searched for in the background
+  await waitFor(() => expect(searched).toEqual([{ ingredient_ids: [9], skip: [] }]), { timeout: 4000 })
 })
 
 test('a line that needs a factor shows 1 dl = [50] g with the sparkle; Accept settles it and Change reopens it', async () => {

@@ -1,6 +1,98 @@
 {
   "components": {
     "schemas": {
+      "AcceptProduct": {
+        "description": "Exactly one of `product_id` (a product the ingredient has a match with,\nsuch as a suggestion) and `hit`.",
+        "properties": {
+          "conversion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConversionFields"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProductHitFields"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ingredient_unit": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ingredient Unit"
+          },
+          "make_default": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Make Default"
+          },
+          "product_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Id"
+          }
+        },
+        "title": "AcceptProduct",
+        "type": "object"
+      },
+      "AcceptedProducts": {
+        "properties": {
+          "never_read": {
+            "title": "Never Read",
+            "type": "integer"
+          },
+          "oldest": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest"
+          },
+          "products": {
+            "title": "Products",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "products",
+          "never_read",
+          "oldest"
+        ],
+        "title": "AcceptedProducts",
+        "type": "object"
+      },
       "Attribute": {
         "properties": {
           "decimals": {
@@ -20,6 +112,10 @@
           "ingredient_count": {
             "title": "Ingredient Count",
             "type": "integer"
+          },
+          "is_price": {
+            "title": "Is Price",
+            "type": "boolean"
           },
           "mapping_count": {
             "title": "Mapping Count",
@@ -44,7 +140,8 @@
           "id",
           "ingredient_count",
           "goal_count",
-          "mapping_count"
+          "mapping_count",
+          "is_price"
         ],
         "title": "Attribute",
         "type": "object"
@@ -346,6 +443,7 @@
           "unit": {
             "maxLength": 20,
             "minLength": 1,
+            "pattern": "^[^\\x00]*$",
             "title": "Unit",
             "type": "string"
           }
@@ -374,13 +472,18 @@
           "tags": {
             "title": "Tags",
             "type": "integer"
+          },
+          "to_review": {
+            "title": "To Review",
+            "type": "integer"
           }
         },
         "required": [
           "recipes",
           "ingredients",
           "attributes",
-          "tags"
+          "tags",
+          "to_review"
         ],
         "title": "Counts",
         "type": "object"
@@ -426,6 +529,14 @@
             "title": "Key",
             "type": "string"
           },
+          "kind": {
+            "enum": [
+              "file",
+              "store"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
           "mapped_count": {
             "title": "Mapped Count",
             "type": "integer"
@@ -441,6 +552,7 @@
         },
         "required": [
           "key",
+          "kind",
           "name",
           "colour",
           "version",
@@ -492,6 +604,14 @@
             "title": "Key",
             "type": "string"
           },
+          "kind": {
+            "enum": [
+              "file",
+              "store"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
           "mapped_count": {
             "title": "Mapped Count",
             "type": "integer"
@@ -507,6 +627,7 @@
         },
         "required": [
           "key",
+          "kind",
           "name",
           "colour",
           "version",
@@ -623,6 +744,34 @@
           "detail"
         ],
         "title": "FieldErrors",
+        "type": "object"
+      },
+      "FindProducts": {
+        "properties": {
+          "ingredient_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ingredient Ids"
+          },
+          "skip": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Skip",
+            "type": "array"
+          }
+        },
+        "title": "FindProducts",
         "type": "object"
       },
       "FoodPage": {
@@ -755,6 +904,56 @@
           "groups"
         ],
         "title": "FoodSummary",
+        "type": "object"
+      },
+      "FoundProducts": {
+        "properties": {
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "failed": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Failed",
+            "type": "array"
+          },
+          "remaining": {
+            "title": "Remaining",
+            "type": "integer"
+          },
+          "stopped": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ai_limit",
+                  "ai_failed",
+                  "unreachable",
+                  "blocked",
+                  "unreadable"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stopped"
+          },
+          "with_suggestions": {
+            "title": "With Suggestions",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "done",
+          "with_suggestions",
+          "failed",
+          "remaining",
+          "stopped"
+        ],
+        "title": "FoundProducts",
         "type": "object"
       },
       "Goal": {
@@ -1095,11 +1294,16 @@
           "database": {
             "title": "Database",
             "type": "boolean"
+          },
+          "store_configured": {
+            "title": "Store Configured",
+            "type": "boolean"
           }
         },
         "required": [
           "database",
-          "ai_configured"
+          "ai_configured",
+          "store_configured"
         ],
         "title": "Health",
         "type": "object"
@@ -1267,9 +1471,41 @@
             "title": "Name",
             "type": "string"
           },
+          "no_product_needed": {
+            "title": "No Product Needed",
+            "type": "boolean"
+          },
+          "products": {
+            "items": {
+              "$ref": "#/components/schemas/IngredientProduct"
+            },
+            "title": "Products",
+            "type": "array"
+          },
+          "products_searched": {
+            "title": "Products Searched",
+            "type": "boolean"
+          },
           "recipe_count": {
             "title": "Recipe Count",
             "type": "integer"
+          },
+          "rejected_product_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Rejected Product Ids",
+            "type": "array"
+          },
+          "review_group": {
+            "enum": [
+              "to_review",
+              "without_match",
+              "never_searched",
+              "done"
+            ],
+            "title": "Review Group",
+            "type": "string"
           },
           "source": {
             "anyOf": [
@@ -1307,9 +1543,21 @@
             },
             "title": "Values",
             "type": "array"
+          },
+          "values_in_use": {
+            "items": {
+              "$ref": "#/components/schemas/ValueInUse"
+            },
+            "title": "Values In Use",
+            "type": "array"
           }
         },
         "required": [
+          "products",
+          "rejected_product_ids",
+          "products_searched",
+          "no_product_needed",
+          "review_group",
           "name",
           "unit",
           "basis",
@@ -1319,7 +1567,8 @@
           "recipe_count",
           "source",
           "conversions",
-          "updated_values"
+          "updated_values",
+          "values_in_use"
         ],
         "title": "Ingredient",
         "type": "object"
@@ -1401,6 +1650,159 @@
           "tag_ids"
         ],
         "title": "IngredientFromSource",
+        "type": "object"
+      },
+      "IngredientProduct": {
+        "description": "A product the user accepted for an ingredient, or one suggested for it.",
+        "properties": {
+          "availability": {
+            "enum": [
+              "available",
+              "available_later",
+              "sold_out"
+            ],
+            "title": "Availability",
+            "type": "string"
+          },
+          "brand": {
+            "title": "Brand",
+            "type": "string"
+          },
+          "conversion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProductConversion"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fetched_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fetched At"
+          },
+          "is_default": {
+            "title": "Is Default",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pack_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pack Amount"
+          },
+          "pack_text": {
+            "title": "Pack Text",
+            "type": "string"
+          },
+          "pack_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pack Unit"
+          },
+          "price": {
+            "title": "Price",
+            "type": "string"
+          },
+          "product_id": {
+            "title": "Product Id",
+            "type": "integer"
+          },
+          "removed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Removed At"
+          },
+          "status": {
+            "enum": [
+              "suggested",
+              "accepted"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "store_id": {
+            "title": "Store Id",
+            "type": "string"
+          },
+          "unit_price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Price"
+          },
+          "unit_price_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Price Unit"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "store_id",
+          "name",
+          "brand",
+          "pack_text",
+          "pack_amount",
+          "pack_unit",
+          "price",
+          "unit_price",
+          "unit_price_unit",
+          "availability",
+          "url",
+          "product_id",
+          "status",
+          "is_default",
+          "conversion",
+          "fetched_at",
+          "removed_at"
+        ],
+        "title": "IngredientProduct",
         "type": "object"
       },
       "IngredientSource": {
@@ -1680,6 +2082,19 @@
           "source"
         ],
         "title": "NewConversion",
+        "type": "object"
+      },
+      "NoProduct": {
+        "properties": {
+          "no_product_needed": {
+            "title": "No Product Needed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "no_product_needed"
+        ],
+        "title": "NoProduct",
         "type": "object"
       },
       "Plan": {
@@ -2188,6 +2603,401 @@
         "title": "PreviewValue",
         "type": "object"
       },
+      "ProductChange": {
+        "properties": {
+          "conversion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConversionFields"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ingredient_unit": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ingredient Unit"
+          },
+          "make_default": {
+            "default": false,
+            "title": "Make Default",
+            "type": "boolean"
+          }
+        },
+        "title": "ProductChange",
+        "type": "object"
+      },
+      "ProductConversion": {
+        "description": "\"1 `unit` = `factor` of the ingredient's own unit\", for one product.",
+        "properties": {
+          "factor": {
+            "title": "Factor",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "unit",
+          "factor"
+        ],
+        "title": "ProductConversion",
+        "type": "object"
+      },
+      "ProductHit": {
+        "description": "A product as the store's search gives it. The texts are the store's,\nnever HTML. Prices are in kr.",
+        "properties": {
+          "availability": {
+            "enum": [
+              "available",
+              "available_later",
+              "sold_out"
+            ],
+            "title": "Availability",
+            "type": "string"
+          },
+          "brand": {
+            "title": "Brand",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "pack_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pack Amount"
+          },
+          "pack_text": {
+            "title": "Pack Text",
+            "type": "string"
+          },
+          "pack_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pack Unit"
+          },
+          "price": {
+            "title": "Price",
+            "type": "string"
+          },
+          "store_id": {
+            "title": "Store Id",
+            "type": "string"
+          },
+          "unit_price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Price"
+          },
+          "unit_price_unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Price Unit"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "store_id",
+          "name",
+          "brand",
+          "pack_text",
+          "pack_amount",
+          "pack_unit",
+          "price",
+          "unit_price",
+          "unit_price_unit",
+          "availability",
+          "url"
+        ],
+        "title": "ProductHit",
+        "type": "object"
+      },
+      "ProductHitFields": {
+        "description": "A hit as the search answered it, sent back to accept it.",
+        "properties": {
+          "availability": {
+            "enum": [
+              "available",
+              "available_later",
+              "sold_out"
+            ],
+            "title": "Availability",
+            "type": "string"
+          },
+          "brand": {
+            "maxLength": 1000,
+            "pattern": "^[^\\x00]*$",
+            "title": "Brand",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Name",
+            "type": "string"
+          },
+          "pack_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pack Amount"
+          },
+          "pack_text": {
+            "maxLength": 1000,
+            "pattern": "^[^\\x00]*$",
+            "title": "Pack Text",
+            "type": "string"
+          },
+          "pack_unit": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "minLength": 1,
+                "pattern": "^[^\\x00]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pack Unit"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Price"
+          },
+          "store_id": {
+            "maxLength": 50,
+            "minLength": 1,
+            "title": "Store Id",
+            "type": "string"
+          },
+          "unit_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Price"
+          },
+          "unit_price_unit": {
+            "anyOf": [
+              {
+                "maxLength": 20,
+                "minLength": 1,
+                "pattern": "^[^\\x00]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Price Unit"
+          },
+          "url": {
+            "maxLength": 2000,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "store_id",
+          "name",
+          "brand",
+          "pack_text",
+          "pack_amount",
+          "pack_unit",
+          "price",
+          "unit_price",
+          "unit_price_unit",
+          "availability",
+          "url"
+        ],
+        "title": "ProductHitFields",
+        "type": "object"
+      },
+      "ProductReview": {
+        "description": "The lists are by name.",
+        "properties": {
+          "accepted": {
+            "$ref": "#/components/schemas/AcceptedProducts"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/ReviewCounts"
+          },
+          "no_product": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewIngredient"
+            },
+            "title": "No Product",
+            "type": "array"
+          },
+          "sold_out": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewIngredient"
+            },
+            "title": "Sold Out",
+            "type": "array"
+          },
+          "to_replace": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewIngredient"
+            },
+            "title": "To Replace",
+            "type": "array"
+          },
+          "to_review": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewIngredient"
+            },
+            "title": "To Review",
+            "type": "array"
+          },
+          "without_match": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewIngredient"
+            },
+            "title": "Without Match",
+            "type": "array"
+          }
+        },
+        "required": [
+          "to_review",
+          "without_match",
+          "no_product",
+          "to_replace",
+          "sold_out",
+          "accepted",
+          "counts"
+        ],
+        "title": "ProductReview",
+        "type": "object"
+      },
+      "ProductsRefreshed": {
+        "description": "What one call did. The run is over when nothing remains, or when\n`stopped` says why it must end; what was done is kept.",
+        "properties": {
+          "cutoff": {
+            "format": "date-time",
+            "title": "Cutoff",
+            "type": "string"
+          },
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "failed": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Failed",
+            "type": "array"
+          },
+          "remaining": {
+            "title": "Remaining",
+            "type": "integer"
+          },
+          "rematch": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Rematch",
+            "type": "array"
+          },
+          "removed": {
+            "title": "Removed",
+            "type": "integer"
+          },
+          "stopped": {
+            "anyOf": [
+              {
+                "enum": [
+                  "unreachable",
+                  "blocked",
+                  "unreadable"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stopped"
+          }
+        },
+        "required": [
+          "done",
+          "removed",
+          "failed",
+          "remaining",
+          "stopped",
+          "cutoff",
+          "rematch"
+        ],
+        "title": "ProductsRefreshed",
+        "type": "object"
+      },
       "Recipe": {
         "properties": {
           "derived_tag_ids": {
@@ -2585,11 +3395,62 @@
         "title": "RecipeUse",
         "type": "object"
       },
+      "RefreshProducts": {
+        "properties": {
+          "cutoff": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cutoff"
+          },
+          "force": {
+            "default": false,
+            "title": "Force",
+            "type": "boolean"
+          },
+          "skip": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Skip",
+            "type": "array"
+          }
+        },
+        "title": "RefreshProducts",
+        "type": "object"
+      },
+      "RejectProducts": {
+        "properties": {
+          "product_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Product Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "product_ids"
+        ],
+        "title": "RejectProducts",
+        "type": "object"
+      },
       "ResultAttribute": {
         "properties": {
           "decimals": {
             "title": "Decimals",
             "type": "integer"
+          },
+          "is_price": {
+            "title": "Is Price",
+            "type": "boolean"
           },
           "name": {
             "title": "Name",
@@ -2603,7 +3464,8 @@
         "required": [
           "name",
           "unit",
-          "decimals"
+          "decimals",
+          "is_price"
         ],
         "title": "ResultAttribute",
         "type": "object"
@@ -2667,7 +3529,7 @@
         "type": "object"
       },
       "ResultItem": {
-        "description": "An ingredient scaled to the meal's portion, in its unit.",
+        "description": "An ingredient scaled to the meal's portion, in its unit. `product` is\nthe name of the product it was, None without one. A plan from before\nproducts has neither `product` nor `marks` on any item.",
         "properties": {
           "amount": {
             "title": "Amount",
@@ -2677,6 +3539,24 @@
             "title": "Ingredient",
             "type": "string"
           },
+          "marks": {
+            "items": {
+              "$ref": "#/components/schemas/ResultMark"
+            },
+            "title": "Marks",
+            "type": "array"
+          },
+          "product": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product"
+          },
           "unit": {
             "title": "Unit",
             "type": "string"
@@ -2685,9 +3565,46 @@
         "required": [
           "ingredient",
           "unit",
-          "amount"
+          "amount",
+          "product",
+          "marks"
         ],
         "title": "ResultItem",
+        "type": "object"
+      },
+      "ResultMark": {
+        "description": "A value of an item that did not come from a product when the plan was\nmade: generic, with what it added to the meal (to 6 decimals), or missing,\nwith None, which counted as 0. `attribute` is an index into the plan's\n`attributes`.",
+        "properties": {
+          "attribute": {
+            "title": "Attribute",
+            "type": "integer"
+          },
+          "contribution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contribution"
+          },
+          "origin": {
+            "enum": [
+              "generic",
+              "missing"
+            ],
+            "title": "Origin",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attribute",
+          "origin",
+          "contribution"
+        ],
+        "title": "ResultMark",
         "type": "object"
       },
       "ResultMeal": {
@@ -2802,6 +3719,104 @@
           "percent"
         ],
         "title": "ResultMiss",
+        "type": "object"
+      },
+      "ReviewCounts": {
+        "description": "Every ingredient is in one of these.",
+        "properties": {
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "never_searched": {
+            "title": "Never Searched",
+            "type": "integer"
+          },
+          "to_review": {
+            "title": "To Review",
+            "type": "integer"
+          },
+          "without_match": {
+            "title": "Without Match",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "to_review",
+          "without_match",
+          "never_searched",
+          "done"
+        ],
+        "title": "ReviewCounts",
+        "type": "object"
+      },
+      "ReviewIngredient": {
+        "description": "What an ingredient's own answer says that choosing a product takes.",
+        "properties": {
+          "conversions": {
+            "items": {
+              "$ref": "#/components/schemas/ProductConversion"
+            },
+            "title": "Conversions",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "no_product_needed": {
+            "title": "No Product Needed",
+            "type": "boolean"
+          },
+          "products": {
+            "items": {
+              "$ref": "#/components/schemas/IngredientProduct"
+            },
+            "title": "Products",
+            "type": "array"
+          },
+          "products_searched": {
+            "title": "Products Searched",
+            "type": "boolean"
+          },
+          "rejected_product_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Rejected Product Ids",
+            "type": "array"
+          },
+          "review_group": {
+            "enum": [
+              "to_review",
+              "without_match",
+              "never_searched",
+              "done"
+            ],
+            "title": "Review Group",
+            "type": "string"
+          },
+          "unit": {
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "products",
+          "rejected_product_ids",
+          "products_searched",
+          "no_product_needed",
+          "review_group",
+          "id",
+          "name",
+          "unit",
+          "conversions"
+        ],
+        "title": "ReviewIngredient",
         "type": "object"
       },
       "Section-Input": {
@@ -3015,6 +4030,87 @@
           "answer"
         ],
         "title": "SourceValuesAnswer",
+        "type": "object"
+      },
+      "SuggestProducts": {
+        "properties": {
+          "phrase": {
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Phrase",
+            "type": "string"
+          }
+        },
+        "required": [
+          "phrase"
+        ],
+        "title": "SuggestProducts",
+        "type": "object"
+      },
+      "SuggestedProducts": {
+        "properties": {
+          "hits": {
+            "items": {
+              "$ref": "#/components/schemas/ProductHit"
+            },
+            "title": "Hits",
+            "type": "array"
+          },
+          "ingredient": {
+            "$ref": "#/components/schemas/Ingredient"
+          },
+          "ranked": {
+            "title": "Ranked",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ai_not_configured",
+                  "ai_limit",
+                  "ai_failed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "ingredient",
+          "hits",
+          "ranked",
+          "reason"
+        ],
+        "title": "SuggestedProducts",
+        "type": "object"
+      },
+      "Suggestion": {
+        "properties": {
+          "conversion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConversionFields"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "product_id": {
+            "title": "Product Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "product_id"
+        ],
+        "title": "Suggestion",
         "type": "object"
       },
       "SwitchRule": {
@@ -3262,6 +4358,24 @@
             "title": "Attribute Id",
             "type": "integer"
           },
+          "generic": {
+            "title": "Generic",
+            "type": "string"
+          },
+          "generic_ingredient_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Generic Ingredient Ids",
+            "type": "array"
+          },
+          "missing_ingredient_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Missing Ingredient Ids",
+            "type": "array"
+          },
           "value": {
             "title": "Value",
             "type": "string"
@@ -3269,9 +4383,109 @@
         },
         "required": [
           "attribute_id",
-          "value"
+          "value",
+          "generic",
+          "generic_ingredient_ids",
+          "missing_ingredient_ids"
         ],
         "title": "Total",
+        "type": "object"
+      },
+      "UndoAccept": {
+        "description": "Undo an Accept: one product, as it was before.",
+        "properties": {
+          "answer": {
+            "const": "accept",
+            "title": "Answer",
+            "type": "string"
+          },
+          "conversion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConversionFields"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "default_product_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Default Product Id"
+          },
+          "ingredient_unit": {
+            "maxLength": 20,
+            "title": "Ingredient Unit",
+            "type": "string"
+          },
+          "product_id": {
+            "title": "Product Id",
+            "type": "integer"
+          },
+          "searched": {
+            "title": "Searched",
+            "type": "boolean"
+          },
+          "was": {
+            "anyOf": [
+              {
+                "enum": [
+                  "suggested",
+                  "rejected"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Was"
+          }
+        },
+        "required": [
+          "ingredient_unit",
+          "answer",
+          "product_id",
+          "was",
+          "searched"
+        ],
+        "title": "UndoAccept",
+        "type": "object"
+      },
+      "UndoNone": {
+        "description": "Undo a None of these: the suggestions it rejected, as they were.",
+        "properties": {
+          "answer": {
+            "const": "none",
+            "title": "Answer",
+            "type": "string"
+          },
+          "ingredient_unit": {
+            "maxLength": 20,
+            "title": "Ingredient Unit",
+            "type": "string"
+          },
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/Suggestion"
+            },
+            "title": "Suggestions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ingredient_unit",
+          "answer",
+          "suggestions"
+        ],
+        "title": "UndoNone",
         "type": "object"
       },
       "UnitCatalogue": {
@@ -3412,6 +4626,17 @@
             ],
             "title": "Lines"
           },
+          "match_conversions": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Match Conversions"
+          },
           "msg": {
             "title": "Msg",
             "type": "string"
@@ -3437,6 +4662,17 @@
               }
             ],
             "title": "Number"
+          },
+          "product": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product"
           },
           "source": {
             "anyOf": [
@@ -3480,6 +4716,46 @@
           "msg"
         ],
         "title": "UnitChangeRefusal",
+        "type": "object"
+      },
+      "Unpriced": {
+        "description": "The name of the attribute a store's price fills, and the ingredients\nwithout a value for it, by name.",
+        "properties": {
+          "attribute": {
+            "title": "Attribute",
+            "type": "string"
+          },
+          "ingredients": {
+            "items": {
+              "$ref": "#/components/schemas/UnpricedIngredient"
+            },
+            "title": "Ingredients",
+            "type": "array"
+          }
+        },
+        "required": [
+          "attribute",
+          "ingredients"
+        ],
+        "title": "Unpriced",
+        "type": "object"
+      },
+      "UnpricedIngredient": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "UnpricedIngredient",
         "type": "object"
       },
       "UpdatedValue": {
@@ -3551,6 +4827,95 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "ValueInUse": {
+        "properties": {
+          "attribute_id": {
+            "title": "Attribute Id",
+            "type": "integer"
+          },
+          "den": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Den"
+          },
+          "num": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Num"
+          },
+          "origin": {
+            "enum": [
+              "product",
+              "generic",
+              "missing"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ValueProblem"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "attribute_id",
+          "origin",
+          "num",
+          "den",
+          "value",
+          "problem"
+        ],
+        "title": "ValueInUse",
+        "type": "object"
+      },
+      "ValueProblem": {
+        "description": "Why the default product's value can't be used: nothing converts\n`from_unit` to `to_unit`. An empty `from_unit`: the product has a price,\nbut no unit it is for could be read.",
+        "properties": {
+          "from_unit": {
+            "title": "From Unit",
+            "type": "string"
+          },
+          "to_unit": {
+            "title": "To Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from_unit",
+          "to_unit"
+        ],
+        "title": "ValueProblem",
         "type": "object"
       }
     }
@@ -4588,6 +5953,499 @@
         ]
       }
     },
+    "/api/ingredients/{ingredient_id}/no-product": {
+      "put": {
+        "description": "Mark that no product is needed, as for tap water, or clear the mark. Its\nsuggestions stay, for when it is cleared.",
+        "operationId": "set_no_product_api_ingredients__ingredient_id__no_product_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ingredient_id",
+            "required": true,
+            "schema": {
+              "title": "Ingredient Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoProduct"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingredient"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such ingredient"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set No Product",
+        "tags": [
+          "products"
+        ]
+      }
+    },
+    "/api/ingredients/{ingredient_id}/products": {
+      "post": {
+        "description": "Accept a product, then read its page for the nutrition and the price of\ntoday. A page that can't be read is no error: `fetched_at` stays as it was,\nand a product whose page was read before keeps all it had.",
+        "operationId": "accept_product_api_ingredients__ingredient_id__products_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ingredient_id",
+            "required": true,
+            "schema": {
+              "title": "Ingredient Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptProduct"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingredient"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such ingredient, or no such accepted product of it"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldErrors"
+                }
+              }
+            },
+            "description": "The conversion was typed for another unit of the ingredient"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldErrors"
+                }
+              }
+            },
+            "description": "Neither or both of the product and the hit, a product without a match, a hit that is not the store's, or a unit that can't have a conversion"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldErrors"
+                }
+              }
+            },
+            "description": "Mathem is off: the server has no contact to give it"
+          }
+        },
+        "summary": "Accept Product",
+        "tags": [
+          "products"
+        ]
+      }
+    },
+    "/api/ingredients/{ingredient_id}/products/reject": {
+      "post": {
+        "description": "None of these: reject the suggestions the user saw, which are then not\nsuggested again. Others, stored since, and the accepted products stay.",
+        "operationId": "reject_products_api_ingredients__ingredient_id__products_reject_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ingredient_id",
+            "required": true,
+            "schema": {
+              "title": "Ingredient Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectProducts"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingredient"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such ingredient"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reject Products",
+        "tags": [
+          "products"
+        ]
+      }
+    },
+    "/api/ingredients/{ingredient_id}/products/reopen": {
+      "post": {
+        "description": "Undo an Accept or a None of these. What was answered or chosen since,\nin another tab, stays; so undoing twice does nothing more.",
+        "operationId": "reopen_products_api_ingredients__ingredient_id__products_reopen_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ingredient_id",
+            "required": true,
+            "schema": {
+              "title": "Ingredient Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "discriminator": {
+                  "mapping": {
+                    "accept": "#/components/schemas/UndoAccept",
+                    "none": "#/components/schemas/UndoNone"
+                  },
+                  "propertyName": "answer"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/UndoNone"
+                  },
+                  {
+                    "$ref": "#/components/schemas/UndoAccept"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingredient"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such ingredient"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reopen Products",
+        "tags": [
+          "products"
+        ]
+      }
+    },
+    "/api/ingredients/{ingredient_id}/products/suggest": {
+      "post": {
+        "description": "Search again for one ingredient, with the user's phrase. The AI's picks\nreplace its suggestions; without AI the hits come unranked.",
+        "operationId": "suggest_products_api_ingredients__ingredient_id__products_suggest_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ingredient_id",
+            "required": true,
+            "schema": {
+              "title": "Ingredient Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SuggestProducts"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuggestedProducts"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such ingredient, or no such accepted product of it"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldErrors"
+                }
+              }
+            },
+            "description": "Another run is asking the store"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldErrors"
+                }
+              }
+            },
+            "description": "The store can't be reached, refuses the app, or can't be read"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldErrors"
+                }
+              }
+            },
+            "description": "Mathem is off: the server has no contact to give it"
+          }
+        },
+        "summary": "Suggest Products",
+        "tags": [
+          "products"
+        ]
+      }
+    },
+    "/api/ingredients/{ingredient_id}/products/{product_id}": {
+      "delete": {
+        "description": "Remove an accepted product. When it is the default and others are\naccepted, `new_default` says which one takes over, or \"none\".",
+        "operationId": "remove_product_api_ingredients__ingredient_id__products__product_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ingredient_id",
+            "required": true,
+            "schema": {
+              "title": "Ingredient Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "title": "Product Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "new_default",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "const": "none",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "New Default"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingredient"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such ingredient, or no such accepted product of it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldErrors"
+                }
+              }
+            },
+            "description": "The new default is missing, or is not another accepted product"
+          }
+        },
+        "summary": "Remove Product",
+        "tags": [
+          "products"
+        ]
+      },
+      "put": {
+        "description": "Make an accepted product the default, or set or clear its conversion.",
+        "operationId": "change_product_api_ingredients__ingredient_id__products__product_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ingredient_id",
+            "required": true,
+            "schema": {
+              "title": "Ingredient Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "product_id",
+            "required": true,
+            "schema": {
+              "title": "Product Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Ingredient"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such ingredient, or no such accepted product of it"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldErrors"
+                }
+              }
+            },
+            "description": "The conversion was typed for another unit of the ingredient"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldErrors"
+                }
+              }
+            },
+            "description": "A unit that can't have a conversion"
+          }
+        },
+        "summary": "Change Product",
+        "tags": [
+          "products"
+        ]
+      }
+    },
     "/api/ingredients/{ingredient_id}/recipes": {
       "get": {
         "description": "The recipes with a line of the ingredient, each once however many lines\nit has, in the order they were added. Only their ids and names: the page\nasks the recipe for the rest when it opens it.",
@@ -4752,7 +6610,7 @@
     },
     "/api/ingredients/{ingredient_id}/unlink": {
       "post": {
-        "description": "Cut the link to the source food and forget the source's numbers. The\nvalues, tags and basis stay. An unlinked ingredient is answered as it is.",
+        "description": "Cut the link to the source food and forget the source's numbers. The\nvalues, tags and basis stay; a blank has nothing left to remember, so its\nrow goes. An unlinked ingredient is answered as it is.",
         "operationId": "unlink_ingredient_api_ingredients__ingredient_id__unlink_post",
         "parameters": [
           {
@@ -5276,6 +7134,36 @@
         ]
       }
     },
+    "/api/plan/unpriced": {
+      "get": {
+        "description": "The unpriced ingredients in the recipes the plan could use, by the\nplanner's rule (`translate.could_use`), or null when no goal is on the\nprice.",
+        "operationId": "unpriced_api_plan_unpriced_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Unpriced"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Unpriced Api Plan Unpriced Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Unpriced",
+        "tags": [
+          "plan"
+        ]
+      }
+    },
     "/api/preferences": {
       "get": {
         "operationId": "get_preferences_api_preferences_get",
@@ -5326,6 +7214,221 @@
         "summary": "Put Preferences",
         "tags": [
           "preferences"
+        ]
+      }
+    },
+    "/api/products/find": {
+      "post": {
+        "description": "Search for the first 10 ingredients that were never searched, and store\nup to 3 suggestions for each. Repeat it until none remain.",
+        "operationId": "find_products_api_products_find_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FindProducts"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FoundProducts"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldErrors"
+                }
+              }
+            },
+            "description": "Another run is asking the store"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldErrors"
+                }
+              }
+            },
+            "description": "No AI key is set, or Mathem is off"
+          }
+        },
+        "summary": "Find Products",
+        "tags": [
+          "products"
+        ]
+      }
+    },
+    "/api/products/refresh": {
+      "post": {
+        "description": "Read the pages of up to 10 accepted products that are due, for today's\nprice, availability and nutrition. Saved plans keep their numbers.",
+        "operationId": "refresh_products_api_products_refresh_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshProducts"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductsRefreshed"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldErrors"
+                }
+              }
+            },
+            "description": "Another run is searching for products or refreshing them"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldErrors"
+                }
+              }
+            },
+            "description": "Mathem is off: the server has no contact to give it"
+          }
+        },
+        "summary": "Refresh Products",
+        "tags": [
+          "products"
+        ]
+      }
+    },
+    "/api/products/review": {
+      "get": {
+        "description": "What is left to review. The done ones are only counted, apart from\nthose marked No product needed, so that a mistake can be undone, and\nthose whose product is sold out.",
+        "operationId": "product_review_page_api_products_review_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductReview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Product Review Page",
+        "tags": [
+          "products"
+        ]
+      }
+    },
+    "/api/products/search": {
+      "get": {
+        "description": "The store's first hits for a phrase, at most 20. Stores nothing.",
+        "operationId": "search_products_api_products_search_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "minLength": 1,
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProductHit"
+                  },
+                  "title": "Response Search Products Api Products Search Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldErrors"
+                }
+              }
+            },
+            "description": "The store can't be reached, refuses the app, or can't be read"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldErrors"
+                }
+              }
+            },
+            "description": "Mathem is off: the server has no contact to give it"
+          }
+        },
+        "summary": "Search Products",
+        "tags": [
+          "products"
         ]
       }
     },

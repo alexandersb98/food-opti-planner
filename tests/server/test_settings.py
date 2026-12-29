@@ -4,6 +4,8 @@ import pytest
 
 from server.app import create_app
 from server.settings import Settings
+from server.stores.fake import FakeStore
+from server.stores.mathem import MathemStore
 
 
 def test_the_app_needs_a_password_hash(make_settings):
@@ -91,3 +93,38 @@ def test_the_fake_opt_in_is_read_from_the_environment(monkeypatch):
     assert Settings.from_env().ai_allow_fake is True
     monkeypatch.setenv("AI_ALLOW_FAKE", "1")
     assert Settings.from_env().ai_allow_fake is False
+
+
+def test_the_store_is_off_without_a_contact_or_the_fake(monkeypatch):
+    monkeypatch.delenv("MATHEM_CONTACT", raising=False)
+    monkeypatch.delenv("STORE_FAKE", raising=False)
+    settings = Settings.from_env()
+    assert (settings.mathem_contact, settings.store_fake, settings.store_on) == ("", False, False)
+    monkeypatch.setenv("MATHEM_CONTACT", "  ")
+    monkeypatch.setenv("STORE_FAKE", "1")
+    assert Settings.from_env().store_on is False
+
+
+def test_a_contact_that_cannot_be_sent_stops_the_app_without_repeating_it(make_settings):
+    with pytest.raises(ValueError, match="MATHEM_CONTACT must be plain text") as caught:
+        create_app(make_settings(mathem_contact="någon@example.com"))
+    assert "example.com" not in str(caught.value)
+
+
+def test_the_store_is_made_from_the_settings(make_settings):
+    assert create_app(make_settings()).state.store is None
+    assert isinstance(create_app(make_settings(store_fake=True)).state.store, FakeStore)
+    # The fake wins: nothing is contacted.
+    assert isinstance(create_app(make_settings(store_fake=True, mathem_contact="a@example.com")).state.store, FakeStore)
+    assert isinstance(create_app(make_settings(mathem_contact="a@example.com")).state.store, MathemStore)
+
+
+def test_the_store_settings_are_read_from_the_environment(monkeypatch):
+    monkeypatch.delenv("STORE_FAKE", raising=False)
+    monkeypatch.setenv("MATHEM_CONTACT", " someone@example.com ")
+    settings = Settings.from_env()
+    assert (settings.mathem_contact, settings.store_fake, settings.store_on) == ("someone@example.com", False, True)
+    assert "someone" not in repr(settings)
+    monkeypatch.delenv("MATHEM_CONTACT")
+    monkeypatch.setenv("STORE_FAKE", "true")
+    assert (Settings.from_env().store_fake, Settings.from_env().store_on) == (True, True)

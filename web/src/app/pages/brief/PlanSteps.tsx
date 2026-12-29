@@ -15,6 +15,7 @@ import { LoadState } from '../../ui/loadState/LoadState'
 import { Compose } from './Compose'
 import { Composing, useCompose } from './Composing'
 import { mealsToPlan } from './Standfirst'
+import { Unpriced } from './Unpriced'
 import './brief.css'
 import './plan-steps.css'
 
@@ -170,6 +171,9 @@ export function PlanSteps() {
           </Button>
         ) : null}
       </div>
+      {/* The review's note comes late, so it is last: it moves nothing the
+          owner may be about to press. */}
+      {plan && !next ? <Unpriced /> : null}
     </article>
   )
 }

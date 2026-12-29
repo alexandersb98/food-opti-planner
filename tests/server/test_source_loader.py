@@ -12,6 +12,8 @@ from sqlalchemy.orm import Session
 from server import models
 from server.db import migrate
 from server.source_loader import DataFileError, load_all, load_file, read_file
+from server.store_source import ensure_mathem
+from server.stores.base import MATHEM_COLUMNS
 
 from .data_source_files import test_source, write
 
@@ -237,6 +239,39 @@ def test_a_groups_tag_survives_its_group_leaving(db, tmp_path):
     assert tag_names_of(db, "2") == tag_names_of(db, "10") == ["TEST Cheeses"]
 
 
+def test_a_store_source_is_never_touched_by_a_load(db, engine, tmp_path):
+    ensure_mathem(engine)
+    write(tmp_path, test_source())
+    assert load_all(engine, tmp_path) == ["testsource"]
+
+    def store():
+        db.expire_all()
+        source = source_of(db, "mathem")
+        rows = db.scalars(
+            select(models.SourceColumn).where(models.SourceColumn.source_id == source.id).order_by(models.SourceColumn.id)
+        )
+        return (
+            (source.kind, source.name, source.version, source.colour, source.imported_at),
+            [(c.id, c.key, c.name, c.unit, c.withdrawn, c.attribute_id) for c in rows],
+        )
+
+    before = store()
+    assert len(before[1]) == len(MATHEM_COLUMNS) and before[1][0][5] is not None
+    changed = test_source(version="2026-02-01", columns=[{"key": "price", "name": "TEST Price", "unit": "g"}], foods=[])
+    write(tmp_path, changed)
+    write(tmp_path, test_source(key="mathem", name="TEST Not a store"), "mathem.json.gz")
+    assert load_all(engine, tmp_path) == ["testsource"]
+    assert store() == before
+
+
+def test_a_file_can_not_replace_a_store_of_any_key(db, tmp_path):
+    db.add(models.DataSource(key="testsource", kind="store", name="TEST Store", colour="#000000", version="", imported_at=models.now()))
+    db.commit()
+    with pytest.raises(DataFileError, match="is a store's"):
+        load(db, tmp_path, test_source())
+    assert source_of(db).name == "TEST Store" and count(db, models.SourceFood) == 0
+
+
 def test_the_colour_is_never_touched_by_a_load_and_sources_differ(db, tmp_path):
     load(db, tmp_path, test_source())
     first = source_of(db)
@@ -359,6 +394,7 @@ REFUSED = [
     ("no foods", mutated(lambda d: d.pop("foods")), "`foods`"),
     ("capital in key", mutated(lambda d: d.update(key="Test")), "`key`"),
     ("space in key", mutated(lambda d: d.update(key="test source")), "`key`"),
+    ("a store's key", mutated(lambda d: d.update(key="mathem")), "'mathem' is reserved"),
     ("empty name", mutated(lambda d: d.update(name="")), "`name`"),
     ("duplicate column", mutated(lambda d: d["columns"].append(dict(d["columns"][0]))), "duplicate column"),
     ("duplicate food", mutated(lambda d: d["foods"].append(dict(d["foods"][0]))), "duplicate food"),

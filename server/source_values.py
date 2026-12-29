@@ -144,7 +144,8 @@ def updates_for(db: Session, ingredients: Sequence[models.Ingredient]) -> dict[i
     link or without updates is absent. Computed from the food as the mapping
     and source stand now, never stored: a value is an update when the source's
     number differs from the one last copied or answered (or the ingredient never
-    had one), and the value it would get differs from the ingredient's own. A
+    had one), and the value it would get differs from the ingredient's own; a
+    blank differs from every number, 0 included. A
     value whose column is unmapped or withdrawn, that the food no longer has or
     that cannot be stored is left alone. A constant number of queries when the
     ingredients' values and foods are loaded."""
@@ -166,7 +167,7 @@ def updates_for(db: Session, ingredients: Sequence[models.Ingredient]) -> dict[i
                 continue
             proposed = unit_change.convert_number(c.value, scale)
             current = row.value if row is not None else None
-            if proposed is None or _same(proposed, current if current is not None else Decimal(0)):
+            if proposed is None or (current is not None and _same(proposed, current)):
                 continue
             updates.append(Update(c.attribute.id, current, proposed, c.value))
         if updates:
@@ -176,15 +177,14 @@ def updates_for(db: Session, ingredients: Sequence[models.Ingredient]) -> dict[i
 
 def apply_answer(ingredient: models.Ingredient, updates: Sequence[Update], answer: Literal["accept", "keep"]) -> None:
     """Record the user's answer to `updates`: Accept gives the ingredient the
-    proposed values, Keep mine leaves them (an ingredient with no value for the
-    attribute gets an explicit 0, which counts the same). Either way the
-    source's number is remembered as answered. Changes the session's rows,
-    never commits."""
+    proposed values, Keep mine leaves them (a blank stays blank: a row without
+    a value). Either way the source's number is remembered as answered. Changes
+    the session's rows, never commits."""
     rows = {v.attribute_id: v for v in ingredient.values}
     for update in updates:
         row = rows.get(update.attribute_id)
         if row is None:
-            row = models.IngredientValue(attribute_id=update.attribute_id, value=Decimal(0))
+            row = models.IngredientValue(attribute_id=update.attribute_id, value=None)
             ingredient.values.append(row)
         if answer == "accept":
             row.value = update.proposed

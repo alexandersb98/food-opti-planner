@@ -14,6 +14,9 @@ Name = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=models.NAME_LENGTH)
 ]
 
+# The pattern of a text without the character NUL, which Postgres refuses.
+NO_NUL = r"^[^\x00]*$"
+
 # Where a goal's bounds apply: each day, the plan's total or its daily average.
 AppliesTo = Literal["day", "plan_total", "daily_average"]
 

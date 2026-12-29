@@ -9,15 +9,17 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .. import models
+from ..db import ROW_LOCK
 from .errors import FieldError, invalid_fields, name_in_use
 
 # Where in the request body a field is, after "body": ["tag_ids", 0].
 Loc = list[str | int]
 
 
-def get_or_404[M: models.Base](db: Session, model: type[M], row_id: int, what: str) -> M:
-    """The row with this id, or a 404 "No such {what}"."""
-    row = db.get(model, row_id)
+def get_or_404[M: models.Base](db: Session, model: type[M], row_id: int, what: str, *, lock: bool = False) -> M:
+    """The row with this id, or a 404 "No such {what}". With `lock`, nobody
+    else can change it before this transaction ends."""
+    row = db.get(model, row_id, with_for_update=ROW_LOCK if lock else None, populate_existing=lock)
     if row is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"No such {what}")
     return row
@@ -63,10 +65,11 @@ class References:
         self.errors.append(FieldError(loc=["body", *loc], type=error_type, msg=msg))
 
 
-def count_by(db: Session, column: ColumnElement[int]) -> dict[int, int]:
-    """How many rows have each value of `column`, by value: given a foreign
-    key, how many rows use each row it points to. For the delete warnings."""
-    return dict(db.execute(select(column, func.count()).group_by(column)).all())
+def count_by(db: Session, column: ColumnElement[int], *where: ColumnElement[bool]) -> dict[int, int]:
+    """How many rows (that meet `where`) have each value of `column`, by value:
+    given a foreign key, how many rows use each row it points to. For the
+    delete warnings."""
+    return dict(db.execute(select(column, func.count()).where(*where).group_by(column)).all())
 
 
 def commit_named(db: Session, row: models.Base, what: str) -> None:

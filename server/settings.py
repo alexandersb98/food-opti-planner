@@ -32,6 +32,15 @@ class Settings:
     # explicit opt-in (AI_ALLOW_FAKE=true), set by tests and the e2e container
     # only, so a stray AI_PROVIDER=fake can't reach production.
     ai_allow_fake: bool = False
+    # Products and prices from Mathem. The contact (an email address or a name)
+    # is sent to the store with every request; empty means the store is off. It
+    # is personal, so it is kept out of repr like the key.
+    mathem_contact: str = field(default="", repr=False)
+    store_fake: bool = False  # invented products in place of Mathem's, for tests
+
+    @property
+    def store_on(self) -> bool:
+        return bool(self.mathem_contact) or self.store_fake
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -46,6 +55,8 @@ class Settings:
             ai_api_key=os.environ.get("AI_API_KEY", ""),
             ai_daily_limit=_daily_limit(os.environ.get("AI_DAILY_LIMIT")),
             ai_allow_fake=os.environ.get("AI_ALLOW_FAKE", "").strip().lower() == "true",
+            mathem_contact=os.environ.get("MATHEM_CONTACT", "").strip(),
+            store_fake=os.environ.get("STORE_FAKE", "").strip().lower() == "true",
         )
 
 

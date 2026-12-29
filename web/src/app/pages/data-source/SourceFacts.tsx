@@ -4,8 +4,8 @@ import type { DataSource } from '../../../api/types'
 import { useLocale, useT } from '../../i18n/i18n'
 
 /**
- * The source's particulars as a ruled list: version, when it was imported,
- * its attribution (when it has one) and its colour. The colour is saved
+ * The source's particulars as a ruled list: version and when it was imported
+ * (a store has no data file, so neither), its attribution (when it has one) and its colour. The colour is saved
  * when the picker closes (the input's `change`), not on every drag through
  * it (`input`); a refused save says so and goes back to the stored colour.
  */
@@ -62,18 +62,22 @@ export function SourceFacts({
   const imported = new Date(source.imported_at)
   return (
     <dl className="ds-facts">
-      <div className="ds-fact">
-        <dt>{t('dataSource.version')}</dt>
-        <dd className="num">{source.version}</dd>
-      </div>
-      <div className="ds-fact">
-        <dt>{t('dataSource.imported')}</dt>
-        <dd>
-          <time dateTime={source.imported_at}>
-            {imported.toLocaleString(locale.code, { dateStyle: 'long', timeStyle: 'short' })}
-          </time>
-        </dd>
-      </div>
+      {source.kind === 'file' ? (
+        <>
+          <div className="ds-fact">
+            <dt>{t('dataSource.version')}</dt>
+            <dd className="num">{source.version}</dd>
+          </div>
+          <div className="ds-fact">
+            <dt>{t('dataSource.imported')}</dt>
+            <dd>
+              <time dateTime={source.imported_at}>
+                {imported.toLocaleString(locale.code, { dateStyle: 'long', timeStyle: 'short' })}
+              </time>
+            </dd>
+          </div>
+        </>
+      ) : null}
       {source.attribution ? (
         <div className="ds-fact">
           <dt>{t('dataSource.attribution')}</dt>

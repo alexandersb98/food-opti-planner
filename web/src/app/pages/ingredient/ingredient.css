@@ -98,6 +98,12 @@
 .ingredient-value .ingredient-number:focus-visible,
 .ingredient-value .ingredient-number[aria-invalid="true"] { border-bottom-color: var(--accent); }
 .ingredient-value-error { grid-column: 1 / -1; padding-bottom: var(--s2); }
+/* what counts in place of the number above: the product's, or why it can't */
+.ingredient-value-in-use {
+  grid-column: 1 / -1; padding: 2px 0 var(--s2); max-width: 36em;
+  font-family: var(--serif); font-style: italic; font-size: 15px; line-height: 20px; color: var(--muted);
+  font-variant-numeric: lining-nums; overflow-wrap: anywhere;
+}
 
 /* the foot: where it is used, and Delete */
 .ingredient-use {

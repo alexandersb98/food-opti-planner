@@ -13,7 +13,7 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-const counts = { recipes: 8, ingredients: 16, attributes: 5, tags: 6 }
+const counts = { recipes: 8, ingredients: 16, attributes: 5, tags: 6, to_review: 12 }
 const session: FakeServer = { 'GET /api/session': 204, 'GET /api/counts': { body: counts }, 'POST /api/logout': 204 }
 
 /** Where the router is: path and query. */
@@ -47,25 +47,26 @@ test('the masthead has the wordmark, home to Today, and the running head', async
   expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeDefined()
 })
 
-test('the Contents list the nine pages in order, with folios and descriptions', async () => {
+test('the Contents list the ten pages in order, with folios and descriptions', async () => {
   fakeServer(session)
   const { user } = await mountApp('/')
   const contents = await openContents(user)
 
   const links = within(within(contents).getByRole('navigation')).getAllByRole('link')
-  expect(links.map((link) => [link.querySelector('.contents-name')?.textContent, within(link).getByText(/^page \d$/).textContent])).toEqual([
+  expect(links.map((link) => [link.querySelector('.contents-name')?.textContent, within(link).getByText(/^page \d+$/).textContent])).toEqual([
     ['Today', 'page 1'],
     ['Plan the week', 'page 2'],
     ['The Menu', 'page 3'],
     ['The recipe index', 'page 4'],
     ['The archive', 'page 5'],
     ['Ingredients', 'page 6'],
-    ['Attributes', 'page 7'],
-    ['Tags', 'page 8'],
-    ['Settings', 'page 9'],
+    ['Products', 'page 7'],
+    ['Attributes', 'page 8'],
+    ['Tags', 'page 9'],
+    ['Settings', 'page 10'],
   ])
   expect(links.map((link) => link.getAttribute('href'))).toEqual(
-    ['/', '/plan/schedule', '/plans/new', '/recipes', '/plans', '/ingredients', '/attributes', '/tags', '/settings'],
+    ['/', '/plan/schedule', '/plans/new', '/recipes', '/plans', '/ingredients', '/products', '/attributes', '/tags', '/settings'],
   )
   expect(within(links[2]).getByText('The composed week, day by day')).toBeDefined()
   expect(within(links[3]).getByText('Every dish, A to Z')).toBeDefined()
@@ -82,14 +83,16 @@ test('the Contents show the catalogue counts, fresh each time they open', async 
   await openContents(user)
   expect(await within(entry('The recipe index')).findByText('8 recipes')).toBeDefined()
   expect(within(entry('Ingredients')).getByText('16 ingredients')).toBeDefined()
+  expect(within(entry('Products')).getByText('12 to review')).toBeDefined()
   expect(within(entry('Attributes')).getByText('5 attributes')).toBeDefined()
   expect(within(entry('Tags')).getByText('6 tags')).toBeDefined()
 
-  server['GET /api/counts'] = { body: { recipes: 9, ingredients: 1, attributes: 0, tags: 7 } }
+  server['GET /api/counts'] = { body: { recipes: 9, ingredients: 1, attributes: 0, tags: 7, to_review: 0 } }
   await user.click(screen.getByRole('button', { name: 'Close contents' }))
   await openContents(user)
   expect(await within(entry('The recipe index')).findByText('9 recipes')).toBeDefined()
   expect(within(entry('Ingredients')).getByText('1 ingredient')).toBeDefined()
+  expect(within(entry('Products')).getByText('nothing to review')).toBeDefined()
   expect(within(entry('Attributes')).getByText('no attributes')).toBeDefined()
   expect(calls.filter((call) => call === 'GET /api/counts')).toHaveLength(2)
 })
@@ -98,7 +101,7 @@ test('the Contents open at once, without waiting for the counts', async () => {
   fakeServer({ ...session, 'GET /api/counts': () => new Promise(() => {}) })
   const { user } = await mountApp('/')
   const contents = await openContents(user)
-  expect(within(contents).getAllByRole('link')).toHaveLength(9)
+  expect(within(contents).getAllByRole('link')).toHaveLength(10)
   expect(within(contents).queryByText(/recipes$/)).toBeNull()
 })
 
@@ -223,9 +226,10 @@ test.each([
   ['/plans', 'The archive', 5, 'The archive'],
   ['/plans/3', 'The Menu', 5, 'The archive'],
   ['/ingredients', 'Ingredients', 6, 'Ingredients'],
-  ['/attributes', 'Attributes', 7, 'Attributes'],
-  ['/tags', 'Tags', 8, 'Tags'],
-  ['/settings', 'Settings', 9, 'Settings'],
+  ['/products', 'Products', 7, 'Products'],
+  ['/attributes', 'Attributes', 8, 'Attributes'],
+  ['/tags', 'Tags', 9, 'Tags'],
+  ['/settings', 'Settings', 10, 'Settings'],
 ])('%s shows its page under the running head %i, %s', async (path, title, folio, run) => {
   fakeServer(session)
   await mountApp(path)

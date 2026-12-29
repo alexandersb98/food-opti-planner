@@ -15,11 +15,16 @@ from . import (
     plan,
     plan_results,
     preferences,
+    product_matching,
+    product_refresh,
+    product_review,
+    products,
     recipe_imports,
     recipes,
     solve,
     tags,
     units,
+    unpriced,
 )
 
 protected = APIRouter(dependencies=[Depends(require_session)])
@@ -32,10 +37,15 @@ protected.include_router(attributes.router)
 protected.include_router(tags.router)
 protected.include_router(ingredients.router)
 protected.include_router(conversions.router)
+protected.include_router(products.router)
+protected.include_router(product_matching.router)
+protected.include_router(product_refresh.router)
+protected.include_router(product_review.router)
 protected.include_router(recipes.router)
 protected.include_router(recipe_imports.router)
 protected.include_router(plan.router)
 protected.include_router(solve.router)
+protected.include_router(unpriced.router)
 protected.include_router(plan_results.router)
 
 router = APIRouter(prefix="/api")

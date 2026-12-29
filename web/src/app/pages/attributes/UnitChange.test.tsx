@@ -262,7 +262,8 @@ test('leaving the page with the question open answers no and saves nothing', asy
   await question()
   await page.router.navigate('/ingredients')
   await noQuestion()
-  expect(unitChangeQuestion.getSnapshot()).toBeNull()
+  // React cleans up after the sheet is gone, which can take a moment.
+  await waitFor(() => expect(unitChangeQuestion.getSnapshot()).toBeNull())
   // the save that waited on the answer does not go on
   await new Promise((resolve) => setTimeout(resolve, 50))
   expect(page.sent).toEqual([])

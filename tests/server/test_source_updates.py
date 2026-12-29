@@ -121,10 +121,23 @@ def test_a_source_value_changed_to_zero_is_an_update(db, protein):
     assert updates(db, ingredient) == [source_values.Update(protein.id, D("13.5"), D("0"), D("0"))]
 
 
-def test_a_zero_for_an_attribute_without_a_row_is_not_an_update(db, protein):
+def test_a_zero_for_a_blank_value_is_an_update_until_answered(db, protein):
     ingredient = linked(db)
     vitamin = attribute(db, "Vitamin D", "µg")
     map_column(db, "VITD", vitamin)  # Oats has 0
+    offered = updates(db, ingredient)
+    assert offered == [source_values.Update(vitamin.id, None, D(0), D(0))]
+    source_values.apply_answer(ingredient, offered, "keep")
+    db.commit()
+    assert value_of(ingredient, vitamin).value is None
+    assert updates(db, ingredient) == []
+
+
+def test_a_zero_for_a_typed_zero_is_not_an_update(db, protein):
+    ingredient = linked(db)
+    vitamin = attribute(db, "Vitamin D", "µg")
+    ingredient.values.append(models.IngredientValue(attribute_id=vitamin.id, value=D(0)))
+    map_column(db, "VITD", vitamin)
     assert updates(db, ingredient) == []
 
 
@@ -252,7 +265,7 @@ def test_accept_sets_values_and_source_values_and_makes_missing_rows(db, protein
     assert updates(db, ingredient) == []
 
 
-def test_keep_leaves_values_records_source_values_and_makes_zero_rows(db, protein):
+def test_keep_leaves_values_records_source_values_and_leaves_blanks_blank(db, protein):
     ingredient = linked(db)
     energy_row = attribute(db, "Energy", "kcal")
     map_column(db, "ENERC:kcal", energy_row)
@@ -262,7 +275,7 @@ def test_keep_leaves_values_records_source_values_and_makes_zero_rows(db, protei
     source_values.apply_answer(ingredient, found, "keep")
     db.commit()
     assert (value_of(ingredient, protein).value, value_of(ingredient, protein).source_value) == (D("13.5"), D("13.8"))
-    assert (value_of(ingredient, energy_row).value, value_of(ingredient, energy_row).source_value) == (D(0), D(389))
+    assert (value_of(ingredient, energy_row).value, value_of(ingredient, energy_row).source_value) == (None, D(389))
     assert updates(db, ingredient) == []
     set_source(db, "PROT", "14")  # the banner returns only on the next change
     assert [u.proposed for u in updates(db, ingredient)] == [D(14)]

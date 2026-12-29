@@ -5,7 +5,7 @@ import these rather than each other."""
 from datetime import date
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Load, Session, defer, joinedload, selectinload
 
 from . import models
 
@@ -40,6 +40,15 @@ def plan(db: Session) -> models.Plan:
     return setup
 
 
+def with_product(ingredient: Load | None = None) -> Load:
+    """The option that loads each ingredient's default product with its values,
+    which `ValueRule` reads. `ingredient` is the way to the ingredients, for a
+    query of something else."""
+    start = Load(models.Ingredient) if ingredient is None else ingredient
+    product = start.selectinload(models.Ingredient.default_match).joinedload(models.ProductMatch.product)
+    return product.options(defer(models.Product.ingredients_text), selectinload(models.Product.values))
+
+
 def recipes():
     """Recipes with everything their responses and the planner need, in a few queries."""
     ingredient = (
@@ -48,7 +57,8 @@ def recipes():
         .selectinload(models.RecipeItem.ingredient)
     )
     return select(models.Recipe).options(
-        ingredient.selectinload(models.Ingredient.values).selectinload(models.IngredientValue.attribute),
+        ingredient.selectinload(models.Ingredient.values),
+        with_product(ingredient),
         ingredient.selectinload(models.Ingredient.tags),
         ingredient.selectinload(models.Ingredient.conversions),
         selectinload(models.Recipe.extra_tags),
@@ -59,7 +69,9 @@ def plan_result(db: Session, plan_id: int) -> models.PlanResult | None:
     """A plan result with everything its response needs, or None."""
     query = select(models.PlanResult).options(
         selectinload(models.PlanResult.attributes),
-        selectinload(models.PlanResult.meals).selectinload(models.PlanResultMeal.items),
+        selectinload(models.PlanResult.meals)
+        .selectinload(models.PlanResultMeal.items)
+        .selectinload(models.PlanResultMealItem.marks),
         selectinload(models.PlanResult.totals),
         selectinload(models.PlanResult.goals).selectinload(models.PlanResultGoal.misses),
     )

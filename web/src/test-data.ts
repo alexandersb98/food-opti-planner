@@ -1,4 +1,5 @@
-import type { Attribute, Conversion, ImportedLine, ImportedRecipe, DataSource, DataSourceSummary, FoodPreview, FoodSummary, IngredientSource, SourceColumn, Goal, Ingredient, Plan, PlanResult, PlanResultSummary, Preferences, Recipe, ResultGoal, ResultMeal, ResultMiss, Tag, UnitCatalogue, UnitChange, UnitChangeRefusal } from './api/types'
+import type { Attribute, Conversion, ImportedLine, ImportedRecipe, DataSource, DataSourceSummary, FoodPreview, FoodSummary, IngredientSource, SourceColumn, Goal, Ingredient, IngredientProduct, Plan, PlanResult, PlanResultSummary, Preferences, ProductHit, Recipe, ResultGoal, ResultMeal, ResultMiss, Tag, Total, UnitCatalogue, UnitChange, UnitChangeRefusal, ValueInUse } from './api/types'
+import { fraction, over } from './fractions'
 import unitFixture from './test-units.json'
 
 // Rows as the server answers them, for tests: give what the test is about,
@@ -8,15 +9,65 @@ import unitFixture from './test-units.json'
 type Given<T, Required extends keyof T> = Pick<T, Required> & Partial<T>
 
 export function attribute(fields: Given<Attribute, 'id' | 'name'>): Attribute {
-  return { unit: '', decimals: 0, ingredient_count: 0, goal_count: 0, mapping_count: 0, ...fields }
+  return { unit: '', decimals: 0, ingredient_count: 0, goal_count: 0, mapping_count: 0, is_price: false, ...fields }
 }
 
 export function tag(fields: Given<Tag, 'id' | 'name'>): Tag {
   return { derive: 'all', source: null, group: [], ingredient_count: 0, recipe_count: 0, filter_count: 0, ...fields }
 }
 
+/** What an ingredient's answers say of its products when nobody searched. */
+export const NO_PRODUCTS = {
+  products: [],
+  rejected_product_ids: [],
+  products_searched: false,
+  no_product_needed: false,
+  review_group: 'never_searched',
+} satisfies Partial<Ingredient>
+
+/** An ingredient; its values are in use as they are (it has no product),
+ * unless `values_in_use` is given. */
 export function ingredient(fields: Given<Ingredient, 'id' | 'name'>): Ingredient {
-  return { unit: 'g', basis: '100', values: [], tag_ids: [], recipe_count: 0, source: null, conversions: [], updated_values: [], ...fields }
+  const row = { unit: 'g', basis: '100', values: [], tag_ids: [], recipe_count: 0, source: null, conversions: [], updated_values: [], ...NO_PRODUCTS, ...fields }
+  return { values_in_use: genericValues(row.values, row.basis), ...row }
+}
+
+/** An ingredient's own values as the server answers them in use: generic. */
+export function genericValues(values: Ingredient['values'], basis: string): ValueInUse[] {
+  return values.map(({ attribute_id, value }) => {
+    const { num, den } = over(fraction(value), fraction(basis))
+    return { attribute_id, origin: 'generic', num: `${num}`, den: `${den}`, value, problem: null }
+  })
+}
+
+/** A hit of the store's search: a pack of 200 g for 4 kr, in stock. */
+export function productHit(fields: Given<ProductHit, 'store_id' | 'name'>): ProductHit {
+  return {
+    brand: '',
+    pack_text: 'Sverige, 200 g',
+    pack_amount: '200',
+    pack_unit: 'g',
+    price: '4',
+    unit_price: '20',
+    unit_price_unit: 'kg',
+    availability: 'available',
+    url: `https://store.invalid/products/${fields.store_id}/`,
+    ...fields,
+  }
+}
+
+/** A product accepted for an ingredient, not the default. Its store id is its
+ * id unless given. */
+export function product(fields: Given<IngredientProduct, 'product_id' | 'name'>): IngredientProduct {
+  return {
+    ...productHit({ store_id: String(fields.product_id), name: fields.name }),
+    status: 'accepted',
+    is_default: false,
+    conversion: null,
+    fetched_at: '2026-12-20T12:00:00Z',
+    removed_at: null,
+    ...fields,
+  }
 }
 
 /** A conversion of an ingredient: "1 dl = 40 g", made by the user. */
@@ -41,6 +92,11 @@ export function recipe(fields: Given<Recipe, 'id' | 'name'>): Recipe {
     totals: [],
     ...fields,
   }
+}
+
+/** A total of a recipe, by default all of it from products. */
+export function total(fields: Given<Total, 'attribute_id' | 'value'>): Total {
+  return { generic: '0', generic_ingredient_ids: [], missing_ingredient_ids: [], ...fields }
 }
 
 /** A line of an imported recipe the server answered: 100 g of oats, matched. */
@@ -168,6 +224,7 @@ export function planResult(fields: Given<PlanResult, 'id'>): PlanResult {
 export function dataSourceSummary(fields: Partial<DataSourceSummary> = {}): DataSourceSummary {
   return {
     key: 'testsource',
+    kind: 'file',
     name: 'TEST Source',
     colour: '#1976d2',
     version: '2026-01-01',

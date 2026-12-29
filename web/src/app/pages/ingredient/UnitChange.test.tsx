@@ -151,6 +151,11 @@ test('the question names each count, singular for one and left out for none, and
   )
 })
 
+test('the question counts the conversions of products', async () => {
+  const text = await askedWith(unitChange({ factor: '0.001', counts: { basis: 1, conversions: 1, match_conversions: 2 } }))
+  expect(text).toContain('Oats: the basis, 1 conversion and 2 product conversions will be converted from g to kg (× 0.001).')
+})
+
 test('a count of none is left out', async () => {
   const text = await askedWith(unitChange({ factor: '0.001', counts: { basis: 1, recipe_amounts: 0 } }))
   expect(text).toContain('Oats: the basis will be converted from g to kg (× 0.001).')
@@ -192,6 +197,11 @@ test.each([
     unitChangeRefusal({ type: 'conversion_rounds_to_zero', kind: 'recipe_amount', name: 'Porridge', field: 'amount', number: '0.0004', converted: '0' }),
     'kg',
     'The amount in Porridge (0.0004 g) would round to 0 in kg. Use a smaller unit.',
+  ],
+  [
+    unitChangeRefusal({ type: 'unit_has_dependents', name: 'Oats', conversions: 0, lines: 0, match_conversions: 1 }),
+    'l',
+    "Oats has 1 product conversion, so its unit can’t change from g to l. Delete or change them first.",
   ],
   [
     unitChangeRefusal({ type: 'conversion_needs_decimals', kind: 'basis', name: 'Oats', field: 'basis', number: '0.5', decimals_needed: null }),
@@ -304,7 +314,8 @@ test('leaving the page with the question open answers no and saves nothing', asy
   await question()
   await page.router.navigate('/ingredients')
   await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull())
-  expect(unitChangeQuestion.getSnapshot()).toBeNull()
+  // React cleans up after the sheet is gone, which can take a moment.
+  await waitFor(() => expect(unitChangeQuestion.getSnapshot()).toBeNull())
   await new Promise((resolve) => setTimeout(resolve, 50))
   expect(page.sent).toEqual([])
 })

@@ -290,6 +290,137 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ingredients/{ingredient_id}/no-product": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set No Product
+         * @description Mark that no product is needed, as for tap water, or clear the mark. Its
+         *     suggestions stay, for when it is cleared.
+         */
+        put: operations["set_no_product_api_ingredients__ingredient_id__no_product_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ingredients/{ingredient_id}/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Product
+         * @description Accept a product, then read its page for the nutrition and the price of
+         *     today. A page that can't be read is no error: `fetched_at` stays as it was,
+         *     and a product whose page was read before keeps all it had.
+         */
+        post: operations["accept_product_api_ingredients__ingredient_id__products_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ingredients/{ingredient_id}/products/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject Products
+         * @description None of these: reject the suggestions the user saw, which are then not
+         *     suggested again. Others, stored since, and the accepted products stay.
+         */
+        post: operations["reject_products_api_ingredients__ingredient_id__products_reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ingredients/{ingredient_id}/products/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen Products
+         * @description Undo an Accept or a None of these. What was answered or chosen since,
+         *     in another tab, stays; so undoing twice does nothing more.
+         */
+        post: operations["reopen_products_api_ingredients__ingredient_id__products_reopen_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ingredients/{ingredient_id}/products/suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suggest Products
+         * @description Search again for one ingredient, with the user's phrase. The AI's picks
+         *     replace its suggestions; without AI the hits come unranked.
+         */
+        post: operations["suggest_products_api_ingredients__ingredient_id__products_suggest_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/ingredients/{ingredient_id}/products/{product_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Product
+         * @description Make an accepted product the default, or set or clear its conversion.
+         */
+        put: operations["change_product_api_ingredients__ingredient_id__products__product_id__put"];
+        post?: never;
+        /**
+         * Remove Product
+         * @description Remove an accepted product. When it is the default and others are
+         *     accepted, `new_default` says which one takes over, or "none".
+         */
+        delete: operations["remove_product_api_ingredients__ingredient_id__products__product_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ingredients/{ingredient_id}/recipes": {
         parameters: {
             query?: never;
@@ -367,7 +498,8 @@ export interface paths {
         /**
          * Unlink Ingredient
          * @description Cut the link to the source food and forget the source's numbers. The
-         *     values, tags and basis stay. An unlinked ingredient is answered as it is.
+         *     values, tags and basis stay; a blank has nothing left to remember, so its
+         *     row goes. An unlinked ingredient is answered as it is.
          */
         post: operations["unlink_ingredient_api_ingredients__ingredient_id__unlink_post"];
         delete?: never;
@@ -593,6 +725,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/plan/unpriced": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Unpriced
+         * @description The unpriced ingredients in the recipes the plan could use, by the
+         *     planner's rule (`translate.could_use`), or null when no goal is on the
+         *     price.
+         */
+        get: operations["unpriced_api_plan_unpriced_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/preferences": {
         parameters: {
             query?: never;
@@ -604,6 +758,90 @@ export interface paths {
         get: operations["get_preferences_api_preferences_get"];
         /** Put Preferences */
         put: operations["put_preferences_api_preferences_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/products/find": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find Products
+         * @description Search for the first 10 ingredients that were never searched, and store
+         *     up to 3 suggestions for each. Repeat it until none remain.
+         */
+        post: operations["find_products_api_products_find_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/products/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refresh Products
+         * @description Read the pages of up to 10 accepted products that are due, for today's
+         *     price, availability and nutrition. Saved plans keep their numbers.
+         */
+        post: operations["refresh_products_api_products_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/products/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Product Review Page
+         * @description What is left to review. The done ones are only counted, apart from
+         *     those marked No product needed, so that a mistake can be undone, and
+         *     those whose product is sold out.
+         */
+        get: operations["product_review_page_api_products_review_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/products/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search Products
+         * @description The store's first hits for a phrase, at most 20. Stores nothing.
+         */
+        get: operations["search_products_api_products_search_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -788,6 +1026,30 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AcceptProduct
+         * @description Exactly one of `product_id` (a product the ingredient has a match with,
+         *     such as a suggestion) and `hit`.
+         */
+        AcceptProduct: {
+            conversion?: components["schemas"]["ConversionFields"] | null;
+            hit?: components["schemas"]["ProductHitFields"] | null;
+            /** Ingredient Unit */
+            ingredient_unit?: string | null;
+            /** Make Default */
+            make_default?: boolean | null;
+            /** Product Id */
+            product_id?: number | null;
+        };
+        /** AcceptedProducts */
+        AcceptedProducts: {
+            /** Never Read */
+            never_read: number;
+            /** Oldest */
+            oldest: string | null;
+            /** Products */
+            products: number;
+        };
         /** Attribute */
         Attribute: {
             /** Decimals */
@@ -798,6 +1060,8 @@ export interface components {
             id: number;
             /** Ingredient Count */
             ingredient_count: number;
+            /** Is Price */
+            is_price: boolean;
             /** Mapping Count */
             mapping_count: number;
             /** Name */
@@ -928,6 +1192,8 @@ export interface components {
             recipes: number;
             /** Tags */
             tags: number;
+            /** To Review */
+            to_review: number;
         };
         /** DataSource */
         DataSource: {
@@ -948,6 +1214,11 @@ export interface components {
             imported_at: string;
             /** Key */
             key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "file" | "store";
             /** Mapped Count */
             mapped_count: number;
             /** Name */
@@ -975,6 +1246,11 @@ export interface components {
             imported_at: string;
             /** Key */
             key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "file" | "store";
             /** Mapped Count */
             mapped_count: number;
             /** Name */
@@ -1016,6 +1292,16 @@ export interface components {
         FieldErrors: {
             /** Detail */
             detail: components["schemas"]["FieldError"][];
+        };
+        /** FindProducts */
+        FindProducts: {
+            /** Ingredient Ids */
+            ingredient_ids?: number[] | null;
+            /**
+             * Skip
+             * @default []
+             */
+            skip: number[];
         };
         /** FoodPage */
         FoodPage: {
@@ -1063,6 +1349,19 @@ export interface components {
             id: number;
             /** Name */
             name: string;
+        };
+        /** FoundProducts */
+        FoundProducts: {
+            /** Done */
+            done: number;
+            /** Failed */
+            failed: number[];
+            /** Remaining */
+            remaining: number;
+            /** Stopped */
+            stopped: ("ai_limit" | "ai_failed" | "unreachable" | "blocked" | "unreadable") | null;
+            /** With Suggestions */
+            with_suggestions: number;
         };
         /** Goal */
         Goal: {
@@ -1172,6 +1471,8 @@ export interface components {
             ai_configured: boolean;
             /** Database */
             database: boolean;
+            /** Store Configured */
+            store_configured: boolean;
         };
         /** ImportedLine */
         ImportedLine: {
@@ -1227,8 +1528,21 @@ export interface components {
             id: number;
             /** Name */
             name: string;
+            /** No Product Needed */
+            no_product_needed: boolean;
+            /** Products */
+            products: components["schemas"]["IngredientProduct"][];
+            /** Products Searched */
+            products_searched: boolean;
             /** Recipe Count */
             recipe_count: number;
+            /** Rejected Product Ids */
+            rejected_product_ids: number[];
+            /**
+             * Review Group
+             * @enum {string}
+             */
+            review_group: "to_review" | "without_match" | "never_searched" | "done";
             source: components["schemas"]["IngredientSource"] | null;
             /** Tag Ids */
             tag_ids: number[];
@@ -1238,6 +1552,8 @@ export interface components {
             updated_values: components["schemas"]["UpdatedValue"][];
             /** Values */
             values: components["schemas"]["IngredientValue-Output"][];
+            /** Values In Use */
+            values_in_use: components["schemas"]["ValueInUse"][];
         };
         /** IngredientFields */
         IngredientFields: {
@@ -1264,6 +1580,51 @@ export interface components {
             name: string;
             /** Tag Ids */
             tag_ids: number[];
+        };
+        /**
+         * IngredientProduct
+         * @description A product the user accepted for an ingredient, or one suggested for it.
+         */
+        IngredientProduct: {
+            /**
+             * Availability
+             * @enum {string}
+             */
+            availability: "available" | "available_later" | "sold_out";
+            /** Brand */
+            brand: string;
+            conversion: components["schemas"]["ProductConversion"] | null;
+            /** Fetched At */
+            fetched_at: string | null;
+            /** Is Default */
+            is_default: boolean;
+            /** Name */
+            name: string;
+            /** Pack Amount */
+            pack_amount: string | null;
+            /** Pack Text */
+            pack_text: string;
+            /** Pack Unit */
+            pack_unit: string | null;
+            /** Price */
+            price: string;
+            /** Product Id */
+            product_id: number;
+            /** Removed At */
+            removed_at: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "suggested" | "accepted";
+            /** Store Id */
+            store_id: string;
+            /** Unit Price */
+            unit_price: string | null;
+            /** Unit Price Unit */
+            unit_price_unit: string | null;
+            /** Url */
+            url: string;
         };
         /**
          * IngredientSource
@@ -1372,6 +1733,11 @@ export interface components {
             source: "ai" | "user";
             /** Unit */
             unit: string;
+        };
+        /** NoProduct */
+        NoProduct: {
+            /** No Product Needed */
+            no_product_needed: boolean;
         };
         /** Plan */
         Plan: {
@@ -1551,6 +1917,132 @@ export interface components {
             /** Value */
             value: string;
         };
+        /** ProductChange */
+        ProductChange: {
+            conversion?: components["schemas"]["ConversionFields"] | null;
+            /** Ingredient Unit */
+            ingredient_unit?: string | null;
+            /**
+             * Make Default
+             * @default false
+             */
+            make_default: boolean;
+        };
+        /**
+         * ProductConversion
+         * @description "1 `unit` = `factor` of the ingredient's own unit", for one product.
+         */
+        ProductConversion: {
+            /** Factor */
+            factor: string;
+            /** Unit */
+            unit: string;
+        };
+        /**
+         * ProductHit
+         * @description A product as the store's search gives it. The texts are the store's,
+         *     never HTML. Prices are in kr.
+         */
+        ProductHit: {
+            /**
+             * Availability
+             * @enum {string}
+             */
+            availability: "available" | "available_later" | "sold_out";
+            /** Brand */
+            brand: string;
+            /** Name */
+            name: string;
+            /** Pack Amount */
+            pack_amount: string | null;
+            /** Pack Text */
+            pack_text: string;
+            /** Pack Unit */
+            pack_unit: string | null;
+            /** Price */
+            price: string;
+            /** Store Id */
+            store_id: string;
+            /** Unit Price */
+            unit_price: string | null;
+            /** Unit Price Unit */
+            unit_price_unit: string | null;
+            /** Url */
+            url: string;
+        };
+        /**
+         * ProductHitFields
+         * @description A hit as the search answered it, sent back to accept it.
+         */
+        ProductHitFields: {
+            /**
+             * Availability
+             * @enum {string}
+             */
+            availability: "available" | "available_later" | "sold_out";
+            /** Brand */
+            brand: string;
+            /** Name */
+            name: string;
+            /** Pack Amount */
+            pack_amount: number | string | null;
+            /** Pack Text */
+            pack_text: string;
+            /** Pack Unit */
+            pack_unit: string | null;
+            /** Price */
+            price: number | string;
+            /** Store Id */
+            store_id: string;
+            /** Unit Price */
+            unit_price: number | string | null;
+            /** Unit Price Unit */
+            unit_price_unit: string | null;
+            /** Url */
+            url: string;
+        };
+        /**
+         * ProductReview
+         * @description The lists are by name.
+         */
+        ProductReview: {
+            accepted: components["schemas"]["AcceptedProducts"];
+            counts: components["schemas"]["ReviewCounts"];
+            /** No Product */
+            no_product: components["schemas"]["ReviewIngredient"][];
+            /** Sold Out */
+            sold_out: components["schemas"]["ReviewIngredient"][];
+            /** To Replace */
+            to_replace: components["schemas"]["ReviewIngredient"][];
+            /** To Review */
+            to_review: components["schemas"]["ReviewIngredient"][];
+            /** Without Match */
+            without_match: components["schemas"]["ReviewIngredient"][];
+        };
+        /**
+         * ProductsRefreshed
+         * @description What one call did. The run is over when nothing remains, or when
+         *     `stopped` says why it must end; what was done is kept.
+         */
+        ProductsRefreshed: {
+            /**
+             * Cutoff
+             * Format: date-time
+             */
+            cutoff: string;
+            /** Done */
+            done: number;
+            /** Failed */
+            failed: number[];
+            /** Remaining */
+            remaining: number;
+            /** Rematch */
+            rematch: number[];
+            /** Removed */
+            removed: number;
+            /** Stopped */
+            stopped: ("unreachable" | "blocked" | "unreadable") | null;
+        };
         /** Recipe */
         Recipe: {
             /** Derived Tag Ids */
@@ -1687,10 +2179,32 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** RefreshProducts */
+        RefreshProducts: {
+            /** Cutoff */
+            cutoff?: string | null;
+            /**
+             * Force
+             * @default false
+             */
+            force: boolean;
+            /**
+             * Skip
+             * @default []
+             */
+            skip: number[];
+        };
+        /** RejectProducts */
+        RejectProducts: {
+            /** Product Ids */
+            product_ids: number[];
+        };
         /** ResultAttribute */
         ResultAttribute: {
             /** Decimals */
             decimals: number;
+            /** Is Price */
+            is_price: boolean;
             /** Name */
             name: string;
             /** Unit */
@@ -1720,15 +2234,39 @@ export interface components {
         };
         /**
          * ResultItem
-         * @description An ingredient scaled to the meal's portion, in its unit.
+         * @description An ingredient scaled to the meal's portion, in its unit. `product` is
+         *     the name of the product it was, None without one. A plan from before
+         *     products has neither `product` nor `marks` on any item.
          */
         ResultItem: {
             /** Amount */
             amount: string;
             /** Ingredient */
             ingredient: string;
+            /** Marks */
+            marks: components["schemas"]["ResultMark"][];
+            /** Product */
+            product: string | null;
             /** Unit */
             unit: string;
+        };
+        /**
+         * ResultMark
+         * @description A value of an item that did not come from a product when the plan was
+         *     made: generic, with what it added to the meal (to 6 decimals), or missing,
+         *     with None, which counted as 0. `attribute` is an index into the plan's
+         *     `attributes`.
+         */
+        ResultMark: {
+            /** Attribute */
+            attribute: number;
+            /** Contribution */
+            contribution: string | null;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "generic" | "missing";
         };
         /**
          * ResultMeal
@@ -1774,6 +2312,47 @@ export interface components {
              * @enum {string}
              */
             side: "below" | "above";
+        };
+        /**
+         * ReviewCounts
+         * @description Every ingredient is in one of these.
+         */
+        ReviewCounts: {
+            /** Done */
+            done: number;
+            /** Never Searched */
+            never_searched: number;
+            /** To Review */
+            to_review: number;
+            /** Without Match */
+            without_match: number;
+        };
+        /**
+         * ReviewIngredient
+         * @description What an ingredient's own answer says that choosing a product takes.
+         */
+        ReviewIngredient: {
+            /** Conversions */
+            conversions: components["schemas"]["ProductConversion"][];
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** No Product Needed */
+            no_product_needed: boolean;
+            /** Products */
+            products: components["schemas"]["IngredientProduct"][];
+            /** Products Searched */
+            products_searched: boolean;
+            /** Rejected Product Ids */
+            rejected_product_ids: number[];
+            /**
+             * Review Group
+             * @enum {string}
+             */
+            review_group: "to_review" | "without_match" | "never_searched" | "done";
+            /** Unit */
+            unit: string;
         };
         /** Section */
         "Section-Input": {
@@ -1850,6 +2429,27 @@ export interface components {
              * @enum {string}
              */
             answer: "accept" | "keep";
+        };
+        /** SuggestProducts */
+        SuggestProducts: {
+            /** Phrase */
+            phrase: string;
+        };
+        /** SuggestedProducts */
+        SuggestedProducts: {
+            /** Hits */
+            hits: components["schemas"]["ProductHit"][];
+            ingredient: components["schemas"]["Ingredient"];
+            /** Ranked */
+            ranked: boolean;
+            /** Reason */
+            reason: ("ai_not_configured" | "ai_limit" | "ai_failed") | null;
+        };
+        /** Suggestion */
+        Suggestion: {
+            conversion?: components["schemas"]["ConversionFields"] | null;
+            /** Product Id */
+            product_id: number;
         };
         /**
          * SwitchRule
@@ -1961,8 +2561,51 @@ export interface components {
         Total: {
             /** Attribute Id */
             attribute_id: number;
+            /** Generic */
+            generic: string;
+            /** Generic Ingredient Ids */
+            generic_ingredient_ids: number[];
+            /** Missing Ingredient Ids */
+            missing_ingredient_ids: number[];
             /** Value */
             value: string;
+        };
+        /**
+         * UndoAccept
+         * @description Undo an Accept: one product, as it was before.
+         */
+        UndoAccept: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            answer: "accept";
+            conversion?: components["schemas"]["ConversionFields"] | null;
+            /** Default Product Id */
+            default_product_id?: number | null;
+            /** Ingredient Unit */
+            ingredient_unit: string;
+            /** Product Id */
+            product_id: number;
+            /** Searched */
+            searched: boolean;
+            /** Was */
+            was: ("suggested" | "rejected") | null;
+        };
+        /**
+         * UndoNone
+         * @description Undo a None of these: the suggestions it rejected, as they were.
+         */
+        UndoNone: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            answer: "none";
+            /** Ingredient Unit */
+            ingredient_unit: string;
+            /** Suggestions */
+            suggestions: components["schemas"]["Suggestion"][];
         };
         /** UnitCatalogue */
         UnitCatalogue: {
@@ -2000,12 +2643,16 @@ export interface components {
             kind?: string | null;
             /** Lines */
             lines?: number | null;
+            /** Match Conversions */
+            match_conversions?: number | null;
             /** Msg */
             msg: string;
             /** Name */
             name?: string | null;
             /** Number */
             number?: string | null;
+            /** Product */
+            product?: string | null;
             /** Source */
             source?: string | null;
             /**
@@ -2015,6 +2662,24 @@ export interface components {
             type: "conversion_needs_decimals" | "conversion_too_large" | "conversion_rounds_to_zero" | "unit_not_for_ingredient" | "unit_not_for_source" | "unit_mismatch" | "unit_has_dependents" | "conversion_for_new_unit";
             /** Unit */
             unit?: string | null;
+        };
+        /**
+         * Unpriced
+         * @description The name of the attribute a store's price fills, and the ingredients
+         *     without a value for it, by name.
+         */
+        Unpriced: {
+            /** Attribute */
+            attribute: string;
+            /** Ingredients */
+            ingredients: components["schemas"]["UnpricedIngredient"][];
+        };
+        /** UnpricedIngredient */
+        UnpricedIngredient: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
         };
         /**
          * UpdatedValue
@@ -2041,6 +2706,35 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /** ValueInUse */
+        ValueInUse: {
+            /** Attribute Id */
+            attribute_id: number;
+            /** Den */
+            den: string | null;
+            /** Num */
+            num: string | null;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "product" | "generic" | "missing";
+            problem: components["schemas"]["ValueProblem"] | null;
+            /** Value */
+            value: string | null;
+        };
+        /**
+         * ValueProblem
+         * @description Why the default product's value can't be used: nothing converts
+         *     `from_unit` to `to_unit`. An empty `from_unit`: the product has a price,
+         *     but no unit it is for could be read.
+         */
+        ValueProblem: {
+            /** From Unit */
+            from_unit: string;
+            /** To Unit */
+            to_unit: string;
         };
     };
     responses: never;
@@ -2879,6 +3573,354 @@ export interface operations {
             };
         };
     };
+    set_no_product_api_ingredients__ingredient_id__no_product_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ingredient_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoProduct"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ingredient"];
+                };
+            };
+            /** @description No such ingredient */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_product_api_ingredients__ingredient_id__products_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ingredient_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptProduct"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ingredient"];
+                };
+            };
+            /** @description No such ingredient, or no such accepted product of it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The conversion was typed for another unit of the ingredient */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"];
+                };
+            };
+            /** @description Neither or both of the product and the hit, a product without a match, a hit that is not the store's, or a unit that can't have a conversion */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"];
+                };
+            };
+            /** @description Mathem is off: the server has no contact to give it */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"];
+                };
+            };
+        };
+    };
+    reject_products_api_ingredients__ingredient_id__products_reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ingredient_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectProducts"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ingredient"];
+                };
+            };
+            /** @description No such ingredient */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reopen_products_api_ingredients__ingredient_id__products_reopen_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ingredient_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UndoNone"] | components["schemas"]["UndoAccept"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ingredient"];
+                };
+            };
+            /** @description No such ingredient */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suggest_products_api_ingredients__ingredient_id__products_suggest_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ingredient_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuggestProducts"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestedProducts"];
+                };
+            };
+            /** @description No such ingredient, or no such accepted product of it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Another run is asking the store */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The store can't be reached, refuses the app, or can't be read */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"];
+                };
+            };
+            /** @description Mathem is off: the server has no contact to give it */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"];
+                };
+            };
+        };
+    };
+    change_product_api_ingredients__ingredient_id__products__product_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ingredient_id: number;
+                product_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ingredient"];
+                };
+            };
+            /** @description No such ingredient, or no such accepted product of it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The conversion was typed for another unit of the ingredient */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"];
+                };
+            };
+            /** @description A unit that can't have a conversion */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"];
+                };
+            };
+        };
+    };
+    remove_product_api_ingredients__ingredient_id__products__product_id__delete: {
+        parameters: {
+            query?: {
+                new_default?: number | "none" | null;
+            };
+            header?: never;
+            path: {
+                ingredient_id: number;
+                product_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ingredient"];
+                };
+            };
+            /** @description No such ingredient, or no such accepted product of it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The new default is missing, or is not another accepted product */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"];
+                };
+            };
+        };
+    };
     list_recipe_uses_api_ingredients__ingredient_id__recipes_get: {
         parameters: {
             query?: never;
@@ -3467,6 +4509,26 @@ export interface operations {
             };
         };
     };
+    unpriced_api_plan_unpriced_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Unpriced"] | null;
+                };
+            };
+        };
+    };
     get_preferences_api_preferences_get: {
         parameters: {
             query?: never;
@@ -3515,6 +4577,177 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    find_products_api_products_find_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FindProducts"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FoundProducts"];
+                };
+            };
+            /** @description Another run is asking the store */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description No AI key is set, or Mathem is off */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"];
+                };
+            };
+        };
+    };
+    refresh_products_api_products_refresh_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefreshProducts"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductsRefreshed"];
+                };
+            };
+            /** @description Another run is searching for products or refreshing them */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Mathem is off: the server has no contact to give it */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"];
+                };
+            };
+        };
+    };
+    product_review_page_api_products_review_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductReview"];
+                };
+            };
+        };
+    };
+    search_products_api_products_search_get: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductHit"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The store can't be reached, refuses the app, or can't be read */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"];
+                };
+            };
+            /** @description Mathem is off: the server has no contact to give it */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"];
+                };
             };
         };
     };

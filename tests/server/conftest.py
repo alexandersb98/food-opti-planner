@@ -5,14 +5,16 @@ import json
 import os
 from contextlib import contextmanager
 from dataclasses import replace
+from decimal import Decimal
 from pathlib import Path
 
 import httpx
 import pytest
 from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, select, text
 
+from server import models
 from server.app import create_app
 from server.settings import Settings
 
@@ -65,18 +67,22 @@ def web_dist(tmp_path):
 
 @contextmanager
 def logged_in_client(
-    database_url, web_dist, *, log_in=True, ai_transport=None, page_transport=None, page_resolver=None, **settings
+    database_url, web_dist, *, log_in=True, ai_transport=None, page_transport=None, page_resolver=None, store=None,
+    **settings,
 ):
     """A client of a fresh app on `database_url`, logged in unless `log_in` is
     false. `settings` override the test settings; `ai_transport` is the AI
     transport the app uses (it closes it at shutdown); `page_transport` and
-    `page_resolver` are the page fetcher's. HTTPS, because the
+    `page_resolver` are the page fetcher's; `store` takes the place of the one
+    the settings would give (`store_fake=True` still makes its data source).
+    HTTPS, because the
     session cookie is Secure."""
     app = create_app(
         settings_with(database_url=database_url, web_dist=web_dist, **settings),
         ai_transport=ai_transport,
         page_transport=page_transport,
         page_resolver=page_resolver,
+        store=store,
     )
     with TestClient(app, base_url="https://testserver") as client:
         if log_in:
@@ -144,6 +150,33 @@ def ai_client(database_url, web_dist):
     """A logged-in client of an app whose AI is the fake provider."""
     with logged_in_client(database_url, web_dist, ai_provider="fake") as client:
         yield client
+
+
+@pytest.fixture
+def store_client(database_url, web_dist, data_sources_dir):
+    """A logged-in client of an app with the TEST source and the fake store,
+    so with Mathem's data source and the Cost attribute."""
+    with logged_in_client(database_url, web_dist, data_sources_dir=data_sources_dir, store_fake=True) as client:
+        yield client
+
+
+def product_match(db, ingredient_id, store_id="1", *, status="accepted", conversion=None, **fields):
+    """Add a match of the ingredient with the store product of this id, made
+    if it is not there. `conversion` is (unit, factor)."""
+    product = db.scalar(select(models.Product).where(models.Product.store_id == store_id))
+    if product is None:
+        product = models.Product(
+            store="mathem", store_id=store_id, name=f"TEST Product {store_id}", price=Decimal("4"),
+            availability="available", url=f"https://store.invalid/products/{store_id}/",
+        )
+    unit, factor = conversion or (None, None)
+    match = models.ProductMatch(
+        ingredient_id=ingredient_id, product=product, status=status,
+        conversion_unit=unit, conversion_factor=None if factor is None else Decimal(factor), **fields,
+    )
+    db.add(match)
+    db.commit()
+    return match
 
 
 @pytest.fixture

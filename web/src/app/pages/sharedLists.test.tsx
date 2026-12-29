@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
-import { attribute, ingredient, lines, recipe, tag } from '../../test-data'
+import { attribute, ingredient, lines, recipe, tag, total } from '../../test-data'
 import { fakeServer, mountApp, unitRoutes, type FakeReply } from '../test-app'
 
 // The shared lists through the app: a page opened after another reuses the
@@ -11,7 +11,7 @@ const energy = attribute({ id: 1, name: 'Energy', unit: 'kcal' })
 const fibre = attribute({ id: 3, name: 'Fibre', unit: 'g', decimals: 3 })
 const vegan = tag({ id: 1, name: 'vegan' })
 const oats = ingredient({ id: 1, name: 'Oats', values: [{ attribute_id: 3, value: '10' }] })
-const porridge = recipe({ id: 1, name: 'Porridge', sections: lines([1, '100']), totals: [{ attribute_id: 3, value: '10' }] })
+const porridge = recipe({ id: 1, name: 'Porridge', sections: lines([1, '100']), totals: [total({ attribute_id: 3, value: '10' })] })
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -61,5 +61,5 @@ test('the lists are reused from page to page, and fetched afresh after a change'
   expect(await screen.findByText('Loading…')).toBeDefined()
   expect(screen.queryByRole('heading', { level: 1, name: 'Porridge' })).toBeNull()
   act(() => waiting.splice(0).forEach((answer) => answer()))
-  expect((await screen.findByRole('rowheader', { name: 'Fibre' })).nextElementSibling?.textContent).toBe('10 g')
+  expect((await screen.findByRole('rowheader', { name: 'Fibre' })).nextElementSibling?.textContent).toMatch(/^10 g · all generic/)
 })

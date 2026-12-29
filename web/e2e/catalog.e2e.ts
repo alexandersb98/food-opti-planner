@@ -20,6 +20,12 @@ import { expect, test, type Page } from '@playwright/test'
 // errors, the review of a draft (a new ingredient made on the spot, a factor
 // accepted, a line skipped), the saved recipe and the conversion it made, and
 // leaving an unsaved draft.
+//
+// Then a second, short flow for store products, with the server's invented
+// store (STORE_FAKE=true): find products, accept two (one with the conversion
+// the AI suggests), a recipe's cost with its marks, a plan with a cost goal and
+// the products' names on The Menu. It makes its own ingredients and recipe, and
+// is skipped when the server has no store; in CI it has to run.
 
 const password = process.env.E2E_PASSWORD
 if (!password) throw new Error('Set E2E_PASSWORD to the login password')
@@ -86,12 +92,16 @@ async function editRecipe(page: Page, name: string) {
   await expect(page.getByRole('button', { name: 'Save' })).toBeVisible()
 }
 
-test('log in, build a catalogue and a recipe, compose a week, map a source and import a recipe', async ({ page }) => {
+async function logIn(page: Page) {
   await page.goto('/')
   await expect(page).toHaveURL(/\/login/)
-  await page.getByLabel('Password').fill(password)
+  await page.getByLabel('Password').fill(password!)
   await page.getByRole('button', { name: 'Log in' }).click()
   await expect(title(page)).toHaveText('Today')
+}
+
+test('log in, build a catalogue and a recipe, compose a week, map a source and import a recipe', async ({ page }) => {
+  await logIn(page)
   await expect(page.getByText('Nothing is planned for today.')).toBeVisible()
   // the page is short, but its foot (turn links and page number) is still at the bottom
   const spaceBelowFoot = await page.getByRole('main').evaluate((main) => {
@@ -209,14 +219,16 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   await page.getByRole('textbox', { name: 'Name' }).fill('Porridge')
   await addLine(page, 'Oats')
   await page.getByRole('textbox', { name: 'Amount of Oats' }).fill('60')
-  const perPortion = page.getByRole('table', { name: 'Per portion' }).getByRole('row')
-  await expect(perPortion).toHaveText(['Energy233 kcal'])
+  // Energy's row: with the store on (STORE_FAKE) there is one for Cost too.
+  const perPortion = page.getByRole('table', { name: 'Per portion' }).getByRole('row', { name: /^Energy/ })
+  // No products: all of it is marked as the ingredients' own values.
+  await expect(perPortion).toHaveText([/^Energy233 kcal · all generic/])
   const vegan = page.getByRole('group', { name: 'Tags' }).getByRole('button', { name: /^vegan/ })
   await expect(vegan).toHaveAttribute('aria-pressed', 'true')
   await expect(vegan).toBeDisabled()
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(title(page)).toHaveText('Porridge')
-  await expect(page.getByRole('table', { name: 'Per portion' }).getByRole('row')).toHaveText(['Energy233 kcal'])
+  await expect(perPortion).toHaveText([/^Energy233 kcal/])
   await openPage(page, 'The recipe index')
   await expect(recipeEntries(page)).toHaveText(['Porridge'])
   await expect(page.getByRole('group', { name: 'Narrow by tag' }).getByRole('button')).toHaveText(['vegan'])
@@ -247,7 +259,7 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   await expect(page.getByRole('textbox', { name: 'Value basis' })).toHaveValue('0.1')
   await expect(page.getByRole('textbox', { name: 'Energy' })).toHaveValue('389')
   await openRecipe(page, 'Porridge')
-  await expect(page.getByRole('table', { name: 'Per portion' }).getByRole('row')).toHaveText(['Energy233 kcal'])
+  await expect(perPortion).toHaveText([/^Energy233 kcal/])
   await editRecipe(page, 'Porridge')
   await expect(page.getByRole('textbox', { name: 'Amount of Oats' })).toHaveValue('0.06')
 
@@ -256,13 +268,13 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   // three are saved, not just shown.
   const amounts = page.getByRole('textbox', { name: 'Amount of Oats' })
   await page.getByRole('textbox', { name: 'Serves' }).fill('2')
-  await expect(perPortion).toHaveText(['Energy117 kcal'])
+  await expect(perPortion).toHaveText([/^Energy117 kcal/])
   await page.getByRole('textbox', { name: 'Instructions' }).fill('Simmer the oats.')
   await page.getByRole('textbox', { name: 'Source' }).fill('https://example.com/porridge')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('button', { name: 'Edit Porridge' })).toBeVisible()
   await page.reload()
-  await expect(perPortion).toHaveText(['Energy117 kcal'])
+  await expect(perPortion).toHaveText([/^Energy117 kcal/])
   await expect(page.getByRole('region', { name: 'Method' })).toContainText('Simmer the oats.')
   await expect(page.getByRole('link', { name: /^example\.com\/porridge/ })).toHaveAttribute('href', 'https://example.com/porridge')
   await editRecipe(page, 'Porridge')
@@ -279,11 +291,11 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   // typed at once, while the picker still slides away: the amount has the focus already
   await page.keyboard.type('0.01')
   await expect(amounts.nth(1)).toHaveValue('0.01')
-  await expect(perPortion).toHaveText(['Energy136 kcal'])
+  await expect(perPortion).toHaveText([/^Energy136 kcal/])
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('button', { name: 'Edit Porridge' })).toBeVisible()
   await page.reload()
-  await expect(perPortion).toHaveText(['Energy136 kcal'])
+  await expect(perPortion).toHaveText([/^Energy136 kcal/])
   await editRecipe(page, 'Porridge')
   await expect(page.getByRole('textbox', { name: 'Name of section 2' })).toHaveValue('Topping')
   await expect(amounts).toHaveCount(2)
@@ -307,7 +319,7 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   await page.getByRole('textbox', { name: 'Source' }).fill('')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('button', { name: 'Edit Porridge' })).toBeVisible()
-  await expect(perPortion).toHaveText(['Energy233 kcal'])
+  await expect(perPortion).toHaveText([/^Energy233 kcal/])
 
   // Conversions and line units. Oats is in kg now (the unit change above): "1 dl
   // = 0.04 kg" is added on its page, and a second one for dl is refused. A
@@ -339,10 +351,10 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   await expect(secondUnit.getByRole('option', { name: 'oz (ounce)' })).toBeAttached()
   await expect(secondUnit.getByRole('option', { name: 'msk (tablespoon)' })).toBeAttached()
   await secondUnit.selectOption({ label: 'dl = 0.04 kg' })
-  await expect(perPortion).toHaveText(['Energy389 kcal'])
+  await expect(perPortion).toHaveText([/^Energy389 kcal/])
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('button', { name: 'Edit Porridge' })).toBeVisible()
-  await expect(perPortion).toHaveText(['Energy389 kcal'])
+  await expect(perPortion).toHaveText([/^Energy389 kcal/])
 
   // The conversion is used now: it says so and can't be deleted. A change of
   // category is refused while it and the dl line exist, the form staying
@@ -374,11 +386,11 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   await expect(amounts.nth(0)).toHaveValue('60')
   await expect(amounts.nth(1)).toHaveValue('1')
   await expect(secondUnit).toHaveValue(/dl/)
-  await expect(perPortion).toHaveText(['Energy389 kcal'])
+  await expect(perPortion).toHaveText([/^Energy389 kcal/])
   await page.getByRole('button', { name: 'Remove Oats' }).nth(1).click()
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByRole('button', { name: 'Edit Porridge' })).toBeVisible()
-  await expect(perPortion).toHaveText(['Energy233 kcal'])
+  await expect(perPortion).toHaveText([/^Energy233 kcal/])
   await openPage(page, 'Ingredients')
   await page.getByRole('link', { name: /^Oats/ }).click()
   await page.getByRole('button', { name: 'Delete the conversion for dl' }).click()
@@ -485,7 +497,7 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   await expect(page.getByText('Match, convert or skip every line to save.')).toHaveCount(0)
   await save.click()
   await expect(title(page)).toHaveText('Imported porridge')
-  await expect(perPortion).toHaveText(['Energy226 kcal'])
+  await expect(perPortion).toHaveText([/^Energy226 kcal/])
 
   // The review's conversion was saved with the recipe, marked as the AI's,
   // and is in use. Editing its number saves it as the owner's (no mark) and
@@ -502,7 +514,7 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   await expect(conversionsRegion).toContainText('1 dl = 55 g')
   await expect(conversionsRegion).not.toContainText('Suggested by AI')
   await openRecipe(page, 'Imported porridge')
-  await expect(perPortion).toHaveText(['Energy229 kcal'])
+  await expect(perPortion).toHaveText([/^Energy229 kcal/])
 
   // Clean up so the steps after this are unchanged: the imported recipe,
   // Milk's conversion and Milk are deleted; Porridge is the only recipe again.
@@ -570,10 +582,9 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   const goals = page.getByRole('region', { name: 'The goals' })
   await goals.getByRole('button', { name: 'Add goal' }).click()
   const goalSheet = page.getByRole('dialog', { name: 'Add goal' })
-  await expect(goalSheet.getByRole('group', { name: 'What to track' }).getByRole('button', { name: 'Energy' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  )
+  const energy = goalSheet.getByRole('group', { name: 'What to track' }).getByRole('button', { name: 'Energy' })
+  await energy.click()
+  await expect(energy).toHaveAttribute('aria-pressed', 'true')
   await goalSheet.getByRole('textbox', { name: 'Min (kcal)' }).fill('100')
   await goalSheet.getByRole('button', { name: 'Each day' }).click()
   await goalSheet.getByRole('button', { name: 'Must', exact: true }).click()
@@ -635,6 +646,7 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   // composes the plan.
   await openStep(page, 'Goals', 'What should the week achieve?')
   await goals.getByRole('button', { name: 'Add goal' }).click()
+  await energy.click()
   await goalSheet.getByRole('textbox', { name: 'Max (kcal)' }).fill('10')
   await goalSheet.getByRole('button', { name: 'Each day' }).click()
   await goalSheet.getByRole('button', { name: 'Must', exact: true }).click()
@@ -784,8 +796,8 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   // Updated values: two ingredients from TEST Oats have no note. Mapping TEST
   // Protein afterwards (a new attribute, made from the column) gives them a
   // value they never had: the list counts them and filters them. Accept
-  // copies the number, Keep mine keeps the ingredient without it, as an
-  // explicit 0; neither note returns.
+  // copies the number, Keep mine keeps the ingredient without it;
+  // neither note returns.
   const updatedNote = page.getByRole('status', { name: 'Updated values available' })
   for (const name of ['Linked A', 'Linked B']) {
     await addFromSource()
@@ -821,12 +833,12 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   await entry('Linked B').click()
   await updatedNote.getByRole('button', { name: 'Keep mine' }).click()
   await expect(updatedNote).toHaveCount(0)
-  await expect(page.getByRole('textbox', { name: 'Protein' })).toHaveValue('0')
+  await expect(page.getByRole('textbox', { name: 'Protein' })).toHaveValue('')
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(title(page)).toHaveText('Ingredients')
   await entry('Linked B').click()
   await page.reload()
-  await expect(page.getByRole('textbox', { name: 'Protein' })).toHaveValue('0')
+  await expect(page.getByRole('textbox', { name: 'Protein' })).toHaveValue('')
   await expect(updatedNote).toHaveCount(0)
   await page.getByRole('link', { name: 'Back to Ingredients' }).click()
   await expect(page.getByRole('button', { name: /Only with updated values/ })).toHaveCount(0)
@@ -872,5 +884,107 @@ test('log in, build a catalogue and a recipe, compose a week, map a source and i
   await expect(filterSheet).toContainText('1 of 1 recipe can be used')
 
   // Designed at phone width: nothing scrolls sideways.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false)
+})
+
+/** What the store products flow starts from, made through the API: four
+ * ingredients in g, a recipe of them for one portion, and a plan of one meal
+ * that can use only that recipe. */
+async function makeOmelette(page: Page) {
+  const call = async <T>(method: 'GET' | 'POST' | 'PUT', path: string, data?: object): Promise<T> => {
+    const response = await page.request.fetch(path, { method, data })
+    expect(response.ok(), `${method} ${path}: ${response.status()}`).toBe(true)
+    return (await response.json()) as T
+  }
+  const attributes = await call<{ id: number; is_price: boolean }[]>('GET', '/api/attributes')
+  const cost = attributes.find((attribute) => attribute.is_price)!
+  const { id: tag } = await call<{ id: number }>('POST', '/api/tags', { name: 'e2e omelette', derive: 'any' })
+  const items: object[] = []
+  // The fake store has eggs and onions, but no olive oil, which has a cost of
+  // its own (10 kr per 100 g), and no thyme.
+  for (const [name, amount, own] of [
+    ['Eggs', '120', null],
+    ['Yellow onion', '100', null],
+    ['Olive oil', '10', '10'],
+    ['Thyme', '1', null],
+  ] as const) {
+    const values = own === null ? [] : [{ attribute_id: cost.id, value: own }]
+    const { id } = await call<{ id: number }>('POST', '/api/ingredients', { name, unit: 'g', basis: '100', values, tag_ids: [] })
+    items.push({ ingredient_id: id, amount, unit: 'g', original_text: '' })
+  }
+  await call('POST', '/api/recipes', {
+    name: 'Onion omelette', servings: 1, sections: [{ name: '', items }], instructions: '', source_url: '', extra_tag_ids: [tag],
+    min_multiplier: '1', max_multiplier: '1', step: null, hard_max_multiplier: null, serving_cap_weight: '1',
+  })
+  const plan = await call<object>('GET', '/api/plan')
+  await call('PUT', '/api/plan', {
+    ...plan, days: 1, meals: [{ name: 'Dinner' }], skips: [], minimums: [], goals: [], tag_filters: [{ tag_id: tag, mode: 'only' }],
+  })
+}
+
+test('find products, accept two, see what a recipe costs and compose with a cost goal', async ({ page }) => {
+  const health = (await (await page.request.get('/api/health')).json()) as Record<string, boolean>
+  const isReady = health.store_configured && health.ai_configured
+  if (process.env.CI) expect(isReady, 'the server in CI has the fake store and the fake AI').toBe(true)
+  test.skip(!isReady, 'needs a server started with STORE_FAKE=true and AI_PROVIDER=fake')
+  await logIn(page)
+  await makeOmelette(page)
+  await page.reload()
+
+  // Find products searches for what was never searched for. The suggestions
+  // turn up below, the first of them chosen.
+  await openPage(page, 'Products')
+  await page.getByRole('button', { name: 'Find products' }).click()
+  const found = (name: string) => page.getByRole('listitem').filter({ has: page.getByRole('heading', { name, exact: true }) })
+  await expect(found('Eggs')).toBeVisible({ timeout: 30_000 })
+  await expect(found('Thyme')).toBeVisible() // under Without a match
+  await expect(found('Eggs').getByRole('radio', { name: 'Fabel Ägg Frigående' })).toBeChecked()
+
+  // Eggs are sold by the piece, so the AI suggests what one weighs, and the
+  // row says what that makes of the price. Accept takes both.
+  await expect(found('Eggs').getByRole('checkbox', { name: '1 st = 50 g (suggested)' })).toBeChecked()
+  await expect(found('Eggs')).toContainText('1 st weighs 50 g, so 0.08 kr per g.')
+  for (const name of ['Eggs', 'Yellow onion']) {
+    await sent(page, 'POST', /^\/api\/ingredients\/\d+\/products$/, () =>
+      page.getByRole('button', { name: `Accept for ${name}`, exact: true }).click(),
+    )
+    await expect(found(name)).toContainText('Accepted')
+  }
+
+  // The recipe: 120 g of eggs at 0.08 kr and 100 g of onion at 4 kr for 200 g,
+  // 1 kr of oil by its own cost, and the thyme that nobody knows the price of.
+  await openRecipe(page, 'Onion omelette')
+  const cost = page.getByRole('table', { name: 'Per portion' }).getByRole('row', { name: /^Cost/ })
+  await expect(cost).toHaveText(/^Cost12\.6 kr · 1 kr generic \+ 1 unpriced/)
+  await cost.getByRole('button').click()
+  const behind = page.getByRole('dialog', { name: 'Cost: 12.6 kr' })
+  await expect(behind.getByRole('listitem')).toHaveText(['Thyme', 'Olive oil'])
+  await behind.getByRole('button', { name: 'Close' }).click()
+  await expect(behind).toBeHidden()
+
+  // A goal on the cost: the review names the ingredient without a price, and
+  // the week can be composed all the same.
+  await openStep(page, 'Goals', 'What should the week achieve?')
+  await page.getByRole('region', { name: 'The goals' }).getByRole('button', { name: 'Add goal' }).click()
+  const goalSheet = page.getByRole('dialog', { name: 'Add goal' })
+  await goalSheet.getByRole('group', { name: 'What to track' }).getByRole('button', { name: 'Cost' }).click()
+  await goalSheet.getByRole('textbox', { name: 'Max (kr)' }).fill('50')
+  await goalSheet.getByRole('button', { name: 'Each day' }).click()
+  await goalSheet.getByRole('button', { name: 'Add goal' }).click()
+  await expect(goalSheet).toBeHidden()
+  await page.getByRole('navigation', { name: 'Planning steps' }).getByRole('link', { name: 'Review', exact: true }).click()
+  await expect(page.getByText('1 ingredient the plan could use has no price, so Cost counts it as free.')).toBeVisible()
+  await expect(page.getByRole('main').getByRole('link', { name: 'Thyme' })).toBeVisible()
+  await page.getByRole('button', { name: 'Compose the week' }).click()
+
+  // The Menu: the day's cost with the same marks, and in the opened meal the
+  // product that each ingredient is.
+  const menu = page.getByRole('article', { name: 'The Menu' })
+  await expect(menu).toBeVisible({ timeout: 60_000 })
+  await expect(menu.getByRole('list', { name: 'Day totals' })).toContainText('Cost 12.6 kr · 1 kr generic + 1 unpriced')
+  await expect(page.getByRole('main')).toContainText('Every goal was met.')
+  await menu.getByRole('button', { name: /Dinner/ }).click()
+  await expect(menu.getByRole('listitem').filter({ hasText: /^Eggs/ })).toContainText('Fabel Ägg Frigående')
+  await expect(menu.getByRole('listitem').filter({ hasText: /^Yellow onion/ })).toContainText('Fabel Gul Lök')
   expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false)
 })

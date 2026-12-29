@@ -13,6 +13,7 @@ type Counts = components['schemas']['Counts']
 const counted: Partial<Record<PageId, keyof Counts>> = {
   recipes: 'recipes',
   ingredients: 'ingredients',
+  products: 'to_review',
   attributes: 'attributes',
   tags: 'tags',
 }

@@ -2,19 +2,19 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { PlanResult } from '../../../api/types'
 import { planResult, planSummary, resultGoal, resultMeal, resultMiss } from '../../../test-data'
-import { fakeServer, mountApp, type FakeServer } from '../../test-app'
+import { fakeServer, mountApp, printedTotal, type FakeServer } from '../../test-app'
 
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
-const energy = { name: 'Energy', unit: 'kcal', decimals: 0 }
-const protein = { name: 'Protein', unit: 'g', decimals: 1 }
-const fat = { name: 'Fat', unit: 'g', decimals: 0 }
-const carbs = { name: 'Carbs', unit: 'g', decimals: 0 }
-const cost = { name: 'Cost', unit: 'kr', decimals: 0 }
-const fibre = { name: 'Fibre', unit: 'g', decimals: 0 }
+const energy = { name: 'Energy', unit: 'kcal', decimals: 0, is_price: false }
+const protein = { name: 'Protein', unit: 'g', decimals: 1, is_price: false }
+const fat = { name: 'Fat', unit: 'g', decimals: 0, is_price: false }
+const carbs = { name: 'Carbs', unit: 'g', decimals: 0, is_price: false }
+const cost = { name: 'Cost', unit: 'kr', decimals: 0, is_price: false }
+const fibre = { name: 'Fibre', unit: 'g', decimals: 0, is_price: false }
 
 /** A saved week from Mon 21 Sep 2026: Porridge for breakfast every day;
  * 13650 kcal in all, 1950 a day. */
@@ -80,6 +80,25 @@ test('the colophon says how the week turned out, with the first attribute as a p
   expect(within(colophon).queryByRole('list')).toBeNull()
 })
 
+/** The week with one breakfast a day, whose only item misses `missing` (attribute indexes). */
+function unknownWeek(missing: number[], fields: Partial<PlanResult>) {
+  const marks = missing.map((attribute) => ({ attribute, origin: 'missing' as const, contribution: null }))
+  const items = [{ ingredient: 'Oats', unit: 'g', amount: '80', product: null, marks }]
+  const meals = Array.from({ length: 7 }, () => [resultMeal({ name: 'Breakfast', planned: true, recipe: 'Porridge', portion: '1', totals: ['0', '0'], items })])
+  return week({ attributes: [{ ...cost, is_price: true }, protein], meals, ...fields })
+}
+
+test('the pull figure is the first attribute that something is known of', async () => {
+  const { colophon } = await mount(unknownWeek([0], { totals: ['0', '630'], averages: ['0', '90'] }))
+  expect(text(colophon.querySelector('.colophon-pull')!)).toBe('630gfor the week’s protein, about 90 g a day.')
+})
+
+test('with nothing known of any attribute there is no pull figure', async () => {
+  const { colophon } = await mount(unknownWeek([0, 1], { totals: ['0', '0'], averages: ['0', '0'] }))
+  expect(colophon.querySelector('.colophon-pull')).toBeNull()
+  expect(within(colophon).getAllByRole('cell').map(printedTotal)).toEqual(['1 unpriced', '1 unpriced', '1 missing', '1 missing'])
+})
+
 const proteinGoal = resultGoal({ name: 'Protein per day', attribute: 1, min: '12' })
 const proteinMiss = resultMiss({ goal: 0, day: 2, bound: '12', actual: '10', amount: '2', percent: '16.7' })
 
@@ -104,6 +123,33 @@ test('the totals table shows each attribute’s total and daily average, five ro
   const { colophon: five } = await mount(week())
   expect(rows(five)).toEqual(['Energy 13650 kcal 1950 kcal', 'Protein 10 g 10 g', 'Fat 11 g 11 g', 'Carbs 12 g 12 g', 'Cost 13 kr 13 kr'])
   expect(within(five).queryByRole('button', { name: /Show all/ })).toBeNull()
+})
+
+test('the totals and the averages have their marks: an ingredient once, its part each time', async () => {
+  const breakfast = resultMeal({
+    name: 'Breakfast',
+    planned: true,
+    recipe: 'Porridge',
+    portion: '1',
+    totals: ['1950', '5'],
+    items: [
+      { ingredient: 'Oats', unit: 'g', amount: '80', product: null, marks: [{ attribute: 0, origin: 'generic', contribution: '100.25' }, { attribute: 1, origin: 'missing', contribution: null }] },
+      { ingredient: 'Milk', unit: 'g', amount: '80', product: 'Fabel Mjölk 3%', marks: [] },
+    ],
+  })
+  const { user, colophon } = await mount(
+    week({
+      attributes: [energy, { ...cost, is_price: true }],
+      totals: ['13650', '35'],
+      averages: ['1950', '5'],
+      meals: Array.from({ length: 7 }, () => [breakfast]),
+    }),
+  )
+  const cells = within(colophon).getAllByRole('cell').map(printedTotal)
+  expect(cells).toEqual(['13650 kcal · 702 kcal generic', '1950 kcal · 100 kcal generic', '35 kr + 1 unpriced', '5 kr + 1 unpriced'])
+  await user.click(within(colophon).getByRole('button', { name: /behind Cost a day$/ }))
+  const sheet = await screen.findByRole('dialog', { name: 'Cost a day: 5 kr' })
+  expect(within(sheet).getAllByRole('listitem').map(text)).toEqual(['Oats'])
 })
 
 test('six attributes start collapsed, with Show all and Show fewer', async () => {

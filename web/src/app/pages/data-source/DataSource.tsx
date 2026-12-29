@@ -10,15 +10,16 @@ import { useRunningHead } from '../../shell/runningHead'
 import { attributesList } from '../../stores/sharedLists'
 import { buttonClass } from '../../ui/button/Button'
 import { LoadState } from '../../ui/loadState/LoadState'
+import { columnLabel } from './columnLabel'
 import { CreateAttribute } from './CreateAttribute'
 import { CREATE, NOT_MAPPED, SourceColumns } from './SourceColumns'
 import { SourceFacts } from './SourceFacts'
 import './data-source.css'
 
 /**
- * A data source (`/settings/data-sources/:key`, a lazy route): its version,
- * when it was imported, its attribution and colour, and its columns, each
- * with the attribute it feeds. A mapping is saved as soon as it is chosen;
+ * A data source (`/settings/data-sources/:key`, a lazy route): its version
+ * and when it was imported (not for a store), its attribution and colour, and
+ * its columns, each with the attribute it feeds. A mapping is saved as soon as it is chosen;
  * one the server refuses because the page was stale (the attribute is
  * mapped from another column, or the units no longer convert) reloads the
  * source first, then says why, so the row shows the truth.
@@ -81,11 +82,12 @@ export function DataSource() {
           const fresh = await reloadSource()
           const attribute = attributes.find((a) => a.id === attributeId)?.name ?? ''
           if (problem === 'unit_mismatch') {
-            message = t('dataSource.mismatchError', { column: column.name, attribute })
+            message = t('dataSource.mismatchError', { column: columnLabel(t, column, source.columns), attribute })
           } else {
             // Named from the reloaded source; if it can't say who, a plain failure.
-            const holder = (fresh ?? source).columns.find((c) => c.id !== column.id && c.attribute_id === attributeId)
-            message = holder ? t('dataSource.takenError', { attribute, column: holder.name }) : t('dataSource.mapFailed')
+            const now = (fresh ?? source).columns
+            const holder = now.find((c) => c.id !== column.id && c.attribute_id === attributeId)
+            message = holder ? t('dataSource.takenError', { attribute, column: columnLabel(t, holder, now) }) : t('dataSource.mapFailed')
           }
         } else {
           message = t('dataSource.mapFailed')

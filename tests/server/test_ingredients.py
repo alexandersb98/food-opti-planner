@@ -35,6 +35,15 @@ def test_a_created_ingredient_is_listed_with_its_values_tags_and_recipe_count(cl
         "source": None,
         "conversions": [],
         "updated_values": [],
+        "values_in_use": [
+            {"attribute_id": energy, "origin": "generic", "num": "389", "den": "100", "value": "389", "problem": None},
+            {"attribute_id": protein, "origin": "generic", "num": "169", "den": "1000", "value": "16.9", "problem": None},
+        ],
+        "products": [],
+        "rejected_product_ids": [],
+        "products_searched": False,
+        "no_product_needed": False,
+        "review_group": "never_searched",
     }
     assert client.get("/api/ingredients").json() == [created]
     assert client.get(f"/api/ingredients/{created['id']}").json() == created
@@ -59,6 +68,17 @@ def test_values_read_back_exactly_as_typed(client, catalog, typed, answered):
     created = create(client, values=[{"attribute_id": energy, "value": typed}])
     stored = client.get(f"/api/ingredients/{created['id']}").json()
     assert stored["values"][0]["value"] == answered
+
+
+def test_a_typed_0_is_answered_and_a_blank_is_left_out(client, catalog):
+    energy, protein = catalog.attribute(), catalog.attribute("Protein", "g", 1)
+    both = [{"attribute_id": energy, "value": "0"}, {"attribute_id": protein, "value": "5"}]
+    created = create(client, values=both)
+    assert created["values"] == both
+    saved = client.put(f"/api/ingredients/{created['id']}", json={**created, "values": both[:1]}).json()
+    assert saved["values"] == both[:1]
+    counts = {a["id"]: a["ingredient_count"] for a in client.get("/api/attributes").json()}
+    assert counts == {energy: 1, protein: 0}
 
 
 @pytest.mark.parametrize("typed", ["0.000001", "1", "2.5", "100", "999999999.999999"])
@@ -189,7 +209,11 @@ def test_update_changes_every_field(client, catalog):
     }
     response = client.put(f"/api/ingredients/{oats['id']}", json=changes)
     assert response.status_code == 200, response.text
-    assert response.json() == {**oats, **changes}
+    in_use = [
+        {"attribute_id": protein, "origin": "generic", "num": "63", "den": "10", "value": "6.3", "problem": None},
+        {"attribute_id": fat, "origin": "generic", "num": "24", "den": "5", "value": "4.8", "problem": None},
+    ]
+    assert response.json() == {**oats, **changes, "values_in_use": in_use}
     assert client.get("/api/ingredients").json() == [response.json()]
 
 
@@ -242,7 +266,7 @@ def test_counts_for_the_menu(client):
     assert client.get("/api/counts").json()["ingredients"] == 0
     create(client)
     create(client, name="Milk")
-    assert client.get("/api/counts").json() == {"recipes": 0, "ingredients": 2, "attributes": 0, "tags": 0}
+    assert client.get("/api/counts").json() == {"recipes": 0, "ingredients": 2, "attributes": 0, "tags": 0, "to_review": 0}
 
 
 UNIT_REFUSAL = {

@@ -31,7 +31,7 @@ ROUNDS_TO_ZERO = "conversion_rounds_to_zero"
 class Number:
     """One stored number in the unit that changes."""
 
-    kind: str  # "ingredient_value" | "source_value" | "goal" | "basis" | "recipe_amount" | "conversion"
+    kind: str  # "ingredient_value" | "source_value" | "goal" | "basis" | "recipe_amount" | "conversion" | "match_conversion"
     row_id: int  # counted once per (kind, row_id): a goal's bounds are one goal
     name: str  # for a refusal: the goal's, ingredient's or recipe's name
     field: str  # "value" | "source_value" | "min" | "max" | "zero_reference" | "basis" | "amount" | "factor"
@@ -70,6 +70,10 @@ class Refusal:
     # lines in other units depend on it: how many of each.
     conversions: int | None = None
     lines: int | None = None
+    # How many of its product matches have a conversion of their own; and the
+    # product, when one such conversion is what refuses.
+    match_conversions: int | None = None
+    product: str | None = None
 
 
 @dataclass
@@ -248,7 +252,10 @@ def attribute_converters(attribute: models.Attribute, decimals: int) -> list[Con
         rows = db.execute(
             select(models.IngredientValue, models.Ingredient.name)
             .join(models.Ingredient, models.Ingredient.id == models.IngredientValue.ingredient_id)
-            .where(models.IngredientValue.attribute_id == attribute.id)
+            .where(
+                models.IngredientValue.attribute_id == attribute.id,
+                models.IngredientValue.value.is_not(None),
+            )
             .order_by(models.IngredientValue.ingredient_id)
         )
 
@@ -323,14 +330,20 @@ def _plural(n: int, one: str, many: str) -> str:
     return f"{n} {one if n == 1 else many}"
 
 
+def _listed(parts: list[str]) -> str:
+    """"a", "a and b", "a, b and c"."""
+    return " and ".join(filter(None, (", ".join(parts[:-1]), parts[-1])))
+
+
 def ingredient_converters(ingredient: models.Ingredient, basis: Decimal, new_unit: str) -> list[Converter]:
     """The numbers stored in an ingredient's unit: its basis (the one the
     form sends, as `PUT` saves it), the amounts of the recipe lines in that
-    unit, and the factors of its stored conversions (a conversion's factor is
-    how many of the unit one of its unit makes). Lines in another unit and the
-    ingredient's values stay as they are. `new_unit` is the unit it changes
-    to, for the two refusals that are not about a number. The old unit is the
-    ingredient's now, before the save changes the row."""
+    unit, and the factors of its stored conversions and of its product matches'
+    own (a conversion's factor is how many of the unit one of its unit makes).
+    Lines in another unit and the ingredient's values stay as they are.
+    `new_unit` is the unit it changes to, for the two refusals that are not
+    about a number. The old unit is the ingredient's now, before the save
+    changes the row."""
     old = ingredient.unit
 
     def basis_number(db: Session) -> list[Number]:
@@ -367,6 +380,21 @@ def ingredient_converters(ingredient: models.Ingredient, basis: Decimal, new_uni
             for row in ingredient.conversions
         ]
 
+    # A rejected match never has a conversion (a constraint of the table).
+    matches = [m for m in ingredient.product_matches if m.conversion_unit is not None]
+
+    def match_numbers(db: Session) -> list[Number]:
+        def setter(row: models.ProductMatch):
+            return lambda converted: setattr(row, "conversion_factor", converted)
+
+        return [
+            Number(
+                "match_conversion", row.id, row.product.name, "factor", row.conversion_factor, setter(row),
+                positive=True,
+            )
+            for row in matches
+        ]
+
     def blocks(db: Session, kind: str) -> Refusal | None:
         if kind == "convert":
             # A conversion for the new unit would be one for the own unit.
@@ -377,25 +405,38 @@ def ingredient_converters(ingredient: models.Ingredient, basis: Decimal, new_uni
                         msg=f"{ingredient.name} has a conversion for {conversion.unit}. Delete it first.",
                         name=ingredient.name, unit=conversion.unit,
                     )
+            for match in matches:
+                if units.ratio(match.conversion_unit, new_unit) == 1:
+                    return Refusal(
+                        type="conversion_for_new_unit",
+                        msg=(
+                            f"{match.product.name}, a product of {ingredient.name}, has a conversion for "
+                            f"{match.conversion_unit}. Remove it first."
+                        ),
+                        name=ingredient.name, unit=match.conversion_unit, product=match.product.name,
+                    )
             return None
         # Another category or free text: only lines in the own unit keep their meaning.
         conversions = len(ingredient.conversions)
         lines = sum(1 for row, _ in db.execute(_recipe_lines(ingredient.id)) if row.unit != "")
-        if not conversions and not lines:
+        if not conversions and not lines and not matches:
             return None
         parts = []
         if conversions:
             parts.append(_plural(conversions, "conversion", "conversions"))
         if lines:
             parts.append(_plural(lines, "recipe line", "recipe lines") + " in another unit")
+        if matches:
+            parts.append(_plural(len(matches), "product conversion", "product conversions"))
         return Refusal(
             type="unit_has_dependents",
-            msg=f"{ingredient.name} has {' and '.join(parts)}, so its unit can't change to {new_unit}.",
-            name=ingredient.name, conversions=conversions, lines=lines,
+            msg=f"{ingredient.name} has {_listed(parts)}, so its unit can't change to {new_unit}.",
+            name=ingredient.name, conversions=conversions, lines=lines, match_conversions=len(matches),
         )
 
     return [
         Converter("basis", basis_number),
         Converter("recipe_amounts", amounts),
         Converter("conversions", conversion_numbers, blocks),
+        Converter("match_conversions", match_numbers),
     ]

@@ -7,6 +7,9 @@ import { routes } from './routes'
 import * as planSetup from './stores/planSetup'
 import * as solve from './stores/solve'
 import { importDraftStore } from './stores/importDraft'
+import * as reviewAnswers from './stores/reviewAnswers'
+import * as productRefresh from './stores/productRefresh'
+import * as productRun from './stores/productRun'
 import { preferencesStore } from './stores/preferences'
 import { unitChangeQuestion } from './stores/unitChangeQuestion'
 import { resetSharedLists } from './stores/sharedLists'
@@ -28,6 +31,9 @@ const resetStores: Array<() => void> = [
   resetSharedLists,
   unitChangeQuestion.reset,
   importDraftStore.reset,
+  reviewAnswers.reset,
+  productRun.reset,
+  productRefresh.reset,
   editionStore.reset,
   toastStore.reset,
 ]
@@ -54,4 +60,16 @@ export async function mountApp(path: string) {
   const user = userEvent.setup()
   const view = render(<App router={router} onMissingMessage={reportMissing} />)
   return { user, router, ...view }
+}
+
+/** A total as printed, its mark included: "38 kr + 2 unpriced". */
+export function printedTotal(element: HTMLElement) {
+  const copy = element.cloneNode(true) as HTMLElement
+  copy.querySelectorAll('.visually-hidden').forEach((hidden) => hidden.remove())
+  return copy.textContent
+}
+
+/** A total's amount alone, for tests that are not about its mark. */
+export function totalAmount(element: HTMLElement) {
+  return (element.querySelector('.total-mark-value') ?? element).textContent
 }

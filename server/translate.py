@@ -4,16 +4,18 @@ Pure functions of model objects, with no database or HTTP, so each rule has
 its own plain test.
 """
 
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from fractions import Fraction
+from functools import cache
 
 from meal_planner import (
     AttributeDef, Constraint, Day, Ingredient, IngredientAmount, PlanRequest, Recipe, Slot, TagDef, recipe_passes,
 )
 
 from . import line_units, models
+from .values_in_use import ValueRule
 
 
 def attribute(row: models.Attribute) -> AttributeDef:
@@ -57,15 +59,34 @@ def library_tags(tags: Sequence[models.Tag]) -> LibraryTags:
     return LibraryTags(names, tuple(defs))
 
 
-def ingredient(row: models.Ingredient, names: Mapping[str, str] | None = None) -> Ingredient:
-    """Values are typed per `basis` units ("per 100 g"); the library's are per
-    one unit, so each is divided by the basis. An attribute with no value is
-    left out, which the library counts as 0. Tag names go through `names`
+# An ingredient's values as the library takes them: per one of its unit, by
+# attribute name.
+Values = Callable[[models.Ingredient], Mapping[str, Decimal]]
+
+
+def library_values(attributes: Sequence[models.Attribute], rule: ValueRule) -> Values:
+    """The values in use (`ValueRule`), each made a Decimal once from its exact
+    fraction. A missing one is left out, which the library counts as 0. Each
+    ingredient is worked out once, however many recipes have it."""
+
+    @cache
+    def values(row: models.Ingredient) -> Mapping[str, Decimal]:
+        found = rule.values(row, attributes)
+        return {a.name: _decimal(v.per_unit) for a in attributes if (v := found[a.id]).per_unit is not None}
+
+    return values
+
+
+def ingredient(
+    row: models.Ingredient, names: Mapping[str, str] | None = None, values: Values | None = None
+) -> Ingredient:
+    """The ingredient with its `values` (`library_values`); without them it has
+    none, which is enough for its tags. Tag names go through `names`
     (`LibraryTags.names`) when given, else stay as stored."""
     return Ingredient(
         name=row.name,
         unit=row.unit,
-        attributes={v.attribute.name: v.value / row.basis for v in row.values},
+        attributes={} if values is None else values(row),
         tags=frozenset((names or {}).get(tag.name, tag.name) for tag in row.tags),
     )
 
@@ -115,13 +136,13 @@ def _decimal(exact: Fraction) -> Decimal:
     return Decimal(exact.numerator) / Decimal(exact.denominator)
 
 
-def recipe(row: models.Recipe, names: Mapping[str, str] | None = None) -> Recipe:
+def recipe(row: models.Recipe, names: Mapping[str, str] | None = None, values: Values | None = None) -> Recipe:
     """Amounts are for one portion, in each ingredient's own unit, as the
     library's: each line converted (`own_unit_amount`) and summed exactly per
     ingredient, divided once by the servings, one amount per ingredient in the
     order of its first line. Tags added by hand become `extra_tags`; the others the library derives.
     No hard upper limit means the library's default, 3 times the soft one.
-    Tag names go through `names` as in `ingredient`."""
+    `names` and `values` are as in `ingredient`."""
     totals: dict[models.Ingredient, Fraction] = {}
     for line in row.lines:
         totals[line.ingredient] = totals.get(line.ingredient, Fraction(0)) + own_unit_amount(line)
@@ -129,7 +150,7 @@ def recipe(row: models.Recipe, names: Mapping[str, str] | None = None) -> Recipe
     return Recipe(
         name=row.name,
         items=tuple(
-            IngredientAmount(ingredient(stored, names), _decimal(amount / servings)) for stored, amount in totals.items()
+            IngredientAmount(ingredient(stored, names, values), _decimal(amount / servings)) for stored, amount in totals.items()
         ),
         extra_tags=frozenset((names or {}).get(tag.name, tag.name) for tag in row.extra_tags),
         multiplier_step=row.step,
@@ -157,6 +178,15 @@ def usable_recipes(
 def filter_names(plan: models.Plan, mode: str) -> frozenset[str]:
     """The names of the tags the plan's filters set to `mode`."""
     return frozenset(f.tag.name for f in plan.tag_filters if f.mode == mode)
+
+
+def could_use(
+    plan: models.Plan, tags: Sequence[models.Tag], recipes: Sequence[models.Recipe]
+) -> list[models.Recipe]:
+    """The recipes a plan made from the setup can choose from, in order: those
+    that convert (`converts`) and pass its filters (`usable_recipes`)."""
+    rows = [row for row in recipes if converts(row)]
+    return usable_recipes(rows, tags, filter_names(plan, "only"), filter_names(plan, "never"))
 
 
 def days(plan: models.Plan) -> tuple[Day, ...]:
@@ -316,16 +346,18 @@ def plan_request(
     attributes: Sequence[models.Attribute],
     tags: Sequence[models.Tag],
     recipes: Sequence[models.Recipe],
+    rule: ValueRule,
 ) -> PlanRequest:
-    """The whole catalog, the schedule, the goals, each keyed by its place
+    """The whole catalog with the values in use by `rule`, the schedule, the goals, each keyed by its place
     (`constraint_key`), and the recipe filters, Only as `require_tags` and
     Never as `exclude_tags`. Every group of equivalent tags is one library
     tag (`library_tags`), also in the filters."""
     library = library_tags(tags)
+    values = library_values(attributes, rule)
     return PlanRequest(
         attributes=tuple(attribute(row) for row in attributes),
         tags=library.defs,
-        recipes=tuple(recipe(row, library.names) for row in recipes),
+        recipes=tuple(recipe(row, library.names, values) for row in recipes),
         days=days(plan),
         constraints=tuple(constraint(goal, constraint_key(i)) for i, goal in enumerate(plan.goals)),
         require_tags=library.map(filter_names(plan, "only")),

@@ -296,7 +296,10 @@ It opens a full-screen dialog:
   is not offered. **Accept** copies the new values; **Keep mine** keeps the
   values and records the new ones as answered, so the banner returns
   only on the next change; an attribute the ingredient had no value for
-  gets an explicit 0. A value with no mapped column any more is
+  stays blank, which means unknown, not 0 (changed 2026-12-28 by the
+  [store products spec](2026-12-27-store-products-design.md); before, it got
+  an explicit 0). For the same reason the source's 0 is offered for a blank:
+  "Fat none → 0 g". A value with no mapped column any more is
   left alone. The comparison is computed from the source as it stands,
   never stored, and treats numbers a last decimal apart as equal (a unit
   change rounds the stored number step by step).

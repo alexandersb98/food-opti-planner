@@ -7,10 +7,13 @@ import pytest
 
 from meal_planner import IngredientAmount, Recipe, TagDef
 from server import models, translate
+from server.values_in_use import StoreColumn, ValueRule
 
 ENERGY = models.Attribute(id=1, name="Energy", unit="kcal", decimals=0)
 PROTEIN = models.Attribute(id=2, name="Protein", unit="g", decimals=1)
 VEGAN = models.Tag(id=1, name="vegan", derive="all")
+NO_STORE = ValueRule()
+VALUES = translate.library_values([ENERGY, PROTEIN], NO_STORE)
 
 
 def oats(basis="100", values=(), tags=()) -> models.Ingredient:
@@ -18,7 +21,9 @@ def oats(basis="100", values=(), tags=()) -> models.Ingredient:
         name="Oats",
         unit="g",
         basis=Decimal(basis),
-        values=[models.IngredientValue(attribute=a, value=Decimal(v)) for a, v in values],
+        values=[
+            models.IngredientValue(attribute_id=a.id, value=None if v is None else Decimal(v)) for a, v in values
+        ],
         tags=list(tags),
     )
 
@@ -28,25 +33,49 @@ def test_name_unit_and_tags_are_copied():
     assert (ingredient.name, ingredient.unit, ingredient.tags) == ("Oats", "g", frozenset({"vegan"}))
 
 
+def test_a_blank_value_is_left_out_and_a_typed_0_is_not():
+    ingredient = translate.ingredient(oats("100", [(ENERGY, None), (PROTEIN, "0")]), values=VALUES)
+    assert ingredient.attributes == {"Protein": Decimal(0)}
+
+
+def test_without_values_an_ingredient_has_only_its_tags():
+    ingredient = translate.ingredient(oats("100", [(ENERGY, "389")], tags=[VEGAN]))
+    assert (ingredient.attributes, ingredient.tags) == ({}, frozenset({"vegan"}))
+
+
+def test_the_default_products_value_is_used_and_an_unmapped_one_is_not():
+    grain = oats("100", [(ENERGY, "389"), (PROTEIN, "16.9")])
+    grain.default_match = models.ProductMatch(
+        status="accepted", is_default=True,
+        product=models.Product(
+            store="mathem", price=Decimal("20"), nutrition_basis="g",
+            values=[models.ProductValue(column_id=7, value=Decimal("13")), models.ProductValue(column_id=8, value=Decimal("1"))],
+        ),
+    )
+    rule = ValueRule({("mathem", PROTEIN.id): StoreColumn(7, "g", False)})
+    values = translate.library_values([ENERGY, PROTEIN], rule)
+    assert translate.ingredient(grain, values=values).attributes == {"Energy": Decimal("3.89"), "Protein": Decimal("0.13")}
+
+
 def test_a_typed_value_is_divided_by_the_value_basis():
-    ingredient = translate.ingredient(oats("100", [(ENERGY, "389"), (PROTEIN, "16.9")]))
+    ingredient = translate.ingredient(oats("100", [(ENERGY, "389"), (PROTEIN, "16.9")]), values=VALUES)
     assert ingredient.attributes == {"Energy": Decimal("3.89"), "Protein": Decimal("0.169")}
 
 
 def test_a_basis_of_one_keeps_the_value():
-    egg = translate.ingredient(oats("1", [(PROTEIN, "6.3")]))
+    egg = translate.ingredient(oats("1", [(PROTEIN, "6.3")]), values=VALUES)
     assert egg.attributes == {"Protein": Decimal("6.3")}
 
 
 def test_the_division_is_exact_enough_for_any_precision():
     """1/3 per unit, times 300 units, is 100 to well beyond 6 decimals."""
-    ingredient = translate.ingredient(oats("3", [(ENERGY, "1")]))
+    ingredient = translate.ingredient(oats("3", [(ENERGY, "1")]), values=VALUES)
     recipe = Recipe("Bowl", items=[IngredientAmount(ingredient, 300)])
     assert abs(recipe.attribute_total("Energy") - 100) < Decimal("1e-20")
 
 
 def test_an_attribute_without_a_value_counts_as_0():
-    ingredient = translate.ingredient(oats("100", [(ENERGY, "389")]))
+    ingredient = translate.ingredient(oats("100", [(ENERGY, "389")]), values=VALUES)
     assert "Protein" not in ingredient.attributes
     recipe = Recipe("Bowl", items=[IngredientAmount(ingredient, 50)])
     assert recipe.attribute_total("Protein") == 0
@@ -96,7 +125,7 @@ def test_a_tag_keeps_its_name_and_rule():
 
 
 def test_a_recipes_items_are_its_ingredients_in_order_with_their_amounts():
-    recipe = translate.recipe(porridge())
+    recipe = translate.recipe(porridge(), values=VALUES)
     assert [(i.ingredient.name, i.quantity) for i in recipe.items] == [("Oats", 60), ("Milk", 200)]
     assert recipe.items[0].ingredient.attributes == {"Energy": Decimal("3.89")}
     assert recipe.attribute_total("Energy") == Decimal("233.4")
@@ -220,6 +249,7 @@ def test_the_request_holds_every_attribute_tag_and_recipe_the_days_and_the_time_
         [ENERGY, PROTEIN],
         [VEGAN, nuts],
         [porridge(), milk_porridge],
+        NO_STORE,
     )
     assert [(a.name, a.precision) for a in request.attributes] == [("Energy", 0), ("Protein", 1)]
     assert [(t.name, t.derive) for t in request.tags] == [("vegan", "all"), ("contains-nuts", "any")]
@@ -397,7 +427,7 @@ def test_the_request_holds_the_goals_as_constraints_keyed_in_order():
     request = translate.plan_request(
         plan_with([goal(name="serving cap: Porridge"), goal(PROTEIN, "plan_total", must=True, max="50", min=None),
                    goal(name="goal 1 (day guard-rail)")]),
-        [ENERGY, PROTEIN], [], [porridge()],
+        [ENERGY, PROTEIN], [], [porridge()], NO_STORE,
     )
     assert [(c.name, c.attribute, c.scope) for c in request.constraints] == [
         ("goal 1", "Energy", "day"),
@@ -430,7 +460,7 @@ def filtered(only=(), never=()) -> models.Plan:
 def test_only_and_never_become_the_required_and_excluded_tags_by_name():
     vegan_oats = line(ingredient=oats(tags=[VEGAN]), amount=Decimal("60"))
     recipes = [porridge(items=[vegan_oats], extra_tags=[QUICK])]
-    request = translate.plan_request(filtered(only=[VEGAN, QUICK], never=[NUTS]), [ENERGY], [VEGAN, NUTS, QUICK], recipes)
+    request = translate.plan_request(filtered(only=[VEGAN, QUICK], never=[NUTS]), [ENERGY], [VEGAN, NUTS, QUICK], recipes, NO_STORE)
     assert request.require_tags == frozenset({"vegan", "quick"})
     assert request.exclude_tags == frozenset({"contains-nuts"})
 
@@ -488,7 +518,7 @@ def test_only_and_never_together_keep_the_recipes_with_every_only_tag_and_no_nev
 def test_the_usable_recipes_are_the_librarys_eligible_ones(only, never):
     tags = [VEGAN, NUTS, QUICK]
     rows = recipes_to_filter()
-    request = translate.plan_request(filtered(only, never), [ENERGY], tags, rows)
+    request = translate.plan_request(filtered(only, never), [ENERGY], tags, rows, NO_STORE)
     usable = translate.usable_recipes(rows, tags, [t.name for t in only], [t.name for t in never])
     assert [row.name for row in usable] == [recipe.name for recipe in request.eligible_recipes()]
 
@@ -561,7 +591,7 @@ def test_the_request_has_the_groups_as_tags_and_in_the_filters():
     seafood_oats = line(ingredient=oats(tags=[SEAFOOD]), amount=Decimal("60"))
     recipes = [porridge(items=[seafood_oats], extra_tags=[FISK])]
     setup = filtered(only=[FISH], never=[VEGAN])
-    request = translate.plan_request(setup, [ENERGY], GROUPED, recipes)
+    request = translate.plan_request(setup, [ENERGY], GROUPED, recipes, NO_STORE)
     assert [(t.name, t.derive) for t in request.tags] == [("vegan", "all"), ("group 1", "any")]
     assert request.require_tags == frozenset({"group 1"})
     assert request.exclude_tags == frozenset({"vegan"})
@@ -608,7 +638,7 @@ def test_the_group_rule_decides_whether_a_recipe_has_the_group_tag():
 
 def test_the_usable_recipes_with_groups_are_the_librarys_eligible_ones():
     rows = group_recipes()
-    request = translate.plan_request(filtered(only=[SEAFOOD], never=[]), [ENERGY], GROUPED, rows)
+    request = translate.plan_request(filtered(only=[SEAFOOD], never=[]), [ENERGY], GROUPED, rows, NO_STORE)
     usable = translate.usable_recipes(rows, GROUPED, ["Seafood"], [])
     assert [row.name for row in usable] == [recipe.name for recipe in request.eligible_recipes()]
 
@@ -670,13 +700,13 @@ def test_servings_divide_after_the_conversion():
 
 def test_only_own_unit_lines_give_the_same_numbers_as_before():
     row = porridge()
-    oats_, milk = (translate.ingredient(item.ingredient) for item in row.lines)
+    oats_, milk = (translate.ingredient(item.ingredient, values=VALUES) for item in row.lines)
     expected = Recipe(
         name="Porridge",
         items=(IngredientAmount(oats_, 60), IngredientAmount(milk, 200)),
         min_multiplier=Decimal("0.5"), max_multiplier=2, serving_cap_weight=1,
     )
-    assert translate.recipe(row) == expected
+    assert translate.recipe(row, values=VALUES) == expected
 
 
 def test_an_unconvertible_line_raises_naming_ingredient_and_unit():

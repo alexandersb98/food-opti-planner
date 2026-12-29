@@ -80,7 +80,8 @@ jobs:
           docker run -d --name app --network host -e PORT=8080 \
             -v "$PWD/tests/data/data_sources:/data_sources:ro" -e DATA_SOURCES_DIR=/data_sources \
             -e DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/planner_e2e \
-            -e PASSWORD_HASH="$hash" -e SESSION_KEY=e2e -e AI_PROVIDER=fake -e AI_ALLOW_FAKE=true meal-planner
+            -e PASSWORD_HASH="$hash" -e SESSION_KEY=e2e -e AI_PROVIDER=fake -e AI_ALLOW_FAKE=true \
+            -e STORE_FAKE=true meal-planner
           curl --fail --silent --show-error --retry 10 --retry-delay 2 --retry-all-errors \
             http://localhost:8080/api/health
       - uses: actions/setup-node@v4
@@ -149,6 +150,10 @@ jobs:
           AI_PROVIDER: ${{ vars.AI_PROVIDER }}
           AI_MODEL: ${{ vars.AI_MODEL }}
           AI_DAILY_LIMIT: ${{ vars.AI_DAILY_LIMIT }}
+          # Products from Mathem (docs/deploy.md, step 5c). As a secret it is
+          # hidden in this job's log, as a variable it is printed there.
+          MATHEM_CONTACT: ${{ secrets.MATHEM_CONTACT || vars.MATHEM_CONTACT }}
+          STORE_FAKE: ${{ vars.STORE_FAKE }}
         run: |
           set -euo pipefail
           secrets="DATABASE_URL=database-url:latest,SESSION_KEY=session-key:latest,PASSWORD_HASH=password-hash:latest"
@@ -159,15 +164,27 @@ jobs:
             echo "AI_PROVIDER=fake is for tests and must not be deployed" >&2
             exit 1
           fi
-          # Only the AI_* plain variables are touched: those that are set are
+          if [ -n "$STORE_FAKE" ]; then
+            echo "STORE_FAKE is for tests: its products are invented. It must not be deployed" >&2
+            exit 1
+          fi
+          # Only these plain variables are touched: those that are set are
           # updated, the others removed (removing one that is absent is fine),
-          # so variables set by hand in the console are never wiped.
+          # so other variables set by hand in the console are never wiped.
+          # STORE_FAKE is always among the removed. The values are kept apart
+          # by $sep (gcloud topic escaping), as a contact may have a comma.
+          sep="|~|"
           update=""
           remove=""
-          for name in AI_PROVIDER AI_MODEL AI_DAILY_LIMIT; do
+          for name in AI_PROVIDER AI_MODEL AI_DAILY_LIMIT MATHEM_CONTACT STORE_FAKE; do
             value="${!name}"
+            # One that ends in the separator's start would split too early.
+            if [[ "$value|~" == *"$sep"* ]]; then
+              echo "$name must not contain $sep or end in |~" >&2
+              exit 1
+            fi
             if [ -n "$value" ]; then
-              update="${update:+$update,}$name=$value"
+              update="${update:+$update$sep}$name=$value"
             else
               remove="${remove:+$remove,}$name"
             fi
@@ -177,8 +194,11 @@ jobs:
             env_flags+=("--remove-env-vars=$remove")
           fi
           if [ -n "$update" ]; then
-            env_flags+=("--update-env-vars=$update")
+            env_flags+=("--update-env-vars=^$sep^$update")
           fi
+          # The longest calls (Find products, Refresh prices) end
+          # by themselves in time for --timeout. The sum is at WAIT in server/store_run.py:
+          # a lower one needs a change there too.
           gcloud run deploy "$SERVICE" --quiet \
             --project="$PROJECT" --region="$REGION" --image="$IMAGE" \
             --min-instances=0 --max-instances=1 --cpu=1 --memory=2Gi \

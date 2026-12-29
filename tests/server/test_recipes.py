@@ -61,7 +61,12 @@ def test_a_created_recipe_is_listed_with_its_tags_and_totals(client, catalog):
         "serving_cap_weight": "1",
         "derived_tag_ids": [vegan],
         "unconvertible": False,
-        "totals": [{"attribute_id": energy, "value": "233"}, {"attribute_id": protein, "value": "10.1"}],
+        "totals": [
+            {"attribute_id": energy, "value": "233", "generic": "233",
+             "generic_ingredient_ids": [oats], "missing_ingredient_ids": [water]},
+            {"attribute_id": protein, "value": "10.1", "generic": "10.1",
+             "generic_ingredient_ids": [oats], "missing_ingredient_ids": [water]},
+        ],
     }
     assert client.get("/api/recipes").json() == [created]
     assert client.get(f"/api/recipes/{created['id']}").json() == created
@@ -408,7 +413,8 @@ def test_a_solve_uses_the_amounts_per_portion(client, catalog):
     assert response.status_code == 200, response.text
     plan = response.json()["plan"]
     assert plan["day_totals"] == [["30"]]
-    assert plan["meals"][0][0]["items"] == [{"ingredient": "Food", "unit": "g", "amount": "30"}]
+    [item] = plan["meals"][0][0]["items"]
+    assert {key: item[key] for key in ("ingredient", "unit", "amount")} == {"ingredient": "Food", "unit": "g", "amount": "30"}
 
 
 def test_the_same_ingredient_on_several_lines_is_one_ingredient_to_the_planner(client, catalog):
@@ -582,7 +588,8 @@ def test_a_solve_uses_the_converted_amounts(client, catalog):
     response = client.post("/api/plan/solve", json={"solve_id": "s1"})
     assert response.status_code == 200, response.text
     plan = response.json()["plan"]
-    assert plan["meals"][0][0]["items"] == [{"ingredient": "Milk", "unit": "g", "amount": "200"}]
+    [item] = plan["meals"][0][0]["items"]
+    assert {key: item[key] for key in ("ingredient", "unit", "amount")} == {"ingredient": "Milk", "unit": "g", "amount": "200"}
     assert plan["day_totals"] == [["128"]]
 
 

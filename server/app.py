@@ -1,5 +1,6 @@
 """The FastAPI app: the API under /api and the built frontend at /."""
 
+import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -7,15 +8,17 @@ from argon2 import extract_parameters
 from argon2.exceptions import InvalidHashError
 import httpx
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 
-from . import api, source_loader
+from . import api, source_loader, store_runtime, store_source
 from .ai.chat import Transport
 from .ai_runtime import AIRuntime
 from .auth import Auth
 from .db import make_engine, migrate
 from .page_fetch import PageFetcher, Resolver
 from .settings import Settings
+from .stores.base import Store
 
 
 def create_app(
@@ -24,12 +27,16 @@ def create_app(
     ai_transport: Transport | None = None,
     page_transport: httpx.BaseTransport | None = None,
     page_resolver: Resolver | None = None,
+    store: Store | None = None,
 ) -> FastAPI:
-    """`ai_transport`, `page_transport` and `page_resolver` are for tests; the
-    address check on fetched pages has no switch."""
+    """`ai_transport`, `page_transport`, `page_resolver` and `store` are for
+    tests; the address check on fetched pages has no switch."""
     settings = settings or Settings.from_env()
     _check_login_settings(settings)
     ai = AIRuntime(settings, ai_transport)  # a bad AI setting stops the app, like a bad login one
+    close_store = None
+    if store is None:
+        store, close_store = store_runtime.open_store(settings)  # a bad contact stops the app too
     page_fetcher = PageFetcher(page_transport, page_resolver)
 
     @asynccontextmanager
@@ -37,15 +44,23 @@ def create_app(
         if settings.migrate_on_startup:
             migrate(settings.database_url)
             source_loader.load_all(app.state.engine, settings.data_sources_dir)
+            if settings.store_on:
+                store_source.ensure_mathem(app.state.engine)
         yield
         ai.close()
         page_fetcher.close()
+        if close_store is not None:
+            close_store()
         app.state.engine.dispose()
 
     app = FastAPI(title="Meal planner", lifespan=lifespan)
+    # JSON repeats its names: a saved week shrinks some 15 times. Cloud Run doesn't compress.
+    app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=6)
     app.state.engine = make_engine(settings.database_url)
     app.state.ai = ai
     app.state.page_fetcher = page_fetcher
+    app.state.store = store  # None: Mathem is off
+    app.state.store_run = threading.Lock()  # held by a matching or refresh run, one at a time
     app.state.auth = Auth(settings.password_hash, settings.session_key)
     app.state.running_solve = api.solve.RunningSolve()
     app.include_router(api.router)
