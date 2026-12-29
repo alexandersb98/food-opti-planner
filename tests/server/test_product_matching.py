@@ -577,7 +577,7 @@ def test_find_products_counts_its_wait(client, catalog, chat, monkeypatch):
     assert 0 < waits[0] < 5
 
 
-def test_find_products_and_search_again_wait_for_a_short_run_without_a_connection(client, catalog, chat, monkeypatch):
+def test_find_products_and_search_again_wait_for_a_short_run_without_a_connection(client, catalog, chat):
     onion, app = catalog.ingredient("Onion"), client.app
     for call in (lambda: find(client), lambda: suggest(client, onion)):
         lock, waited, answers = threading.Lock(), threading.Event(), []
@@ -592,19 +592,18 @@ def test_find_products_and_search_again_wait_for_a_short_run_without_a_connectio
             def release(self):
                 lock.release()
 
-        with monkeypatch.context() as patch:
-            patch.setattr(app.state, "store_run", Watched())
-            assert lock.acquire(blocking=False)
-            thread = threading.Thread(target=lambda: answers.append(call()))
-            thread.start()
-            try:
-                assert waited.wait(timeout=10)
-                assert app.state.engine.pool.checkedout() == 0
-                # The rest of the app answers meanwhile.
-                assert client.get("/api/products/review").status_code == 200
-            finally:
-                lock.release()
-                thread.join()
+        app.state.store_run = Watched()
+        assert lock.acquire(blocking=False)
+        thread = threading.Thread(target=lambda: answers.append(call()))
+        thread.start()
+        try:
+            assert waited.wait(timeout=10)
+            assert app.state.engine.pool.checkedout() == 0
+            # The rest of the app answers meanwhile.
+            assert client.get("/api/products/review").status_code == 200
+        finally:
+            lock.release()
+            thread.join()
         assert answers[0] == (store_run.WAIT, 0)
         assert answers[1] == found(done=1, with_suggestions=1) or answers[1].status_code == 200
         assert not lock.locked()
