@@ -1,6 +1,6 @@
 # Food Labels: Custom Questions Answered by Jev
 
-**Status:** Draft, waiting for the user's approval. What the user decided is
+**Status:** Approved by the user on 2026-12-30. What the user decided is
 under "Decided with the user"; everything marked *(call)* was filled in while
 writing and can be changed in the review.
 
