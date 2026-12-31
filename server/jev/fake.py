@@ -21,6 +21,8 @@ class FakeJev:
         name = state["food"]
         if name in self.answers:
             probabilities = tuple(self.answers[name])
+            if len(probabilities) != len(question.options):
+                raise ValueError(f"{name}: not one probability per option of the question")
         else:
             count = len(question.options)
             favoured = len(name) % count

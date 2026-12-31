@@ -82,7 +82,7 @@ class HttpJev:
     """The real Jev, over httpx. Safe to share between threads."""
 
     def __init__(self, key: str, model: str = "jev-latest", client: httpx.Client | None = None):
-        self._key = key
+        self._key = key.strip()  # a pasted key may end in a line break
         self.model = model
         self.client = client or httpx.Client()
 

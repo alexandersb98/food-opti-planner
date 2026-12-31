@@ -342,3 +342,21 @@ def test_fake_gives_the_probabilities_set_for_a_food():
     assert scored.confidence == 0.8
     assert unset.probabilities == (pytest.approx(0.1), 0.9)
     assert unset.confidence is None
+
+
+@pytest.mark.parametrize("key", [f"{KEY}\n", f"  {KEY}\r\n", f"\t{KEY} "])
+def test_a_pasted_key_may_end_in_a_line_break(key):
+    requests, handler = recording(reply(NOUL))
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+
+    HttpJev(key, client=client).ask(STATE, YES_NO)
+
+    assert requests[0].headers["Authorization"] == f"Bearer {KEY}"
+
+
+@pytest.mark.parametrize("probabilities", [[0.5, 0.5], [0.25, 0.25, 0.25, 0.25]])
+def test_fake_refuses_answers_that_do_not_fit_the_question(probabilities):
+    fake = FakeJev({"Oats": probabilities})
+
+    with pytest.raises(ValueError, match="Oats"):
+        fake.ask({"food": "Oats"}, CHOICE)
