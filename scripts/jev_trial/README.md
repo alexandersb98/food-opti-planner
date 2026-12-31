@@ -9,8 +9,10 @@ Before food labels are built: does Jev understand short Swedish food names?
      to eat as a meal) or `other` (anything else, such as bread, sweets or
      drinks).
 
-   If everything shows up in one column, use Data > From Text/CSV instead of
-   opening the file directly. Save as CSV (either separator works).
+   The columns are separated by semicolons, which is what Swedish Excel
+   expects. If everything shows up in one column, use Data > From Text/CSV
+   instead of opening the file directly. Save as CSV; semicolons and commas
+   are both read.
 
 2. In the repository root, with `pip install -e ".[server]"` done:
 

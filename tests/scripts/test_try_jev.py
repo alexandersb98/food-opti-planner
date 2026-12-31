@@ -112,7 +112,7 @@ def test_pick_writes_a_file_excel_can_read(tmp_path):
 
     assert tj.main(["pick"], foods_path=path) == 0
 
-    assert path.read_bytes().startswith(b"\xef\xbb\xbfkey,name,groups,spice,kind\n")
+    assert path.read_bytes().startswith(b"\xef\xbb\xbfkey;name;groups;spice;kind\n")
     assert tj.read_rows(path) == tj.pick_foods(food_data())
 
 
@@ -144,6 +144,19 @@ def test_pick_leaves_a_file_it_cannot_read(tmp_path, capsys):
     assert tj.main(["pick"], foods_path=path) == 1
 
     assert path.read_text(encoding="utf-8") == "mina,anteckningar\n1,2\n"
+
+
+def test_the_committed_file_is_separated_by_semicolons():
+    header = tj.FOODS_CSV.read_bytes().split(b"\n", 1)[0]
+
+    assert header == b"\xef\xbb\xbfkey;name;groups;spice;kind"
+
+
+def test_reads_a_file_separated_by_commas(tmp_path):
+    path = tmp_path / "foods.csv"
+    path.write_text('key,name,groups,spice,kind\n7,"Räkor, kokta",Salt,no,dish\n', "utf-8")
+
+    assert tj.read_rows(path) == [tj.Row("7", "Räkor, kokta", ("Salt",), "no", "dish")]
 
 
 @pytest.mark.parametrize("encoding", ["utf-8-sig", "utf-8", "cp1252"])
@@ -204,6 +217,58 @@ def test_a_refusal_ends_the_run(tmp_path, capsys, error, food):
     assert not out.exists()
     if food == "Mat 00":
         assert len(jev.calls) == 1
+
+
+class Refusing(FakeJev):
+    """FakeJev that refuses one question text."""
+
+    def __init__(self, text):
+        super().__init__()
+        self.text = text
+
+    def ask(self, state, question):
+        if question.text == self.text:
+            raise JevQuestionRefused("Jev answered with status 422")
+        return super().ask(state, question)
+
+
+def test_a_refused_question_is_named_and_earlier_answers_are_kept(tmp_path, capsys):
+    jev = Refusing("Vilken sorts livsmedel är detta?")  # the fourth request
+
+    code, out = run(tmp_path, jev)
+
+    message = capsys.readouterr().err
+    assert code == 1 and message.count("\n") == 1
+    assert "the Kind question in Swedish" in message and "status 422" in message
+    raw = out.with_suffix(".json")
+    assert str(raw) in message
+    saved = json.loads(raw.read_text(encoding="utf-8"))
+    assert [(a["question"], a["language"]) for a in saved["answers"]] == [
+        ("spice", "English"),
+        ("spice", "Swedish"),
+        ("kind", "English"),
+    ]
+    assert all(a["probabilities"] for a in saved["answers"])
+    assert len(saved["foods"]) == 60
+    assert not out.exists()
+
+
+def test_answers_from_the_parallel_part_are_kept_too(tmp_path):
+    jev = Failing({"Mat 30": [JevKeyRefused("Jev answered with status 401")]})
+
+    code, out = run(tmp_path, jev)
+
+    saved = json.loads(out.with_suffix(".json").read_text(encoding="utf-8"))
+    assert code == 1
+    assert len(saved["answers"]) == len(jev.calls) - 1  # all but the refused one
+
+
+def test_a_refusal_before_any_answer_leaves_an_older_file_alone(tmp_path):
+    (tmp_path / "report.json").write_text("older", encoding="utf-8")
+
+    run(tmp_path, Failing({"Mat 00": [JevKeyRefused("Jev answered with status 401")]}))
+
+    assert (tmp_path / "report.json").read_text(encoding="utf-8") == "older"
 
 
 # run: asking
@@ -293,6 +358,14 @@ def test_failures_are_retried_once_counted_and_listed(tmp_path):
     assert "2 of 12 requests got no usable answer" in report
     assert "| Mat 01 | Spice | English | Jev did not answer in time |" in report
     assert "| Mat 02 | Spice | English | Jev's answer is not of type noul |" in report
+    assert (
+        "- 2 requests had to be asked twice: busy (1), Jev did not answer in time (1)." in report
+    )
+    saved = json.loads(out.with_suffix(".json").read_text(encoding="utf-8"))
+    assert [a["retried"] for a in saved["answers"] if a["retried"]] == [
+        "busy",
+        "Jev did not answer in time",
+    ]
     spice_english = next(line for line in report.splitlines() if line.startswith("| Spice | Eng"))
     assert "of 1 " in spice_english  # only Mat 00 was answered
 
@@ -311,7 +384,9 @@ def test_run_writes_the_answers_and_never_the_key(tmp_path, capsys):
     assert len(saved["answers"][0]["probabilities"]) == 2
     assert saved["answers"][0]["seconds"] == 0.5
     # 100 tokens * 2606 foods * $10 per million
-    assert "$2.61" in report and "--price" in report
+    assert "$2.61" in report
+    assert "at $10 per million input tokens, the price you gave" in report
+    assert "assumed" not in report
     assert "fake-jev" in report
 
 
@@ -399,7 +474,26 @@ def test_report_reads_from_the_top():
     assert "| Peppar | yes | no | 55% |" in markdown
     assert "| 50–59% | 0 of 2 |" in markdown
     assert "1 of 10 requests got no usable answer" in markdown
-    assert "$0.042 per million input tokens" in markdown
+    assert (
+        "at $0.042 per million input tokens, an assumed price, listed by third parties; "
+        "change it with --price" in markdown
+    )
+    assert "you gave" not in markdown
+    assert "- No request had to be asked twice." in markdown
+    assert (
+        "The certainty can be trusted as a filter if, among the answers Jev calls at least "
+        "80% certain, at least about 8 in 10 are right. With 60 foods this is only a rough "
+        "indication." in markdown
+    )
+
+
+@pytest.mark.parametrize("extra", [[], ["--price", "0.042"]])
+def test_report_says_where_the_price_comes_from(tmp_path, extra):
+    _, out = run(tmp_path, FakeJev(), rows(1), extra=extra)
+
+    report = out.read_text(encoding="utf-8")
+    assert ("an assumed price" in report) == (not extra)
+    assert ("the price you gave" in report) == bool(extra)
 
 
 def test_report_with_nothing_answered_or_counted():

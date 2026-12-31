@@ -131,6 +131,7 @@ class Asked:
     tokens: int = 0
     model: str = ""
     error: str = ""  # why there is no answer
+    retried: str = ""  # why it was asked a second time
 
 
 @dataclass(frozen=True)
@@ -220,7 +221,9 @@ class Report:
     seconds_together: float | None
     tokens: float | None  # per food for one label
     untold: int  # answers without a token count
+    retries: dict[str, int]  # why a request was asked twice -> how many
     price: float
+    price_given: bool  # False: PRICE, which nobody has confirmed
     models: tuple[str, ...]
 
     @property
@@ -279,7 +282,8 @@ def read_rows(path: Path) -> list[Row]:
 def write_rows(path: Path, rows: Sequence[Row]) -> None:
     # The BOM makes Excel read å, ä and ö.
     with path.open("w", encoding="utf-8-sig", newline="") as file:
-        writer = csv.writer(file, lineterminator="\n")
+        # Swedish Excel puts a comma-separated file in one column.
+        writer = csv.writer(file, delimiter=";", lineterminator="\n")
         writer.writerow(COLUMNS)
         for row in rows:
             groups = GROUP_SEPARATOR.join(row.groups)
@@ -320,22 +324,35 @@ def ask_all(
     *,
     sleep: Callable[[float], None],
     clock: Callable[[], float],
+    received: list[Asked],
 ) -> list[Asked]:
     """Every question about every food. A refused key or question raises; other
-    failures are kept in the result."""
+    failures are kept in the result. `received` gets each result as it comes, so
+    that it outlasts a refusal."""
 
     def ask(request: tuple[Row, str, str], alone: bool) -> Asked:
+        asked = attempt_twice(request, alone)
+        received.append(asked)  # appending is thread-safe
+        return asked
+
+    def attempt_twice(request: tuple[Row, str, str], alone: bool) -> Asked:
         row, question, language = request
         asked = Asked(row.key, question, language, alone)
         for attempt in (1, 2):
             started = clock()
             try:
                 answer = jev.ask(food_state(row.name, row.groups), QUESTIONS[question, language])
+            except JevQuestionRefused as exc:
+                raise Stop(
+                    f"Jev refused the {question.title()} question in {language}, "
+                    f"so the run stopped: {exc}"
+                ) from None
             except JevBadAnswer as exc:
                 return replace(asked, error=str(exc))
             except JevUnavailable as exc:
                 if attempt == 2:
                     return replace(asked, error=str(exc))
+                asked = replace(asked, retried=str(exc))
                 wait = RETRY_WAIT if exc.retry_after is None else exc.retry_after
                 sleep(min(wait, LONGEST_WAIT))
             else:
@@ -372,7 +389,9 @@ def grade(row: Row, asked: Asked) -> Graded:
     return Graded(row.name, getattr(row, asked.question), answer, percent(certainty))
 
 
-def score_answers(rows: Sequence[Row], asked: Sequence[Asked], price: float = PRICE) -> Report:
+def score_answers(
+    rows: Sequence[Row], asked: Sequence[Asked], price: float | None = None
+) -> Report:
     foods = {row.key: row for row in rows}
     answered = [a for a in asked if a.probabilities is not None]
     variants = []
@@ -396,7 +415,9 @@ def score_answers(rows: Sequence[Row], asked: Sequence[Asked], price: float = PR
         seconds_together=_mean([a.seconds for a in answered if not a.alone]),
         tokens=_mean([a.tokens for a in answered if a.tokens]),
         untold=sum(not a.tokens for a in answered),
-        price=price,
+        retries=dict(Counter(a.retried for a in asked if a.retried)),
+        price=PRICE if price is None else price,
+        price_given=price is not None,
         models=tuple(sorted({a.model for a in answered})),
     )
 
@@ -494,7 +515,19 @@ def _summary(report: Report) -> list[str]:
         f"- Time per request: {_time(report.seconds_alone)} alone, "
         f"{_time(report.seconds_together)} when {TOGETHER} are asked at a time."
     )
-    basis = f"at ${report.price:g} per million input tokens, the price given with --price"
+    if report.retries:
+        reasons = ", ".join(f"{why} ({count})" for why, count in report.retries.items())
+        lines.append(
+            f"- {sum(report.retries.values())} requests had to be asked twice: {reasons}."
+        )
+    else:
+        lines.append("- No request had to be asked twice.")
+    source = (
+        "the price you gave"
+        if report.price_given
+        else "an assumed price, listed by third parties; change it with --price"
+    )
+    basis = f"at ${report.price:g} per million input tokens, {source}"
     if report.tokens is None:
         lines.append(f"- Cost of one label on all {ALL_FOODS} foods: unknown ({basis}).")
     else:
@@ -508,8 +541,9 @@ def _summary(report: Report) -> list[str]:
         lines.append(f"- Model that answered: {', '.join(report.models)}.")
     lines += [
         "",
-        "Certainty is how likely Jev itself says its answer is. If the answers it is "
-        "certain about are right more often, the certainty can be trusted as a filter.",
+        "Certainty is how likely Jev itself says its answer is. The certainty can be "
+        f"trusted as a filter if, among the answers Jev calls at least {SURE}% certain, at "
+        "least about 8 in 10 are right. With 60 foods this is only a rough indication.",
     ]
     return lines
 
@@ -537,9 +571,15 @@ def _dollars(amount: float) -> str:
 # The commands
 
 
+def save(path: Path, rows: Sequence[Row], asked: Sequence[Asked]) -> None:
+    """The marks and the raw answers, as JSON."""
+    saved = {"foods": [asdict(row) for row in rows], "answers": [asdict(a) for a in asked]}
+    path.write_text(json.dumps(saved, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
 def run(
     out: Path,
-    price: float,
+    price: float | None,
     *,
     foods_path: Path,
     environ: Mapping[str, str],
@@ -556,13 +596,18 @@ def run(
         raise Stop("--out is the report, so it cannot end in .json")
     out.parent.mkdir(parents=True, exist_ok=True)  # before paying for answers
     print(f"Asking Jev {len(rows) * len(QUESTIONS)} questions...", flush=True)
+    received: list[Asked] = []
     try:
-        asked = ask_all(make_jev(key), rows, sleep=sleep, clock=clock)
-    except (JevKeyRefused, JevQuestionRefused) as exc:
-        what = "key" if isinstance(exc, JevKeyRefused) else "question"
-        raise Stop(f"Jev refused the {what}, so the run stopped: {exc}") from None
-    saved = {"foods": [asdict(row) for row in rows], "answers": [asdict(a) for a in asked]}
-    raw.write_text(json.dumps(saved, ensure_ascii=False, indent=1), encoding="utf-8")
+        asked = ask_all(make_jev(key), rows, sleep=sleep, clock=clock, received=received)
+    except (JevKeyRefused, Stop) as exc:
+        message = str(exc)
+        if isinstance(exc, JevKeyRefused):
+            message = f"Jev refused the key, so the run stopped: {exc}"
+        if received:  # never replace an older file with nothing
+            save(raw, rows, received)
+            message += f". What had come back is in {raw}"
+        raise Stop(message) from None
+    save(raw, rows, asked)
     out.write_text(as_markdown(score_answers(rows, asked, price)), encoding="utf-8")
     print(f"Wrote the report to {out} and the raw answers to {raw}")
 
@@ -584,8 +629,7 @@ def main(
     asking.add_argument(
         "--price",
         type=float,
-        default=PRICE,
-        help="USD per million input tokens (default %(default)s)",
+        help=f"USD per million input tokens (assumed to be {PRICE} if left out)",
     )
     args = parser.parse_args(argv)
     try:
