@@ -110,8 +110,40 @@ API description:
 - *Speed and rate limits.*
 - *Price.* Listed by third parties as $0.042 per million input tokens. At an
   assumed 150–300 tokens a food, a run over the whole list costs about 2–3 US cents.
+  (Measured since: more, see below.)
 
-The first build step settles these with a real key before any screen is built.
+The first build step settles these with a real key before any screen is built: see
+"Trial results".
+
+### Trial results
+
+Run on 2027-01-01 with jev-1.14.0 on 60 foods whose right answers the user had
+confirmed (suggested by Claude, accepted unchanged). Full report:
+[`scripts/jev_trial/report.md`](../../../scripts/jev_trial/report.md).
+
+| Question | Language | Right | At least 80 % certain | Right among those |
+|---|---|---|---|---|
+| Spice | English | 60 of 60 | 56 | 56 |
+| Spice | Swedish | 60 of 60 | 56 | 56 |
+| Kind, four options | English | 47 of 60 | 39 | 32 |
+| Kind, four options | Swedish | 45 of 60 | 37 | 33 |
+
+- **Short Swedish names are no obstacle,** and neither question language is clearly
+  better: 2 foods of 60 is within chance.
+- **Filtering on "at least 80 % base ingredient"** showed 15 of the 17 base
+  ingredients with the English question and all 17 with the Swedish one, each with one
+  wrong food (Våffelmix).
+- **Dish component and complete dish get mixed up, one way only.** 9 (English) and 10
+  (Swedish) of the 24 components were called dishes, some at 98 % (Köttfärslimpa), and
+  no dish was called a component. Counted as one kind, "prepared food", 58 and 57 of
+  60 foods are right. The line between the two depends on the label's wording.
+- **Certainty is a fair guide, not a guarantee.** At 80 % or more, 82 % and 89 % of the kinds
+  were right, but the component mistakes include very certain ones.
+- **Speed:** 0.11 s a request, also with 8 at a time, and no rate limit met in 240
+  requests. `BATCH` in the plan stays at 40.
+- **Cost:** 315–437 tokens a food, so 3–5 US cents for a label on the whole list, at
+  the third-party price.
+- **The client's request format works live,** for all three types.
 
 ## Labels
 
@@ -181,7 +213,7 @@ user types. The word matters: a random 20 will rarely contain a single spice.
 - One label run goes at a time. It may go on beside a Mathem run, as they share nothing.
 - The run continues while the user is on other pages, and shows its progress.
 - **Daily limit:** counted in requests to Jev, trials included; 20 000 by default,
-  which at the assumed size costs under $0.30.
+  which at the size measured costs about $0.30.
 - Jev gets only what is in the public food list and the text of the label. Nothing
   about the user is sent.
 

@@ -1,0 +1,4386 @@
+{
+ "foods": [
+  {
+   "key": "6666",
+   "name": "Muskotnöt malen",
+   "groups": [
+    "Kryddor"
+   ],
+   "spice": "yes",
+   "kind": "base"
+  },
+  {
+   "key": "7196",
+   "name": "Kryddnejlika torkad malen",
+   "groups": [
+    "Kryddor"
+   ],
+   "spice": "yes",
+   "kind": "base"
+  },
+  {
+   "key": "2306",
+   "name": "Kanel",
+   "groups": [
+    "Kryddor"
+   ],
+   "spice": "yes",
+   "kind": "base"
+  },
+  {
+   "key": "7199",
+   "name": "Spiskummin frö torkad",
+   "groups": [
+    "Kryddor"
+   ],
+   "spice": "yes",
+   "kind": "base"
+  },
+  {
+   "key": "7197",
+   "name": "Koriander frö torkad",
+   "groups": [
+    "Kryddor"
+   ],
+   "spice": "yes",
+   "kind": "base"
+  },
+  {
+   "key": "5973",
+   "name": "Kryddblandning taco",
+   "groups": [
+    "Kryddor"
+   ],
+   "spice": "yes",
+   "kind": "base"
+  },
+  {
+   "key": "7198",
+   "name": "Gurkmeja torkad",
+   "groups": [
+    "Kryddor"
+   ],
+   "spice": "yes",
+   "kind": "base"
+  },
+  {
+   "key": "7195",
+   "name": "Kardemumma torkad",
+   "groups": [
+    "Kryddor"
+   ],
+   "spice": "yes",
+   "kind": "base"
+  },
+  {
+   "key": "1978",
+   "name": "Salt örtsalt",
+   "groups": [
+    "Salt"
+   ],
+   "spice": "yes",
+   "kind": "base"
+  },
+  {
+   "key": "1976",
+   "name": "Salt mineralsalt",
+   "groups": [
+    "Salt"
+   ],
+   "spice": "no",
+   "kind": "base"
+  },
+  {
+   "key": "1975",
+   "name": "Salt m. jod",
+   "groups": [
+    "Salt"
+   ],
+   "spice": "no",
+   "kind": "base"
+  },
+  {
+   "key": "2883",
+   "name": "Salt u. jod",
+   "groups": [
+    "Salt"
+   ],
+   "spice": "no",
+   "kind": "base"
+  },
+  {
+   "key": "504",
+   "name": "Kåldolmar råa u. sås frysvara",
+   "groups": [
+    "Köttprodukter kötträtter"
+   ],
+   "spice": "no",
+   "kind": "dish"
+  },
+  {
+   "key": "1126",
+   "name": "Köttfärslimpa gris ugnsstekt hemlagad",
+   "groups": [
+    "Köttprodukter kötträtter"
+   ],
+   "spice": "no",
+   "kind": "component"
+  },
+  {
+   "key": "1132",
+   "name": "Köttfärssås älg",
+   "groups": [
+    "Köttprodukter kötträtter"
+   ],
+   "spice": "no",
+   "kind": "component"
+  },
+  {
+   "key": "2930",
+   "name": "Vilt färs stekt tacokryddad",
+   "groups": [
+    "Köttprodukter kötträtter"
+   ],
+   "spice": "no",
+   "kind": "component"
+  },
+  {
+   "key": "6984",
+   "name": "Biryani ris m. kyckling lammkött grönsaker",
+   "groups": [
+    "Köttprodukter kötträtter"
+   ],
+   "spice": "no",
+   "kind": "dish"
+  },
+  {
+   "key": "7062",
+   "name": "Köttbullar stekta frysvara",
+   "groups": [
+    "Köttprodukter kötträtter"
+   ],
+   "spice": "no",
+   "kind": "component"
+  },
+  {
+   "key": "238",
+   "name": "Klyftpotatis u. skal ugnsstekt m. rapsolja",
+   "groups": [
+    "Potatisprodukter potatisrätter"
+   ],
+   "spice": "no",
+   "kind": "component"
+  },
+  {
+   "key": "7191",
+   "name": "Potatissallad u. ägg kylvara",
+   "groups": [
+    "Potatisprodukter potatisrätter"
+   ],
+   "spice": "no",
+   "kind": "component"
+  },
+  {
+   "key": "282",
+   "name": "Potatiskrokett värmd frysvara",
+   "groups": [
+    "Potatisprodukter potatisrätter"
+   ],
+   "spice": "no",
+   "kind": "component"
+  },
+  {
+   "key": "270",
+   "name": "Potatisgratäng m. mjölk kaffegrädde ost hemlagad",
+   "groups": [
+    "Potatisprodukter potatisrätter"
+   ],
+   "spice": "no",
+   "kind": "component"
+  },
+  {
+   "key": "264",
+   "name": "Potatissallad m. vinägrettsås",
+   "groups": [
+    "Potatisprodukter potatisrätter"
+   ],
+   "spice": "no",
+   "kind": "component"
+  },
+  {
+   "key": "6762",
+   "name": "Pommes frites smaksatta tillagad frysvara",
+   "groups": [
+    "Potatisprodukter potatisrätter"
+   ],
+   "spice": "no",
+   "kind": "component"
+  },
+  {
+   "key": "433",
+   "name": "Blomkål gratinerad",
+   "groups": [
+    "Grönsaks- rotfrukts- baljväxträtter o produkter"
+   ],
+   "spice": "no",
+   "kind": "component"
+  },
+  {
+   "key": "824",
+   "name": "Vinbladsdolma m. ris konserv. veg.",
+   "groups": [
+    "Grönsaks- rotfrukts- baljväxträtter o produkter"
+   ],
+   "spice": "no",
+   "kind": "dish"
+  },
+  {
+   "key": "315",
+   "name": "Grönsaksbiff rotfruktsbiff stekt veg.",
+   "groups": [
+    "Grönsaks- rotfrukts- baljväxträtter o produkter"
+   ],
+   "spice": "no",
+   "kind": "component"
+  },
+  {
+   "key": "314",
+   "name": "Rotfrukter stekta glacerade m. honung",
+   "groups": [
+    "Grönsaks- rotfrukts- baljväxträtter o produkter"
+   ],
+   "spice": "no",
+   "kind": "component"
+  },
+  {
+   "key": "6455",
+   "name": "Gryta chiligryta m. bönor linser sojakorv veg.",
+   "groups": [
+    "Grönsaks- rotfrukts- baljväxträtter o produkter"
+   ],
+   "spice": "no",
+   "kind": "dish"
+  },
+  {
+   "key": "6402",
+   "name": "Grönsaksbiff ärt- och kålrotsbiff stekt veg. kylvara",
+   "groups": [
+    "Grönsaks- rotfrukts- baljväxträtter o produkter"
+   ],
+   "spice": "no",
+   "kind": "component"
+  },
+  {
+   "key": "259",
+   "name": "Sillpudding",
+   "groups": [
+    "Fisk o skaldjursprodukter o rätter"
+   ],
+   "spice": "no",
+   "kind": "dish"
+  },
+  {
+   "key": "1359",
+   "name": "Fiskgratäng m. räkor u. potatismos",
+   "groups": [
+    "Fisk o skaldjursprodukter o rätter"
+   ],
+   "spice": "no",
+   "kind": "dish"
+  },
+  {
+   "key": "5837",
+   "name": "Fisk m. apelsin chili ugnsstekt",
+   "groups": [
+    "Fisk o skaldjursprodukter o rätter"
+   ],
+   "spice": "no",
+   "kind": "component"
+  },
+  {
+   "key": "1313",
+   "name": "Hälleflundra panerad stekt",
+   "groups": [
+    "Fisk o skaldjursprodukter o rätter"
+   ],
+   "spice": "no",
+   "kind": "component"
+  },
+  {
+   "key": "1365",
+   "name": "Sushi nigiri m. tonfisk",
+   "groups": [
+    "Fisk o skaldjursprodukter o rätter"
+   ],
+   "spice": "no",
+   "kind": "dish"
+  },
+  {
+   "key": "6367",
+   "name": "Gryta fiskgryta m. torsk kokosmjölk curry",
+   "groups": [
+    "Fisk o skaldjursprodukter o rätter"
+   ],
+   "spice": "no",
+   "kind": "dish"
+  },
+  {
+   "key": "168",
+   "name": "Hårt bröd glutenfritt fibrer ca 7%",
+   "groups": [
+    "Hårt bröd"
+   ],
+   "spice": "no",
+   "kind": "component"
+  },
+  {
+   "key": "7052",
+   "name": "Rågkli",
+   "groups": [
+    "Mjöl stärkelse kli"
+   ],
+   "spice": "no",
+   "kind": "base"
+  },
+  {
+   "key": "1427",
+   "name": "Blodpalt",
+   "groups": [
+    "Blodprodukter blodrätter"
+   ],
+   "spice": "no",
+   "kind": "dish"
+  },
+  {
+   "key": "5966",
+   "name": "Korv falukorv tillagad kött 58%",
+   "groups": [
+    "Korv"
+   ],
+   "spice": "no",
+   "kind": "component"
+  },
+  {
+   "key": "6759",
+   "name": "Bröd fröbröd fullkorn vete råg",
+   "groups": [
+    "Mjukt bröd"
+   ],
+   "spice": "no",
+   "kind": "component"
+  },
+  {
+   "key": "1475",
+   "name": "Leverpastej skivbar fett ca 22%",
+   "groups": [
+    "Kött processat"
+   ],
+   "spice": "no",
+   "kind": "component"
+  },
+  {
+   "key": "2078",
+   "name": "Löksås m. grädde",
+   "groups": [
+    "Sås dressing majonnäs"
+   ],
+   "spice": "no",
+   "kind": "component"
+  },
+  {
+   "key": "1465",
+   "name": "Gryta levergryta nöt",
+   "groups": [
+    "Inälvor organ produkter o rätter"
+   ],
+   "spice": "no",
+   "kind": "dish"
+  },
+  {
+   "key": "1413",
+   "name": "Västkustsallad m. musslor räkor champinjon dressing hemlagad",
+   "groups": [
+    "Sallad blandad mat"
+   ],
+   "spice": "no",
+   "kind": "dish"
+  },
+  {
+   "key": "6265",
+   "name": "Sojaprotein bitar frysvara typ Oumph®",
+   "groups": [
+    "Vegetabiliskt protein produkter och rätter"
+   ],
+   "spice": "no",
+   "kind": "component"
+  },
+  {
+   "key": "1778",
+   "name": "Glassås choklad",
+   "groups": [
+    "Söta soppor kräm o efterrättssås"
+   ],
+   "spice": "no",
+   "kind": "neither"
+  },
+  {
+   "key": "119",
+   "name": "Filmjölk långfil fett 3% berikad",
+   "groups": [
+    "Naturell fil yoghurt"
+   ],
+   "spice": "no",
+   "kind": "neither"
+  },
+  {
+   "key": "4615",
+   "name": "Alaska pollock rå",
+   "groups": [
+    "Fisk färsk fryst kokt"
+   ],
+   "spice": "no",
+   "kind": "base"
+  },
+  {
+   "key": "610",
+   "name": "Russin",
+   "groups": [
+    "Frukt o bär torkade"
+   ],
+   "spice": "no",
+   "kind": "base"
+  },
+  {
+   "key": "1171",
+   "name": "Kyckling ben rå m. skinn",
+   "groups": [
+    "Fågel"
+   ],
+   "spice": "no",
+   "kind": "base"
+  },
+  {
+   "key": "1810",
+   "name": "Äppelmos lättsockrad",
+   "groups": [
+    "Sylt marmelad gelé äppelmos o dyl"
+   ],
+   "spice": "no",
+   "kind": "neither"
+  },
+  {
+   "key": "741",
+   "name": "Räkcrêpe värmd fyllning 37% frysvara",
+   "groups": [
+    "Pannkakor, våfflor, crêpes"
+   ],
+   "spice": "no",
+   "kind": "dish"
+  },
+  {
+   "key": "1998",
+   "name": "Brunsås tillagad pulver m. mjölk vatten",
+   "groups": [
+    "Sås dressing majonnäs"
+   ],
+   "spice": "no",
+   "kind": "component"
+  },
+  {
+   "key": "6802",
+   "name": "Glass havreglass chokladfudge",
+   "groups": [
+    "Glass"
+   ],
+   "spice": "no",
+   "kind": "neither"
+  },
+  {
+   "key": "5060",
+   "name": "Vildsvin kött rå",
+   "groups": [
+    "Kött färskt fryst tillagat"
+   ],
+   "spice": "no",
+   "kind": "base"
+  },
+  {
+   "key": "6870",
+   "name": "Våffelmix glutenfri",
+   "groups": [
+    "Mjöl stärkelse kli"
+   ],
+   "spice": "no",
+   "kind": "neither"
+  },
+  {
+   "key": "1189",
+   "name": "Ripa stekt",
+   "groups": [
+    "Fågel"
+   ],
+   "spice": "no",
+   "kind": "component"
+  },
+  {
+   "key": "1848",
+   "name": "Mjölkchoklad m. hackade hasselnötter",
+   "groups": [
+    "Godis som innehåller choklad"
+   ],
+   "spice": "no",
+   "kind": "neither"
+  },
+  {
+   "key": "1748",
+   "name": "Saftsås",
+   "groups": [
+    "Söta soppor kräm o efterrättssås"
+   ],
+   "spice": "no",
+   "kind": "neither"
+  }
+ ],
+ "answers": [
+  {
+   "key": "6666",
+   "question": "spice",
+   "language": "English",
+   "alone": true,
+   "probabilities": [
+    0.030000000000000027,
+    0.97
+   ],
+   "seconds": 0.09612379500001111,
+   "tokens": 306,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "6666",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": true,
+   "probabilities": [
+    0.06000000000000005,
+    0.94
+   ],
+   "seconds": 0.101262265999992,
+   "tokens": 311,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "6666",
+   "question": "kind",
+   "language": "English",
+   "alone": true,
+   "probabilities": [
+    0.86,
+    0.07,
+    0.0,
+    0.07
+   ],
+   "seconds": 0.07996659400001249,
+   "tokens": 395,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "6666",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": true,
+   "probabilities": [
+    0.99,
+    0.0,
+    0.0,
+    0.01
+   ],
+   "seconds": 0.10239062400000876,
+   "tokens": 428,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "7196",
+   "question": "spice",
+   "language": "English",
+   "alone": true,
+   "probabilities": [
+    0.020000000000000018,
+    0.98
+   ],
+   "seconds": 0.09597830699999577,
+   "tokens": 309,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "7196",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": true,
+   "probabilities": [
+    0.06000000000000005,
+    0.94
+   ],
+   "seconds": 0.08940198000001942,
+   "tokens": 314,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "7196",
+   "question": "kind",
+   "language": "English",
+   "alone": true,
+   "probabilities": [
+    0.87,
+    0.03,
+    0.0,
+    0.1
+   ],
+   "seconds": 0.09326279199999021,
+   "tokens": 398,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "7196",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": true,
+   "probabilities": [
+    0.99,
+    0.0,
+    0.0,
+    0.01
+   ],
+   "seconds": 0.12441310299999486,
+   "tokens": 431,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "2306",
+   "question": "spice",
+   "language": "English",
+   "alone": true,
+   "probabilities": [
+    0.030000000000000027,
+    0.97
+   ],
+   "seconds": 0.1004515500000025,
+   "tokens": 302,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "2306",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": true,
+   "probabilities": [
+    0.06000000000000005,
+    0.94
+   ],
+   "seconds": 0.1321441310000182,
+   "tokens": 307,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "2306",
+   "question": "kind",
+   "language": "English",
+   "alone": true,
+   "probabilities": [
+    0.82,
+    0.01,
+    0.0,
+    0.17
+   ],
+   "seconds": 0.10305998600000521,
+   "tokens": 391,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "2306",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": true,
+   "probabilities": [
+    0.98,
+    0.0,
+    0.0,
+    0.02
+   ],
+   "seconds": 0.10878721400001723,
+   "tokens": 424,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "7199",
+   "question": "spice",
+   "language": "English",
+   "alone": true,
+   "probabilities": [
+    0.030000000000000027,
+    0.97
+   ],
+   "seconds": 0.08405902600000559,
+   "tokens": 309,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "7199",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": true,
+   "probabilities": [
+    0.06999999999999995,
+    0.93
+   ],
+   "seconds": 0.16976634399998147,
+   "tokens": 314,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "7199",
+   "question": "kind",
+   "language": "English",
+   "alone": true,
+   "probabilities": [
+    0.95,
+    0.01,
+    0.0,
+    0.04
+   ],
+   "seconds": 0.10592991699999743,
+   "tokens": 398,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "7199",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": true,
+   "probabilities": [
+    0.99,
+    0.0,
+    0.0,
+    0.01
+   ],
+   "seconds": 0.16891593000002558,
+   "tokens": 431,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "7197",
+   "question": "spice",
+   "language": "English",
+   "alone": true,
+   "probabilities": [
+    0.030000000000000027,
+    0.97
+   ],
+   "seconds": 0.1010691649999842,
+   "tokens": 308,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "7197",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": true,
+   "probabilities": [
+    0.08999999999999997,
+    0.91
+   ],
+   "seconds": 0.09342957699999488,
+   "tokens": 313,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "7197",
+   "question": "kind",
+   "language": "English",
+   "alone": true,
+   "probabilities": [
+    0.97,
+    0.01,
+    0.0,
+    0.02
+   ],
+   "seconds": 0.0996505720000016,
+   "tokens": 397,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "7197",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": true,
+   "probabilities": [
+    1.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "seconds": 0.10426716799997848,
+   "tokens": 430,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "5973",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.040000000000000036,
+    0.96
+   ],
+   "seconds": 0.10280313100000171,
+   "tokens": 307,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "5973",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.06000000000000005,
+    0.94
+   ],
+   "seconds": 0.3446418979999919,
+   "tokens": 312,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "5973",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.55,
+    0.36,
+    0.04,
+    0.05
+   ],
+   "seconds": 0.3884937869999874,
+   "tokens": 396,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "5973",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.9,
+    0.05,
+    0.02,
+    0.03
+   ],
+   "seconds": 0.38242506200001003,
+   "tokens": 429,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "7198",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.030000000000000027,
+    0.97
+   ],
+   "seconds": 0.3317202039999927,
+   "tokens": 307,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "7198",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.07999999999999996,
+    0.92
+   ],
+   "seconds": 0.3111385570000209,
+   "tokens": 312,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "7198",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.94,
+    0.03,
+    0.0,
+    0.03
+   ],
+   "seconds": 0.3535528799999952,
+   "tokens": 396,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "7198",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.99,
+    0.0,
+    0.0,
+    0.01
+   ],
+   "seconds": 0.3416387860000043,
+   "tokens": 429,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "7195",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.020000000000000018,
+    0.98
+   ],
+   "seconds": 0.09472686900002714,
+   "tokens": 307,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "7195",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.050000000000000044,
+    0.95
+   ],
+   "seconds": 0.1124915549999912,
+   "tokens": 312,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "7195",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.95,
+    0.01,
+    0.0,
+    0.04
+   ],
+   "seconds": 0.09607931599998665,
+   "tokens": 396,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "7195",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.99,
+    0.0,
+    0.0,
+    0.01
+   ],
+   "seconds": 0.10258448800001929,
+   "tokens": 429,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1978",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.41000000000000003,
+    0.59
+   ],
+   "seconds": 0.1107067279999967,
+   "tokens": 301,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1978",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.47,
+    0.53
+   ],
+   "seconds": 0.08917897300000277,
+   "tokens": 306,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1978",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.94,
+    0.01,
+    0.0,
+    0.05
+   ],
+   "seconds": 0.12117388400000095,
+   "tokens": 390,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1978",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.96,
+    0.0,
+    0.0,
+    0.04
+   ],
+   "seconds": 0.1066539139999918,
+   "tokens": 423,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1976",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.71,
+    0.29
+   ],
+   "seconds": 0.10549888200000623,
+   "tokens": 301,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1976",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.74,
+    0.26
+   ],
+   "seconds": 0.09348232400000711,
+   "tokens": 306,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1976",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.91,
+    0.0,
+    0.0,
+    0.09
+   ],
+   "seconds": 0.07942368999999871,
+   "tokens": 390,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1976",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.96,
+    0.0,
+    0.0,
+    0.04
+   ],
+   "seconds": 0.11765029800000093,
+   "tokens": 423,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1975",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.6,
+    0.4
+   ],
+   "seconds": 0.11901372099998753,
+   "tokens": 302,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1975",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.7,
+    0.3
+   ],
+   "seconds": 0.09631140900000901,
+   "tokens": 307,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1975",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.95,
+    0.01,
+    0.0,
+    0.04
+   ],
+   "seconds": 0.07909677099999612,
+   "tokens": 391,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1975",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.97,
+    0.0,
+    0.0,
+    0.03
+   ],
+   "seconds": 0.10370245600000771,
+   "tokens": 424,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "2883",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.56,
+    0.44
+   ],
+   "seconds": 0.09315574499999002,
+   "tokens": 302,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "2883",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.5700000000000001,
+    0.43
+   ],
+   "seconds": 0.08235368200001858,
+   "tokens": 307,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "2883",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.96,
+    0.01,
+    0.0,
+    0.03
+   ],
+   "seconds": 0.12090499499998941,
+   "tokens": 391,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "2883",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.0,
+    0.0,
+    0.02
+   ],
+   "seconds": 0.07858752100000288,
+   "tokens": 424,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "504",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.080805856999973,
+   "tokens": 321,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "504",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.08757840600000577,
+   "tokens": 326,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "504",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.02,
+    0.01,
+    0.97,
+    0.0
+   ],
+   "seconds": 0.09605571599999507,
+   "tokens": 410,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "504",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.13,
+    0.01,
+    0.86,
+    0.0
+   ],
+   "seconds": 0.11055656700000327,
+   "tokens": 443,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1126",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.10848597099999324,
+   "tokens": 322,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1126",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.08789581499999599,
+   "tokens": 327,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1126",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.02,
+    0.98,
+    0.0
+   ],
+   "seconds": 0.09454188399999452,
+   "tokens": 411,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1126",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.09,
+    0.91,
+    0.0
+   ],
+   "seconds": 0.09908576200001562,
+   "tokens": 444,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1132",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.97,
+    0.03
+   ],
+   "seconds": 0.11650759500000163,
+   "tokens": 315,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1132",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.10457508899997947,
+   "tokens": 320,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1132",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.84,
+    0.16,
+    0.0
+   ],
+   "seconds": 0.09116116799998508,
+   "tokens": 404,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1132",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.88,
+    0.12,
+    0.0
+   ],
+   "seconds": 0.10152905900000064,
+   "tokens": 437,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "2930",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.9,
+    0.1
+   ],
+   "seconds": 0.09034937100000207,
+   "tokens": 318,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "2930",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.9299999999999999,
+    0.07
+   ],
+   "seconds": 0.08027574300001561,
+   "tokens": 323,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "2930",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.01,
+    0.62,
+    0.37,
+    0.0
+   ],
+   "seconds": 0.11192779199998881,
+   "tokens": 407,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "2930",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.01,
+    0.72,
+    0.27,
+    0.0
+   ],
+   "seconds": 0.09442003199998794,
+   "tokens": 440,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "6984",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.95,
+    0.05
+   ],
+   "seconds": 0.12686762900000303,
+   "tokens": 324,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "6984",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.96,
+    0.04
+   ],
+   "seconds": 0.1356638390000171,
+   "tokens": 329,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "6984",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.0,
+    1.0,
+    0.0
+   ],
+   "seconds": 0.09652152500001421,
+   "tokens": 413,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "6984",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.01,
+    0.99,
+    0.0
+   ],
+   "seconds": 0.09751639200001705,
+   "tokens": 446,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "7062",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.08147992499999646,
+   "tokens": 316,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "7062",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.09280326900000091,
+   "tokens": 321,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "7062",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.01,
+    0.64,
+    0.35,
+    0.0
+   ],
+   "seconds": 0.10360821699998723,
+   "tokens": 405,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "7062",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.02,
+    0.76,
+    0.22,
+    0.0
+   ],
+   "seconds": 0.09606387399998084,
+   "tokens": 438,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "238",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.10823248299999477,
+   "tokens": 323,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "238",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.99,
+    0.01
+   ],
+   "seconds": 0.08650303499999268,
+   "tokens": 328,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "238",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.02,
+    0.56,
+    0.42,
+    0.0
+   ],
+   "seconds": 0.10194444300000782,
+   "tokens": 412,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "238",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.02,
+    0.47,
+    0.51,
+    0.0
+   ],
+   "seconds": 0.10964141700000596,
+   "tokens": 445,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "7191",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.10474419799999168,
+   "tokens": 316,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "7191",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.11127296399999409,
+   "tokens": 321,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "7191",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.19,
+    0.81,
+    0.0
+   ],
+   "seconds": 0.10218438100000071,
+   "tokens": 405,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "7191",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.38,
+    0.62,
+    0.0
+   ],
+   "seconds": 0.10682730000002039,
+   "tokens": 438,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "282",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.99,
+    0.01
+   ],
+   "seconds": 0.07848637899999744,
+   "tokens": 316,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "282",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.10420380799999407,
+   "tokens": 321,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "282",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.56,
+    0.41,
+    0.03
+   ],
+   "seconds": 0.09736740600001781,
+   "tokens": 405,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "282",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.44,
+    0.55,
+    0.01
+   ],
+   "seconds": 0.13257412699999804,
+   "tokens": 438,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "270",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.12013991500000998,
+   "tokens": 324,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "270",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.99,
+    0.01
+   ],
+   "seconds": 0.07710406799998282,
+   "tokens": 329,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "270",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.37,
+    0.63,
+    0.0
+   ],
+   "seconds": 0.07423319000000106,
+   "tokens": 413,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "270",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.23,
+    0.77,
+    0.0
+   ],
+   "seconds": 0.10046493999999484,
+   "tokens": 446,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "264",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.13659416599998053,
+   "tokens": 317,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "264",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.0897084199999938,
+   "tokens": 322,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "264",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.56,
+    0.44,
+    0.0
+   ],
+   "seconds": 0.09628440099999125,
+   "tokens": 406,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "264",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.68,
+    0.32,
+    0.0
+   ],
+   "seconds": 0.13004124799999772,
+   "tokens": 439,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "6762",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.97,
+    0.03
+   ],
+   "seconds": 0.10103325200000768,
+   "tokens": 317,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "6762",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.07410742600001186,
+   "tokens": 322,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "6762",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.01,
+    0.89,
+    0.07,
+    0.03
+   ],
+   "seconds": 0.1007866310000054,
+   "tokens": 406,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "6762",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.01,
+    0.88,
+    0.1,
+    0.01
+   ],
+   "seconds": 0.13137330700001826,
+   "tokens": 439,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "433",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.09767343800001527,
+   "tokens": 323,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "433",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.08355948900000953,
+   "tokens": 328,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "433",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.35,
+    0.65,
+    0.0
+   ],
+   "seconds": 0.11824648499998602,
+   "tokens": 412,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "433",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.29,
+    0.71,
+    0.0
+   ],
+   "seconds": 0.11283423500000822,
+   "tokens": 445,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "824",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.96,
+    0.04
+   ],
+   "seconds": 0.10022275200000763,
+   "tokens": 328,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "824",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.97,
+    0.03
+   ],
+   "seconds": 0.09868557099997588,
+   "tokens": 333,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "824",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.01,
+    0.99,
+    0.0
+   ],
+   "seconds": 0.07905486100000303,
+   "tokens": 417,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "824",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.03,
+    0.97,
+    0.0
+   ],
+   "seconds": 0.11127720400000385,
+   "tokens": 450,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "315",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.97,
+    0.03
+   ],
+   "seconds": 0.10958548199999996,
+   "tokens": 332,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "315",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.08791738400000781,
+   "tokens": 337,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "315",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.11,
+    0.89,
+    0.0
+   ],
+   "seconds": 0.11793320200001745,
+   "tokens": 421,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "315",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.01,
+    0.33,
+    0.66,
+    0.0
+   ],
+   "seconds": 0.10643804800000112,
+   "tokens": 454,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "314",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.97,
+    0.03
+   ],
+   "seconds": 0.09550129000001562,
+   "tokens": 329,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "314",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.10550025900002424,
+   "tokens": 334,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "314",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.72,
+    0.28,
+    0.0
+   ],
+   "seconds": 0.07744468600000687,
+   "tokens": 418,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "314",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.77,
+    0.23,
+    0.0
+   ],
+   "seconds": 0.09316465699998844,
+   "tokens": 451,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "6455",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.95,
+    0.05
+   ],
+   "seconds": 0.08539852100000189,
+   "tokens": 336,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "6455",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.97,
+    0.03
+   ],
+   "seconds": 0.08653978099999904,
+   "tokens": 341,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "6455",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.0,
+    1.0,
+    0.0
+   ],
+   "seconds": 0.0942651519999913,
+   "tokens": 425,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "6455",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.02,
+    0.98,
+    0.0
+   ],
+   "seconds": 0.07452912900001252,
+   "tokens": 458,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "6402",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.10000673999999776,
+   "tokens": 337,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "6402",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.09195058800000311,
+   "tokens": 342,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "6402",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.17,
+    0.83,
+    0.0
+   ],
+   "seconds": 0.09569542200000569,
+   "tokens": 426,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "6402",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.01,
+    0.34,
+    0.65,
+    0.0
+   ],
+   "seconds": 0.08533852799999408,
+   "tokens": 459,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "259",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.0822264290000021,
+   "tokens": 314,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "259",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.0919838739999932,
+   "tokens": 319,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "259",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.01,
+    0.02,
+    0.86,
+    0.11
+   ],
+   "seconds": 0.08128071400000181,
+   "tokens": 403,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "259",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.02,
+    0.04,
+    0.92,
+    0.02
+   ],
+   "seconds": 0.10978679600000874,
+   "tokens": 436,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1359",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.08302303499999653,
+   "tokens": 325,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1359",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.13464374399998746,
+   "tokens": 330,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1359",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.0,
+    1.0,
+    0.0
+   ],
+   "seconds": 0.1005771789999983,
+   "tokens": 414,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1359",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.01,
+    0.99,
+    0.0
+   ],
+   "seconds": 0.10082075200000418,
+   "tokens": 447,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "5837",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.96,
+    0.04
+   ],
+   "seconds": 0.09321558999999979,
+   "tokens": 321,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "5837",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.97,
+    0.03
+   ],
+   "seconds": 0.3047483730000238,
+   "tokens": 326,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "5837",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.02,
+    0.98,
+    0.0
+   ],
+   "seconds": 0.09064700500002232,
+   "tokens": 410,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "5837",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.15,
+    0.85,
+    0.0
+   ],
+   "seconds": 0.08910571600000594,
+   "tokens": 443,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1313",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.09376613099999531,
+   "tokens": 319,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1313",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.08733954199999516,
+   "tokens": 324,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1313",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.04,
+    0.96,
+    0.0
+   ],
+   "seconds": 0.11000703400000589,
+   "tokens": 408,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1313",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.01,
+    0.38,
+    0.61,
+    0.0
+   ],
+   "seconds": 0.09313479499999744,
+   "tokens": 441,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1365",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.09353150500001561,
+   "tokens": 318,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1365",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.09685749299998747,
+   "tokens": 323,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1365",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.01,
+    0.21,
+    0.78,
+    0.0
+   ],
+   "seconds": 0.094030881000009,
+   "tokens": 407,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1365",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.01,
+    0.2,
+    0.79,
+    0.0
+   ],
+   "seconds": 0.09618099899998356,
+   "tokens": 440,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "6367",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.96,
+    0.04
+   ],
+   "seconds": 0.06927240300001358,
+   "tokens": 325,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "6367",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.97,
+    0.03
+   ],
+   "seconds": 0.10740029799998752,
+   "tokens": 330,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "6367",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.0,
+    1.0,
+    0.0
+   ],
+   "seconds": 0.10174428900000976,
+   "tokens": 414,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "6367",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.02,
+    0.98,
+    0.0
+   ],
+   "seconds": 0.09933311099999287,
+   "tokens": 447,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "168",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.08138360600000283,
+   "tokens": 316,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "168",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.99,
+    0.01
+   ],
+   "seconds": 0.09741356200001405,
+   "tokens": 321,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "168",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.07,
+    0.54,
+    0.1,
+    0.29
+   ],
+   "seconds": 0.09854706199999441,
+   "tokens": 405,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "168",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.26,
+    0.47,
+    0.03,
+    0.24
+   ],
+   "seconds": 0.0922521409999888,
+   "tokens": 438,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "7052",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.09819414000000393,
+   "tokens": 307,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "7052",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.10751432800000771,
+   "tokens": 312,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "7052",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.99,
+    0.0,
+    0.0,
+    0.01
+   ],
+   "seconds": 0.07639656899999636,
+   "tokens": 396,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "7052",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.01,
+    0.0,
+    0.01
+   ],
+   "seconds": 0.10922156699999164,
+   "tokens": 429,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1427",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.97,
+    0.03
+   ],
+   "seconds": 0.09621658399998978,
+   "tokens": 307,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1427",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.09009705400001167,
+   "tokens": 312,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1427",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.01,
+    0.1,
+    0.88,
+    0.01
+   ],
+   "seconds": 0.09961587200001532,
+   "tokens": 396,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1427",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.04,
+    0.16,
+    0.8,
+    0.0
+   ],
+   "seconds": 0.0901373830000125,
+   "tokens": 429,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "5966",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.09045205999998984,
+   "tokens": 313,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "5966",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.1168548610000073,
+   "tokens": 318,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "5966",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.09,
+    0.42,
+    0.21,
+    0.28
+   ],
+   "seconds": 0.07937165299998128,
+   "tokens": 402,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "5966",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.15,
+    0.64,
+    0.16,
+    0.05
+   ],
+   "seconds": 0.12052050400001235,
+   "tokens": 435,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "6759",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.99,
+    0.01
+   ],
+   "seconds": 0.09774403900001971,
+   "tokens": 313,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "6759",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.99,
+    0.01
+   ],
+   "seconds": 0.09801632299999596,
+   "tokens": 318,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "6759",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.08,
+    0.54,
+    0.08,
+    0.3
+   ],
+   "seconds": 0.07593224799998666,
+   "tokens": 402,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "6759",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.21,
+    0.64,
+    0.05,
+    0.1
+   ],
+   "seconds": 0.11723707499999136,
+   "tokens": 435,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1475",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.08630505299998958,
+   "tokens": 315,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1475",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.10728432499999485,
+   "tokens": 320,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1475",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.04,
+    0.75,
+    0.04,
+    0.17
+   ],
+   "seconds": 0.11353656500000398,
+   "tokens": 404,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1475",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.15,
+    0.48,
+    0.04,
+    0.33
+   ],
+   "seconds": 0.08431780399999411,
+   "tokens": 437,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "2078",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.96,
+    0.04
+   ],
+   "seconds": 0.12384513699998934,
+   "tokens": 311,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "2078",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.09427214299998354,
+   "tokens": 316,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "2078",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.01,
+    0.98,
+    0.0,
+    0.01
+   ],
+   "seconds": 0.09620750399997746,
+   "tokens": 400,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "2078",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.14,
+    0.82,
+    0.01,
+    0.03
+   ],
+   "seconds": 0.12594148799999516,
+   "tokens": 433,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1465",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.09633055899999476,
+   "tokens": 312,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1465",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.08333844700001691,
+   "tokens": 317,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1465",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.0,
+    1.0,
+    0.0
+   ],
+   "seconds": 0.10429258499999605,
+   "tokens": 401,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1465",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.01,
+    0.99,
+    0.0
+   ],
+   "seconds": 0.09143578600000524,
+   "tokens": 434,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1413",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.97,
+    0.03
+   ],
+   "seconds": 0.07660161999999104,
+   "tokens": 325,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1413",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.09966430500000456,
+   "tokens": 330,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1413",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.01,
+    0.99,
+    0.0
+   ],
+   "seconds": 0.09983395000000428,
+   "tokens": 414,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1413",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.04,
+    0.96,
+    0.0
+   ],
+   "seconds": 0.09048485600001754,
+   "tokens": 447,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "6265",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.10105139700002042,
+   "tokens": 320,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "6265",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.08474717799998643,
+   "tokens": 325,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "6265",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.62,
+    0.23,
+    0.11,
+    0.04
+   ],
+   "seconds": 0.10066761100000576,
+   "tokens": 409,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "6265",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.74,
+    0.08,
+    0.17,
+    0.01
+   ],
+   "seconds": 0.10313881499999411,
+   "tokens": 442,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1778",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.1002084600000046,
+   "tokens": 316,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1778",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.07525085900002182,
+   "tokens": 321,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1778",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.01,
+    0.17,
+    0.11,
+    0.71
+   ],
+   "seconds": 0.07954072600000472,
+   "tokens": 405,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1778",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.04,
+    0.49,
+    0.15,
+    0.32
+   ],
+   "seconds": 0.09798750600000972,
+   "tokens": 438,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "119",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.99,
+    0.01
+   ],
+   "seconds": 0.09815642600000274,
+   "tokens": 317,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "119",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.99,
+    0.01
+   ],
+   "seconds": 0.09072249899998042,
+   "tokens": 322,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "119",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.52,
+    0.15,
+    0.06,
+    0.27
+   ],
+   "seconds": 0.08724084799999332,
+   "tokens": 406,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "119",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.74,
+    0.03,
+    0.04,
+    0.19
+   ],
+   "seconds": 0.07857244900000637,
+   "tokens": 439,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "4615",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.11119763100001023,
+   "tokens": 310,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "4615",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.99,
+    0.01
+   ],
+   "seconds": 0.10042218899999966,
+   "tokens": 315,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "4615",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.99,
+    0.01,
+    0.0,
+    0.0
+   ],
+   "seconds": 0.08543155200001706,
+   "tokens": 399,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "4615",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.99,
+    0.01,
+    0.0,
+    0.0
+   ],
+   "seconds": 0.10606279099999938,
+   "tokens": 432,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "610",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.96,
+    0.04
+   ],
+   "seconds": 0.09038268800000537,
+   "tokens": 307,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "610",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.97,
+    0.03
+   ],
+   "seconds": 0.11018115899997838,
+   "tokens": 312,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "610",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.6,
+    0.01,
+    0.0,
+    0.39
+   ],
+   "seconds": 0.10454020600002423,
+   "tokens": 396,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "610",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.85,
+    0.0,
+    0.0,
+    0.15
+   ],
+   "seconds": 0.09169641200000456,
+   "tokens": 429,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1171",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.99,
+    0.01
+   ],
+   "seconds": 0.11684559700000818,
+   "tokens": 308,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1171",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.99,
+    0.01
+   ],
+   "seconds": 0.11709268399999928,
+   "tokens": 313,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1171",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    1.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "seconds": 0.09215780799999607,
+   "tokens": 397,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1171",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    1.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "seconds": 0.09200727800001118,
+   "tokens": 430,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1810",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.1359174629999984,
+   "tokens": 316,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1810",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.07581347400000027,
+   "tokens": 321,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1810",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.01,
+    0.21,
+    0.0,
+    0.78
+   ],
+   "seconds": 0.09519564999999375,
+   "tokens": 405,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1810",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.11,
+    0.24,
+    0.02,
+    0.63
+   ],
+   "seconds": 0.07889059600000792,
+   "tokens": 438,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "741",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.99,
+    0.01
+   ],
+   "seconds": 0.14915108900001428,
+   "tokens": 327,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "741",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.99,
+    0.01
+   ],
+   "seconds": 0.08007620900002621,
+   "tokens": 332,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "741",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.05,
+    0.95,
+    0.0
+   ],
+   "seconds": 0.10999772599998892,
+   "tokens": 416,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "741",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.08,
+    0.92,
+    0.0
+   ],
+   "seconds": 0.08030487599998537,
+   "tokens": 449,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1998",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.9299999999999999,
+    0.07
+   ],
+   "seconds": 0.09743228799999315,
+   "tokens": 315,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1998",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.96,
+    0.04
+   ],
+   "seconds": 0.07905285700002196,
+   "tokens": 320,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1998",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.03,
+    0.84,
+    0.04,
+    0.09
+   ],
+   "seconds": 0.0912323709999896,
+   "tokens": 404,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1998",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.14,
+    0.77,
+    0.02,
+    0.07
+   ],
+   "seconds": 0.08545928999998864,
+   "tokens": 437,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "6802",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.11650378000001638,
+   "tokens": 306,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "6802",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.11789984999998637,
+   "tokens": 311,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "6802",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.0,
+    0.02,
+    0.98
+   ],
+   "seconds": 0.0814850060000083,
+   "tokens": 395,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "6802",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.0,
+    0.01,
+    0.99
+   ],
+   "seconds": 0.09320836899999563,
+   "tokens": 428,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "5060",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.99,
+    0.01
+   ],
+   "seconds": 0.09683317500000044,
+   "tokens": 315,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "5060",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.99,
+    0.01
+   ],
+   "seconds": 0.09732451200000014,
+   "tokens": 320,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "5060",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    1.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "seconds": 0.08344832000000224,
+   "tokens": 404,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "5060",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    1.0,
+    0.0,
+    0.0,
+    0.0
+   ],
+   "seconds": 0.08217461700002104,
+   "tokens": 437,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "6870",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.99,
+    0.01
+   ],
+   "seconds": 0.11177720200001318,
+   "tokens": 311,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "6870",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.09952061499998877,
+   "tokens": 316,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "6870",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.88,
+    0.1,
+    0.0,
+    0.02
+   ],
+   "seconds": 0.07919299200000296,
+   "tokens": 400,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "6870",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.9,
+    0.07,
+    0.0,
+    0.03
+   ],
+   "seconds": 0.08190713800001959,
+   "tokens": 433,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1189",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.97,
+    0.03
+   ],
+   "seconds": 0.09115901300000928,
+   "tokens": 303,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1189",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.98,
+    0.02
+   ],
+   "seconds": 0.10647517800001083,
+   "tokens": 308,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1189",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.12,
+    0.15,
+    0.71,
+    0.02
+   ],
+   "seconds": 0.09236450400001672,
+   "tokens": 392,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1189",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.28,
+    0.39,
+    0.32,
+    0.01
+   ],
+   "seconds": 0.08624035600001889,
+   "tokens": 425,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1848",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.99,
+    0.01
+   ],
+   "seconds": 0.09274894500001096,
+   "tokens": 320,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1848",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.99,
+    0.01
+   ],
+   "seconds": 0.11414535000000114,
+   "tokens": 325,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1848",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "seconds": 0.10717884000001732,
+   "tokens": 409,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1848",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "seconds": 0.10192239099998801,
+   "tokens": 442,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1748",
+   "question": "spice",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.95,
+    0.05
+   ],
+   "seconds": 0.08891695500000196,
+   "tokens": 314,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1748",
+   "question": "spice",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.97,
+    0.03
+   ],
+   "seconds": 0.09488640499998269,
+   "tokens": 319,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1748",
+   "question": "kind",
+   "language": "English",
+   "alone": false,
+   "probabilities": [
+    0.0,
+    0.49,
+    0.1,
+    0.41
+   ],
+   "seconds": 0.08575971000001914,
+   "tokens": 403,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  },
+  {
+   "key": "1748",
+   "question": "kind",
+   "language": "Swedish",
+   "alone": false,
+   "probabilities": [
+    0.01,
+    0.82,
+    0.13,
+    0.04
+   ],
+   "seconds": 0.10129108399999609,
+   "tokens": 436,
+   "model": "jev-1.14.0",
+   "error": "",
+   "retried": ""
+  }
+ ]
+}
