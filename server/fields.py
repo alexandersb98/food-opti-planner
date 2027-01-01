@@ -1,9 +1,10 @@
 """Field types that request and response models share."""
 
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import Field, PlainSerializer, StringConstraints, WithJsonSchema
+from pydantic import AfterValidator, AwareDatetime, Field, PlainSerializer, StringConstraints, WithJsonSchema
 
 from meal_planner.scaling import MULTIPLIER_PRECISION
 
@@ -16,6 +17,17 @@ Name = Annotated[
 
 # The pattern of a text without the character NUL, which Postgres refuses.
 NO_NUL = r"^[^\x00]*$"
+
+
+def _to_utc(time: datetime) -> datetime:
+    try:
+        return time.astimezone(UTC)
+    except OverflowError:
+        raise ValueError("The time is out of range") from None
+
+
+# A moment with a time zone, turned into UTC.
+UtcTime = Annotated[AwareDatetime, AfterValidator(_to_utc)]
 
 # Where a goal's bounds apply: each day, the plan's total or its daily average.
 AppliesTo = Literal["day", "plan_total", "daily_average"]

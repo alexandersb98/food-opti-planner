@@ -13,6 +13,7 @@ from sqlalchemy.orm import InstrumentedAttribute, Session, selectinload
 
 from . import models
 from .jev.client import Option, Question, food_state
+from .label_changes import UnnamedLabel
 
 # More ids than this are not sent to the database: everything is read, and
 # what was not asked for is left out here.
@@ -66,14 +67,24 @@ def states(db: Session, food_ids: Collection[int] | None = None) -> dict[int, di
     else:
         foods = _among(foods, models.SourceFood.id, asked_for)
     names = {food_id: name for food_id, name in db.execute(foods) if asked_for is None or food_id in asked_for}
+    groups = food_groups(db, names)
+    return {food_id: food_state(name, groups.get(food_id, [])) for food_id, name in names.items()}
 
+
+def food_groups(db: Session, food_ids: Collection[int]) -> dict[int, list[str]]:
+    """The names of each food's groups, in name order; a food without any is
+    left out. Of many foods, others than those asked for may be there too."""
     tags = models.source_food_tags.c
     groups: dict[int, list[str]] = {}
     for food_id, group in db.execute(
-        _among(select(tags.food_id, models.Tag.name).join(models.Tag, models.Tag.id == tags.tag_id), tags.food_id, names)
+        _among(
+            select(tags.food_id, models.Tag.name).join(models.Tag, models.Tag.id == tags.tag_id),
+            tags.food_id,
+            food_ids,
+        )
     ):
         groups.setdefault(food_id, []).append(group)
-    return {food_id: food_state(name, groups.get(food_id, [])) for food_id, name in names.items()}
+    return {food_id: sorted(names) for food_id, names in groups.items()}
 
 
 def asked_text(state: Mapping[str, str]) -> str:
@@ -153,8 +164,8 @@ def counts(db: Session, label: models.Label, states: Mapping[int, Mapping[str, s
     )
 
 
-def question_of(label: models.Label) -> Question:
-    """The label as the question Jev gets."""
+def question_of(label: models.Label | UnnamedLabel) -> Question:
+    """The label, stored or as a form has it, as the question Jev gets."""
     return Question(
         kind=label.kind,
         text=label.question,

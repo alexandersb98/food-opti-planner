@@ -526,6 +526,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/labels/try": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try Label
+         * @description Ask Jev about 20 foods at random, or about up to 20 whose name contains
+         *     the word. Stores nothing.
+         */
+        post: operations["try_label_api_labels_try_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/labels/{label_id}": {
         parameters: {
             query?: never;
@@ -540,6 +561,27 @@ export interface paths {
         post?: never;
         /** Delete Label */
         delete: operations["delete_label_api_labels__label_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labels/{label_id}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run Label
+         * @description Ask Jev about up to 40 foods that are due, and store the answers.
+         *     Corrections stay.
+         */
+        post: operations["run_label_api_labels__label_id__run_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1829,6 +1871,32 @@ export interface components {
             /** Questions */
             questions: (components["schemas"]["ClearsAnswers"] | components["schemas"]["DropsCorrections"])[];
         };
+        /**
+         * LabelRan
+         * @description What one call did. The run is over when nothing remains, or when
+         *     `stopped` says why it must end; what was done is kept.
+         */
+        LabelRan: {
+            /** Before */
+            before: string | null;
+            /** Done */
+            done: number;
+            /** Failed */
+            failed: number[];
+            /** Remaining */
+            remaining: number;
+            /** Stopped */
+            stopped: ("daily_limit" | "key_refused" | "unreachable" | "question_refused" | "bad_answers") | null;
+        };
+        /** LabelTried */
+        LabelTried: {
+            /** Failed */
+            failed: number;
+            /** Foods */
+            foods: components["schemas"]["TriedFood"][];
+            /** Stopped */
+            stopped: ("daily_limit" | "key_refused" | "unreachable" | "question_refused" | "bad_answers") | null;
+        };
         /** LabelUpdate */
         LabelUpdate: {
             /**
@@ -2542,6 +2610,21 @@ export interface components {
             /** Unit */
             unit: string;
         };
+        /** RunLabel */
+        RunLabel: {
+            /**
+             * Again
+             * @default false
+             */
+            again: boolean;
+            /** Before */
+            before?: string | null;
+            /**
+             * Skip
+             * @default []
+             */
+            skip: number[];
+        };
         /** Section */
         "Section-Input": {
             /** Items */
@@ -2758,6 +2841,28 @@ export interface components {
             /** Value */
             value: string;
         };
+        /** TriedFood */
+        TriedFood: {
+            /** Confidence */
+            confidence: number | null;
+            /** Groups */
+            groups: string[];
+            /** Name */
+            name: string;
+            /** Probabilities */
+            probabilities: number[];
+            /** Score */
+            score: number | null;
+        };
+        /** TryLabel */
+        TryLabel: {
+            label: components["schemas"]["UnnamedLabel"];
+            /**
+             * Word
+             * @default
+             */
+            word: string;
+        };
         /**
          * UndoAccept
          * @description Undo an Accept: one product, as it was before.
@@ -2850,6 +2955,31 @@ export interface components {
             type: "conversion_needs_decimals" | "conversion_too_large" | "conversion_rounds_to_zero" | "unit_not_for_ingredient" | "unit_not_for_source" | "unit_mismatch" | "unit_has_dependents" | "conversion_for_new_unit";
             /** Unit */
             unit?: string | null;
+        };
+        /**
+         * UnnamedLabel
+         * @description All of a label but its name.
+         */
+        UnnamedLabel: {
+            /**
+             * Add Tag
+             * @default false
+             */
+            add_tag: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "yes_no" | "choice" | "score";
+            /** Options */
+            options: components["schemas"]["LabelOptionFields"][];
+            /** Question */
+            question: string;
+            /**
+             * Tag Cutoff
+             * @default 80
+             */
+            tag_cutoff: number;
         };
         /**
          * Unpriced
@@ -4331,6 +4461,48 @@ export interface operations {
             };
         };
     };
+    try_label_api_labels_try_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TryLabel"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelTried"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Jev is off: the server has no key for it */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"];
+                };
+            };
+        };
+    };
     get_label_api_labels__label_id__get: {
         parameters: {
             query?: never;
@@ -4452,6 +4624,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_label_api_labels__label_id__run_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                label_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunLabel"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelRan"];
+                };
+            };
+            /** @description No such label */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Another label run is going on */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Jev is off: the server has no key for it */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"];
                 };
             };
         };

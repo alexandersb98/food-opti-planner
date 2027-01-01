@@ -193,6 +193,7 @@ def test_the_limits_themselves_are_allowed(client, fields):
     [
         ({"name": "x" * 101}, (["name"], "string_too_long")),
         ({"name": " "}, (["name"], "string_too_short")),
+        ({"name": "a\0"}, (["name"], "string_pattern_mismatch")),
         ({"question": "x" * 1001}, (["question"], "string_too_long")),
         ({"question": " "}, (["question"], "string_too_short")),
         ({"question": "a\0"}, (["question"], "string_pattern_mismatch")),
@@ -372,6 +373,40 @@ def test_removing_an_option_without_corrections_asks_nothing(client, db):
     correct(db, label, "Oats", 0)
     saved(client, label, options=label["options"][:2])
     assert len(corrections(db)) == 1
+
+
+def test_two_options_can_swap_names(client, db):
+    label = create(client)
+    answer(db, label, "Oats")
+    base, component, dish = label["options"]
+    swapped = [{**base, "name": "Component"}, {**component, "name": "Base"}, dish]
+    assert saved(client, label, options=swapped)["options"] == swapped
+    assert get(client, label)["options"] == swapped
+    assert wording_of(db, label) == 2
+    assert probabilities(db) == [{str(option["id"]): 0.25 for option in label["options"]}]
+
+
+def test_an_option_added_again_under_its_name_is_a_new_one(client, db):
+    label = create(client)
+    answer(db, label, "Oats")
+    base, component, dish = label["options"]
+    after = saved(client, label, options=[base, component, {"name": "Dish"}])
+    again = after["options"][2]
+    assert again["name"] == "Dish"
+    assert again["id"] not in [option["id"] for option in label["options"]]
+    assert probabilities(db) == [{str(base["id"]): 0.25, str(component["id"]): 0.25}]
+
+
+def test_a_name_in_use_undoes_a_confirmed_removal(client, db):
+    label, other = create(client), create(client, name="Other")
+    answer(db, label, "Oats", "Milk")
+    correct(db, label, "Oats", 2)
+    before = (get(client, label), probabilities(db), corrections(db))
+    response = put(client, label, name=other["name"], options=label["options"][:2], confirm=True)
+    assert response.status_code == 409
+    assert response.json()["detail"][0]["type"] == "name_in_use"
+    assert (get(client, label), probabilities(db), corrections(db)) == before
+    assert wording_of(db, label) == 1
 
 
 def test_rewording_a_level_keeps_answers_and_corrections(client, db):

@@ -11,6 +11,7 @@ from . import (
     data_sources,
     health,
     ingredients,
+    label_runs,
     labels,
     login,
     plan,
@@ -37,6 +38,7 @@ protected.include_router(data_sources.router)
 protected.include_router(attributes.router)
 protected.include_router(tags.router)
 protected.include_router(labels.router)
+protected.include_router(label_runs.router)
 protected.include_router(ingredients.router)
 protected.include_router(conversions.router)
 protected.include_router(products.router)

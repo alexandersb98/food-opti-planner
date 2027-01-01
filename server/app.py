@@ -69,6 +69,7 @@ def create_app(
     app.state.store = store  # None: Mathem is off
     app.state.store_run = threading.Lock()  # held by a matching or refresh run, one at a time
     app.state.jev = jev  # None: Jev is off
+    app.state.jev_daily_limit = settings.jev_daily_limit
     app.state.label_run = threading.Lock()  # held by a label run, one at a time
     app.state.auth = Auth(settings.password_hash, settings.session_key)
     app.state.running_solve = api.solve.RunningSolve()

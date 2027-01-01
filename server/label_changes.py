@@ -88,7 +88,7 @@ class UnnamedLabel(BaseModel):
 
 
 class LabelFields(UnnamedLabel):
-    name: Name
+    name: Annotated[Name, StringConstraints(pattern=NO_NUL)]
 
 
 class ClearsAnswers(BaseModel):

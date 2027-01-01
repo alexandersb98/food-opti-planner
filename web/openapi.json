@@ -2088,6 +2088,7 @@
           "name": {
             "maxLength": 100,
             "minLength": 1,
+            "pattern": "^[^\\x00]*$",
             "title": "Name",
             "type": "string"
           },
@@ -2249,6 +2250,105 @@
         "title": "LabelQuestions",
         "type": "object"
       },
+      "LabelRan": {
+        "description": "What one call did. The run is over when nothing remains, or when\n`stopped` says why it must end; what was done is kept.",
+        "properties": {
+          "before": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          },
+          "done": {
+            "title": "Done",
+            "type": "integer"
+          },
+          "failed": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Failed",
+            "type": "array"
+          },
+          "remaining": {
+            "title": "Remaining",
+            "type": "integer"
+          },
+          "stopped": {
+            "anyOf": [
+              {
+                "enum": [
+                  "daily_limit",
+                  "key_refused",
+                  "unreachable",
+                  "question_refused",
+                  "bad_answers"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stopped"
+          }
+        },
+        "required": [
+          "done",
+          "failed",
+          "remaining",
+          "stopped",
+          "before"
+        ],
+        "title": "LabelRan",
+        "type": "object"
+      },
+      "LabelTried": {
+        "properties": {
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "foods": {
+            "items": {
+              "$ref": "#/components/schemas/TriedFood"
+            },
+            "title": "Foods",
+            "type": "array"
+          },
+          "stopped": {
+            "anyOf": [
+              {
+                "enum": [
+                  "daily_limit",
+                  "key_refused",
+                  "unreachable",
+                  "question_refused",
+                  "bad_answers"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stopped"
+          }
+        },
+        "required": [
+          "foods",
+          "failed",
+          "stopped"
+        ],
+        "title": "LabelTried",
+        "type": "object"
+      },
       "LabelUpdate": {
         "properties": {
           "add_tag": {
@@ -2273,6 +2373,7 @@
           "name": {
             "maxLength": 100,
             "minLength": 1,
+            "pattern": "^[^\\x00]*$",
             "title": "Name",
             "type": "string"
           },
@@ -4195,6 +4296,37 @@
         "title": "ReviewIngredient",
         "type": "object"
       },
+      "RunLabel": {
+        "properties": {
+          "again": {
+            "default": false,
+            "title": "Again",
+            "type": "boolean"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          },
+          "skip": {
+            "default": [],
+            "items": {
+              "type": "integer"
+            },
+            "title": "Skip",
+            "type": "array"
+          }
+        },
+        "title": "RunLabel",
+        "type": "object"
+      },
       "Section-Input": {
         "properties": {
           "items": {
@@ -4767,6 +4899,76 @@
         "title": "Total",
         "type": "object"
       },
+      "TriedFood": {
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "groups": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Groups",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "probabilities": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Probabilities",
+            "type": "array"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          }
+        },
+        "required": [
+          "name",
+          "groups",
+          "probabilities",
+          "score",
+          "confidence"
+        ],
+        "title": "TriedFood",
+        "type": "object"
+      },
+      "TryLabel": {
+        "properties": {
+          "label": {
+            "$ref": "#/components/schemas/UnnamedLabel"
+          },
+          "word": {
+            "default": "",
+            "title": "Word",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "title": "TryLabel",
+        "type": "object"
+      },
       "UndoAccept": {
         "description": "Undo an Accept: one product, as it was before.",
         "properties": {
@@ -5092,6 +5294,55 @@
           "msg"
         ],
         "title": "UnitChangeRefusal",
+        "type": "object"
+      },
+      "UnnamedLabel": {
+        "description": "All of a label but its name.",
+        "properties": {
+          "add_tag": {
+            "default": false,
+            "title": "Add Tag",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "yes_no",
+              "choice",
+              "score"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/LabelOptionFields"
+            },
+            "maxItems": 20,
+            "minItems": 2,
+            "title": "Options",
+            "type": "array"
+          },
+          "question": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Question",
+            "type": "string"
+          },
+          "tag_cutoff": {
+            "default": 80,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Tag Cutoff",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "question",
+          "options"
+        ],
+        "title": "UnnamedLabel",
         "type": "object"
       },
       "Unpriced": {
@@ -7104,6 +7355,58 @@
         ]
       }
     },
+    "/api/labels/try": {
+      "post": {
+        "description": "Ask Jev about 20 foods at random, or about up to 20 whose name contains\nthe word. Stores nothing.",
+        "operationId": "try_label_api_labels_try_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TryLabel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabelTried"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldErrors"
+                }
+              }
+            },
+            "description": "Jev is off: the server has no key for it"
+          }
+        },
+        "summary": "Try Label",
+        "tags": [
+          "labels"
+        ]
+      }
+    },
     "/api/labels/{label_id}": {
       "delete": {
         "operationId": "delete_label_api_labels__label_id__delete",
@@ -7251,6 +7554,82 @@
           }
         },
         "summary": "Update Label",
+        "tags": [
+          "labels"
+        ]
+      }
+    },
+    "/api/labels/{label_id}/run": {
+      "post": {
+        "description": "Ask Jev about up to 40 foods that are due, and store the answers.\nCorrections stay.",
+        "operationId": "run_label_api_labels__label_id__run_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "label_id",
+            "required": true,
+            "schema": {
+              "title": "Label Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunLabel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabelRan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such label"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldErrors"
+                }
+              }
+            },
+            "description": "Another label run is going on"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldErrors"
+                }
+              }
+            },
+            "description": "Jev is off: the server has no key for it"
+          }
+        },
+        "summary": "Run Label",
         "tags": [
           "labels"
         ]
