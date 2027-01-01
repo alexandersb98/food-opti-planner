@@ -5,9 +5,12 @@ Before food labels are built: does Jev understand short Swedish food names?
 1. Open `foods.csv` in Excel. Fill in both empty columns for every food:
    - `spice`: `yes` or `no`. Is it a spice, a herb or a spice mix used for
      seasoning?
-   - `kind`: `base` (raw or barely processed, used for cooking), `dish` (ready
-     to eat as a meal) or `other` (anything else, such as bread, sweets or
-     drinks).
+   - `kind`: one of these four.
+     - `base`: raw or barely processed, used for cooking.
+     - `component`: prepared, and usually combined with other things to make a
+       meal, such as boiled rice.
+     - `dish`: a meal on its own.
+     - `neither`: none of these, such as sweets, snacks or drinks.
 
    The columns are separated by semicolons, which is what Swedish Excel
    expects. If everything shows up in one column, use Data > From Text/CSV

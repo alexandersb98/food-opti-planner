@@ -55,7 +55,7 @@ FROM_GROUPS = {
 FROM_OTHER_GROUPS = 24
 
 SPICE = ("yes", "no")  # what the user may mark
-KINDS = ("base", "dish", "other")  # also the order of the kind question's options
+KINDS = ("base", "component", "dish", "neither")  # also the order of the kind question's options
 MARKS = {"spice": SPICE, "kind": KINDS}
 
 _NO_YES = (Option("no"), Option("yes"))
@@ -73,8 +73,13 @@ QUESTIONS = {
         "What kind of food is this?",
         (
             Option("Base ingredient", "raw or barely processed, used for cooking"),
-            Option("Complete dish", "ready to eat as a meal"),
-            Option("Other", "anything else, such as bread, sweets or drinks"),
+            Option(
+                "Dish component",
+                "prepared, and usually combined with other things to make a meal, "
+                "such as boiled rice",
+            ),
+            Option("Complete dish", "a meal on its own"),
+            Option("Neither", "none of these, such as sweets, snacks or drinks"),
         ),
     ),
     ("kind", "Swedish"): Question(
@@ -82,8 +87,12 @@ QUESTIONS = {
         "Vilken sorts livsmedel är detta?",
         (
             Option("Basråvara", "rå eller lite bearbetad, används i matlagning"),
-            Option("Färdig rätt", "kan ätas som en måltid"),
-            Option("Annat", "allt annat, som bröd, godis eller dryck"),
+            Option(
+                "Del av en rätt",
+                "tillagad, och kombineras oftast med annat till en måltid, som kokt ris",
+            ),
+            Option("Färdig rätt", "en måltid för sig"),
+            Option("Inget av dessa", "inget av ovanstående, som godis, snacks eller dryck"),
         ),
     ),
 }
@@ -140,6 +149,7 @@ class Graded:
     mark: str
     answer: str
     certainty: int  # percent
+    probabilities: tuple[float, ...]  # Jev's, in the options' order
 
     @property
     def right(self) -> bool:
@@ -191,6 +201,13 @@ class Variant:
         """The commonest mark, and how many foods always answering it gets right."""
         counts = Counter(g.mark for g in self.graded).most_common(1)
         return counts[0] if counts else ("", 0)
+
+    @property
+    def confusion(self) -> dict[str, dict[str, int]]:
+        """Mark -> Jev's answer -> how many foods."""
+        counts = Counter((g.mark, g.answer) for g in self.graded)
+        marks = MARKS[self.question]
+        return {mark: {answer: counts[mark, answer] for answer in marks} for mark in marks}
 
     # The last four are for the spice question.
 
@@ -386,7 +403,8 @@ def grade(row: Row, asked: Asked) -> Graded:
     else:
         certainty = max(asked.probabilities)
         answer = KINDS[asked.probabilities.index(certainty)]
-    return Graded(row.name, getattr(row, asked.question), answer, percent(certainty))
+    mark = getattr(row, asked.question)
+    return Graded(row.name, mark, answer, percent(certainty), asked.probabilities)
 
 
 def score_answers(
@@ -438,14 +456,22 @@ def as_markdown(report: Report) -> str:
         ],
     )
 
+    kinds = [v for v in report.variants if v.question == "kind"]
+    if kinds:
+        lines += ["", "## Which kinds get mixed up", ""]
+        lines.append("Each row is your mark, each column the kind Jev found likeliest.")
+    for v in kinds:
+        lines += ["", f"### {v.title}", ""]
+        lines += _table(
+            ["Your mark", *KINDS],
+            [[mark, *answers.values()] for mark, answers in v.confusion.items()],
+        )
+
     lines += ["", "## Wrong answers"]
     for v in report.variants:
         lines += ["", f"### {v.title}", ""]
         if v.wrong:
-            lines += _table(
-                ["Food", "Your mark", "Jev's answer", "Certainty"],
-                [[g.name, g.mark, g.answer, f"{g.certainty}%"] for g in v.wrong],
-            )
+            lines += _wrong_answers(v)
         else:
             lines.append("None." if v.graded else "Nothing was answered.")
 
@@ -469,6 +495,19 @@ def as_markdown(report: Report) -> str:
             [[food, q.title(), language, why] for food, q, language, why in report.failures],
         )
     return "\n".join(lines) + "\n"
+
+
+def _wrong_answers(variant: Variant) -> list[str]:
+    """For kind, how likely Jev found each of the four; for spice, its certainty."""
+    every = variant.question == "kind"
+    return _table(
+        ["Food", "Your mark", "Jev's answer", *(KINDS if every else ["Certainty"])],
+        [
+            [g.name, g.mark, g.answer]
+            + ([f"{percent(p)}%" for p in g.probabilities] if every else [f"{g.certainty}%"])
+            for g in variant.wrong
+        ],
+    )
 
 
 def _summary(report: Report) -> list[str]:

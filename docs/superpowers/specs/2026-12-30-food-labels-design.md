@@ -123,14 +123,16 @@ Name        Kind of food
 Question    What kind of food is this?
 Answer      Pick one
 
-Options     Base ingredient   raw or barely processed
-            Complete dish     ready to eat as a meal
-            Other             anything else
+Options     Base ingredient   raw or barely processed, used for cooking
+            Dish component    prepared, and usually combined with other things to make a meal, such as boiled rice
+            Complete dish     a meal on its own
+            Neither           none of these, such as sweets, snacks or drinks
 
 [x] Also add as a tag, at [80] % or more
             Base ingredient → tag: (none)
+            Dish component  → tag: (none)
             Complete dish   → tag: Complete dish
-            Other           → tag: (none)
+            Neither         → tag: (none)
 
 2 592 of 2 606 answered · 3 corrected by you
 14 foods not answered yet            [Run on 14 foods]

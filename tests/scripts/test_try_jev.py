@@ -44,7 +44,7 @@ def rows(count=60, **changes):
             key=str(i),
             name=f"Mat {i:02}",
             groups=("Kryddor",),
-            **{"spice": "yes" if i % 5 == 0 else "no", "kind": tj.KINDS[i % 3], **changes},
+            **{"spice": "yes" if i % 5 == 0 else "no", "kind": tj.KINDS[i % 4], **changes},
         )
         for i in range(count)
     ]
@@ -177,7 +177,9 @@ def test_reads_what_swedish_excel_saves(tmp_path, encoding):
 # run: refusals
 
 
-@pytest.mark.parametrize("change", [{"spice": ""}, {"kind": ""}, {"spice": "ja"}])
+@pytest.mark.parametrize(
+    "change", [{"spice": ""}, {"kind": ""}, {"spice": "ja"}, {"kind": "other"}]
+)
 def test_run_refuses_unmarked_foods(tmp_path, capsys, change):
     foods = rows()
     for i in (3, 9):
@@ -295,15 +297,24 @@ def test_run_asks_both_questions_in_both_languages(tmp_path):
     assert kind.kind == "choice"
     assert [(option.name, option.description) for option in kind.options] == [
         ("Basråvara", "rå eller lite bearbetad, används i matlagning"),
-        ("Färdig rätt", "kan ätas som en måltid"),
-        ("Annat", "allt annat, som bröd, godis eller dryck"),
+        (
+            "Del av en rätt",
+            "tillagad, och kombineras oftast med annat till en måltid, som kokt ris",
+        ),
+        ("Färdig rätt", "en måltid för sig"),
+        ("Inget av dessa", "inget av ovanstående, som godis, snacks eller dryck"),
     ]
     english = asked["What kind of food is this?"]
-    assert [option.name for option in english.options] == [
-        "Base ingredient",
-        "Complete dish",
-        "Other",
+    assert [(option.name, option.description) for option in english.options] == [
+        ("Base ingredient", "raw or barely processed, used for cooking"),
+        (
+            "Dish component",
+            "prepared, and usually combined with other things to make a meal, such as boiled rice",
+        ),
+        ("Complete dish", "a meal on its own"),
+        ("Neither", "none of these, such as sweets, snacks or drinks"),
     ]
+    assert tj.KINDS == ("base", "component", "dish", "neither")
 
 
 def test_the_first_20_are_asked_alone_and_the_rest_8_at_a_time(tmp_path):
@@ -405,9 +416,9 @@ def hand_made():
                 ("Kanel", "yes", "base"),
                 ("Peppar", "yes", "base"),
                 ("Lasagne", "no", "dish"),
-                ("Bröd", "no", "other"),
-                ("Mjöl", "no", "base"),
-                ("Saft", "no", "other"),
+                ("Bröd", "no", "neither"),
+                ("Mjöl", "no", "component"),
+                ("Saft", "no", "neither"),
             ]
         )
     ]
@@ -418,7 +429,14 @@ def hand_made():
         for i, p in enumerate(spice)
     ]
     answers.append(tj.Asked("5", "spice", "English", False, error="Jev did not answer in time"))
-    choices = [(0.795, 0.105, 0.1), (0.4, 0.3, 0.3), (0.3, 0.6, 0.1), (0.2, 0.7, 0.1)]
+    # base, component, dish, neither
+    choices = [
+        (0.795, 0.05, 0.055, 0.1),
+        (0.4, 0.3, 0.2, 0.1),
+        (0.1, 0.6, 0.2, 0.1),
+        (0.05, 0.1, 0.7, 0.15),
+        (0.1, 0.55, 0.25, 0.1),
+    ]
     answers += [
         asked(str(i), "kind", "Swedish", p, seconds=3, tokens=300) for i, p in enumerate(choices)
     ]
@@ -448,16 +466,26 @@ def test_report_numbers():
         ("Bröd", "no", "yes", 50),
     ]
 
-    assert (kind.right, len(kind.graded)) == (3, 4)
+    assert (kind.right, len(kind.graded)) == (3, 5)
     assert kind.bands["under 50"] == (1, 1)
+    assert kind.bands["50–59"] == (1, 1)
     assert kind.bands["80–89"] == (1, 1)
     assert (len(kind.sure), kind.sure_right) == (1, 1)
     assert kind.baseline == ("base", 2)
-    assert [(g.name, g.answer, g.certainty) for g in kind.wrong] == [("Bröd", "dish", 70)]
+    assert [(g.name, g.answer, g.certainty) for g in kind.wrong] == [
+        ("Lasagne", "component", 60),
+        ("Bröd", "dish", 70),
+    ]
+    assert kind.confusion == {  # marked -> Jev's likeliest
+        "base": {"base": 2, "component": 0, "dish": 0, "neither": 0},
+        "component": {"base": 0, "component": 1, "dish": 0, "neither": 0},
+        "dish": {"base": 0, "component": 1, "dish": 0, "neither": 0},
+        "neither": {"base": 0, "component": 0, "dish": 1, "neither": 0},
+    }
 
     assert report.seconds_alone == 2
     assert report.seconds_together == 3
-    assert report.tokens == pytest.approx((5 * 100 + 4 * 300) / 9)
+    assert report.tokens == pytest.approx((5 * 100 + 5 * 300) / 10)
     assert report.cost == pytest.approx(report.tokens * 2606 * 2.0 / 1_000_000)
     assert report.failures == [("Saft", "spice", "English", "Jev did not answer in time")]
 
@@ -473,7 +501,7 @@ def test_report_reads_from_the_top():
     assert "found 1 of 2 marked spices and called 1 of 3 other foods a spice" in markdown
     assert "| Peppar | yes | no | 55% |" in markdown
     assert "| 50–59% | 0 of 2 |" in markdown
-    assert "1 of 10 requests got no usable answer" in markdown
+    assert "1 of 11 requests got no usable answer" in markdown
     assert (
         "at $0.042 per million input tokens, an assumed price, listed by third parties; "
         "change it with --price" in markdown
@@ -494,6 +522,26 @@ def test_report_says_where_the_price_comes_from(tmp_path, extra):
     report = out.read_text(encoding="utf-8")
     assert ("an assumed price" in report) == (not extra)
     assert ("the price you gave" in report) == bool(extra)
+
+
+def test_report_shows_which_kinds_are_mixed_up():
+    markdown = tj.as_markdown(tj.score_answers(*hand_made()))
+
+    table = markdown.split("### Kind, Swedish\n", 1)[1]
+    assert table.strip().splitlines()[:6] == [
+        "| Your mark | base | component | dish | neither |",
+        "|---|---|---|---|---|",
+        "| base | 2 | 0 | 0 | 0 |",
+        "| component | 0 | 1 | 0 | 0 |",
+        "| dish | 0 | 1 | 0 | 0 |",
+        "| neither | 0 | 0 | 1 | 0 |",
+    ]
+    # every wrong kind answer with all four probabilities
+    assert "| Food | Your mark | Jev's answer | base | component | dish | neither |" in markdown
+    assert "| Lasagne | dish | component | 10% | 60% | 20% | 10% |" in markdown
+    assert "| Bröd | neither | dish | 5% | 10% | 70% | 15% |" in markdown
+    assert "### Spice, Swedish" not in markdown  # the table of kinds is for kinds
+    assert "| Food | Your mark | Jev's answer | Certainty |" in markdown  # spice, as before
 
 
 def test_report_with_nothing_answered_or_counted():
