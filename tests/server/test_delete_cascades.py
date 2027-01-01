@@ -232,3 +232,51 @@ def test_an_ingredient_in_use_is_still_refused_and_keeps_its_conversions(client,
     catalog.recipe(items={oats: "60"})
     assert client.delete(f"/api/ingredients/{oats}").status_code == 409
     assert conversion_count(database_url) == 1
+
+
+def a_label_with_answers(db):
+    """A label of two options, answered and corrected (to the second) for one food."""
+    food = db.scalars(select(models.SourceFood)).first()
+    label = models.Label(
+        name="Kind",
+        kind="choice",
+        question="What is it?",
+        options=[models.LabelOption(position=i, name=name) for i, name in enumerate(("base", "dish"))],
+    )
+    db.add(label)
+    db.flush()
+    key = {"label_id": label.id, "food_id": food.id}
+    db.add(
+        models.LabelAnswer(
+            **key, wording=1, asked="{}", probabilities={}, model="jev-1", answered_at=models.now()
+        )
+    )
+    db.add(models.LabelCorrection(**key, option_id=label.options[1].id, corrected_at=models.now()))
+    db.commit()
+    return label
+
+
+def label_rows(db):
+    """How many options, answers and corrections there are."""
+    tables = (models.LabelOption, models.LabelAnswer, models.LabelCorrection)
+    return [db.scalar(select(func.count()).select_from(table)) for table in tables]
+
+
+def test_deleting_a_label_removes_its_options_answers_and_corrections(data_client):
+    with Session(data_client.app.state.engine) as db:
+        label = a_label_with_answers(db)
+        assert label_rows(db) == [2, 1, 1]
+        db.delete(label)
+        db.commit()
+        assert label_rows(db) == [0, 0, 0]
+
+
+def test_deleting_an_option_removes_the_corrections_to_it(data_client):
+    with Session(data_client.app.state.engine) as db:
+        label = a_label_with_answers(db)
+        db.delete(label.options[0])
+        db.commit()
+        assert label_rows(db) == [1, 1, 1]
+        db.delete(label.options[0])
+        db.commit()
+        assert label_rows(db) == [0, 1, 0]
