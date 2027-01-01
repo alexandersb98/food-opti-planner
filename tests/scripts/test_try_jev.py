@@ -192,6 +192,7 @@ def test_run_refuses_unmarked_foods(tmp_path, capsys, change):
     error = capsys.readouterr().err
     assert code == 1
     assert "Mat 03" in error and "Mat 09" not in error
+    assert "kind base, component, dish or neither." in error
     assert error.count("\n") == 1
     assert jev.calls == []
     assert not out.exists()
@@ -525,12 +526,26 @@ def test_report_says_where_the_price_comes_from(tmp_path, extra):
 
 
 def test_report_shows_which_kinds_are_mixed_up():
-    markdown = tj.as_markdown(tj.score_answers(*hand_made()))
+    foods, answers = hand_made()
+    # Kanel, marked base, is taken for neither in English only
+    answers.append(asked("0", "kind", "English", (0.1, 0.1, 0.1, 0.7)))
 
+    markdown = tj.as_markdown(tj.score_answers(foods, answers))
+
+    above = "Each row is your mark, each column the kind Jev found likeliest. "
+    assert above + "Foods without an answer are not counted." in markdown
+    header = ["| Your mark | base | component | dish | neither |", "|---|---|---|---|---|"]
+    english = markdown.split("### Kind, English\n", 1)[1]
+    assert english.strip().splitlines()[:6] == [
+        *header,
+        "| base | 0 | 0 | 0 | 1 |",
+        "| component | 0 | 0 | 0 | 0 |",
+        "| dish | 0 | 0 | 0 | 0 |",
+        "| neither | 0 | 0 | 0 | 0 |",
+    ]
     table = markdown.split("### Kind, Swedish\n", 1)[1]
     assert table.strip().splitlines()[:6] == [
-        "| Your mark | base | component | dish | neither |",
-        "|---|---|---|---|---|",
+        *header,
         "| base | 2 | 0 | 0 | 0 |",
         "| component | 0 | 1 | 0 | 0 |",
         "| dish | 0 | 1 | 0 | 0 |",

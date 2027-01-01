@@ -323,11 +323,12 @@ def marked_rows(path: Path) -> list[Row]:
     rows = read_rows(path)
     if not rows:
         raise Stop(f"{path} has no foods")
+    kinds = f"{', '.join(KINDS[:-1])} or {KINDS[-1]}"
     for row in rows:
         if row.spice not in SPICE or row.kind not in KINDS:
             raise Stop(
                 f"Not marked: {row.name} (key {row.key}). spice must be yes or no, "
-                "and kind base, dish or other. Nothing was asked."
+                f"and kind {kinds}. Nothing was asked."
             )
     return rows
 
@@ -459,7 +460,10 @@ def as_markdown(report: Report) -> str:
     kinds = [v for v in report.variants if v.question == "kind"]
     if kinds:
         lines += ["", "## Which kinds get mixed up", ""]
-        lines.append("Each row is your mark, each column the kind Jev found likeliest.")
+        lines.append(
+            "Each row is your mark, each column the kind Jev found likeliest. "
+            "Foods without an answer are not counted."
+        )
     for v in kinds:
         lines += ["", f"### {v.title}", ""]
         lines += _table(
