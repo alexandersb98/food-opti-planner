@@ -237,13 +237,14 @@
     },
     "stay": "1 correction stays as it is, even if the new wording makes it wrong. | {n} corrections stay as they are, even if the new wording makes some of them wrong.",
     "stayLink": "See your corrections",
+    "stayClose": "Hide this",
     "ask": {
       "title": "Save anyway?",
       "clears": "Adding, removing or moving levels makes another scale, which the old answers don’t fit. Saving deletes {answers} and {corrections}.",
       "answers": "no answers from Jev | 1 answer from Jev | {n} answers from Jev",
       "corrections": "no corrections of yours | 1 correction of yours | {n} corrections of yours",
       "drops": "You corrected 1 food to “{name}”. Removing it deletes that correction. | You corrected {n} foods to “{name}”. Removing it deletes those corrections.",
-      "withdrawn": "Foods that are no longer in the data source are counted too.",
+      "withdrawn": "Foods that are no longer in the data source are counted too, and so is what has changed since you opened this page.",
       "yes": "Save and delete",
       "no": "Don’t save"
     },

@@ -50,9 +50,15 @@
 .labels-bar .btn { flex: none; }
 .labels-bar-line { flex: 1 0 100%; }
 .labels-bar-line:not(:empty) { padding: var(--s1) 0 var(--s2); }
+.labels-bar-line:has(.labels-stay) { display: flex; align-items: flex-start; gap: var(--s2); }
+.labels-bar-line .btn-icon { margin: -8px -12px 0 auto; font-family: var(--serif); font-size: 26px; }
 .labels-stay { font-family: var(--serif); font-size: 16px; line-height: 24px; font-variant-numeric: lining-nums; }
 /* a field focused or scrolled to stays clear of the masthead and the bar */
 .labels form :is(input, textarea, select, button) { scroll-margin-top: calc(var(--mast) + 52px + var(--s4)); }
+/* with the corrections' notice, which takes three lines on a phone */
+.labels form:has(.labels-stay) :is(input, textarea, select, button) { scroll-margin-top: calc(var(--mast) + 9.5rem + var(--s4)); }
+/* a new label on its way to the server can't be edited */
+.labels form[aria-busy="true"] :is(.labels-head, .labels-part) { opacity: .6; }
 
 .labels-head { padding: var(--s5) 0; }
 .labels-kicker { margin: 0; color: var(--accent); }
@@ -122,6 +128,7 @@
   grid-column: 1 / -1; font-family: var(--serif); font-size: 17px; line-height: 24px; font-variation-settings: "opsz" 18;
   overflow-wrap: anywhere;
 }
+.labels-correction select[aria-disabled="true"] { opacity: .55; cursor: progress; }
 @media (min-width: 560px) {
   .labels-correction { grid-template-columns: minmax(0, 1fr) minmax(0, 16rem) auto; }
   .labels-correction-food { grid-column: auto; padding-top: 10px; }

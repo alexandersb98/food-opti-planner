@@ -219,24 +219,25 @@ export function draftErrors(draft: LabelDraft): DraftErrors {
 
 export const hasErrors = (errors: DraftErrors) => Object.keys(errors).length > 0
 
-/** The server's refusal of the draft `sent`, on its fields. What belongs to
- * no field that is shown is said of the save. */
-export function serverErrors(error: unknown, sent: LabelDraft): DraftErrors {
+/** The server's refusal of the draft `sent`, on the fields of the draft as it
+ * is `now`. What belongs to no field that is shown is said of the save. */
+export function serverErrors(error: unknown, sent: LabelDraft, now: LabelDraft = sent): DraftErrors {
   const errors: DraftErrors = {}
   const rows: Record<number, OptionProblems> = {}
   for (const [field, type] of Object.entries(fieldErrors(error))) {
     const [, index, part] = /^options\.(\d+)\.(\w+)$/.exec(field) ?? []
     const option = index === undefined ? undefined : sent.options[Number(index)]
     if (option && part) {
+      if (!now.options.some(({ key }) => key === option.key)) continue // removed since
       const problem = optionProblem(part, type, sent.kind)
-      if (part === 'tag_id' && !sent.addTag) errors.save = { key: 'labels.tags.hiddenProblem' }
+      if (part === 'tag_id' && !now.addTag) errors.save = { key: 'labels.tags.hiddenProblem' }
       // No and Yes have a field for their description only.
       else if (part === 'description' || sent.kind === 'yes_no') rows[option.key] = { ...rows[option.key], [part === 'tag_id' ? 'tagId' : 'description']: problem }
       else rows[option.key] = { ...rows[option.key], [part === 'tag_id' ? 'tagId' : 'name']: problem }
     } else if (field === 'name') errors.name = nameProblem(type)
     else if (field === 'question') errors.question = textProblem(type, 'labels.questionRequired', LIMITS.question)
     else if (field === 'kind') errors.kind = { key: 'labels.kind.fixed' }
-    else if (field === 'tag_cutoff') errors[sent.addTag ? 'cutoff' : 'save'] = cutoffProblem
+    else if (field === 'tag_cutoff') errors[now.addTag ? 'cutoff' : 'save'] = cutoffProblem
     else if (field === 'options') errors.options = optionCount(sent.kind)
   }
   if (Object.keys(rows).length) errors.rows = rows

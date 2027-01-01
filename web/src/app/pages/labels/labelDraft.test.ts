@@ -172,3 +172,13 @@ test('a refusal with no field in sight is said of the save', () => {
   const yesNo = { ...emptyDraft('yes_no'), addTag: true }
   expect(serverErrors(refusal([['options', 1, 'name'], 'yes_no_options']), yesNo).rows).toEqual({ [yesNo.options[1]!.key]: { description: { key: 'labels.refused' } } })
 })
+
+test('a refusal is put on the draft as it is now: an option removed since has no row, and a tag may be out of sight', () => {
+  const sent = choice({ addTag: true })
+  const [a, b] = sent.options
+  const error = refusal([['options', 0, 'id'], 'unknown_option'], [['options', 1, 'tag_id'], 'unknown_tag'])
+  expect(serverErrors(error, sent, { ...sent, options: [b!] })).toEqual({ rows: { [b!.key]: { tagId: { key: 'labels.tags.gone' } } } })
+  expect(serverErrors(error, sent, { ...sent, options: [a!], addTag: false })).toEqual({ rows: { [a!.key]: { name: { key: 'labels.options.gone' } } } })
+  expect(serverErrors(error, sent, { ...sent, options: [] })).toEqual({ save: { key: 'common.saveFailed' } })
+  expect(serverErrors(error, sent, { ...sent, options: [b!], addTag: false })).toEqual({ save: { key: 'labels.tags.hiddenProblem' } })
+})

@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { Label, LabelFields } from '../../../api/types'
 import { label, tag } from '../../../test-data'
-import { fakeServer, mountApp, type FakeServer } from '../../test-app'
+import { fakeServer, mountApp, type FakeReply, type FakeServer } from '../../test-app'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -70,6 +70,13 @@ const problem = (field: HTMLElement) => {
   return document.getElementById(ids[ids.length - 1]!)!.textContent
 }
 const refusal = (loc: (string | number)[], type: string) => ({ detail: [{ loc: ['body', ...loc], type, msg: '' }] })
+
+/** A reply that waits until it is released. */
+function held() {
+  let release!: (reply: FakeReply) => void
+  const reply = new Promise<FakeReply>((resolve) => (release = resolve))
+  return { reply: () => reply, release: (now: FakeReply) => act(async () => release(now)) }
+}
 
 // --- the three kinds ---------------------------------------------------------------
 
@@ -291,6 +298,59 @@ test('a label deleted elsewhere, or no connection, is said by Save, and the edit
   expect(box('Name').value).toBe('Kind')
 })
 
+// --- while a save is on its way ------------------------------------------------------
+
+test('a new label can’t be edited while it is saved, and can again after a refusal', async () => {
+  const post = held()
+  const { user } = await mountLabel(null, { 'POST /api/labels': post.reply })
+  await user.type(box('Name'), 'Spice')
+  await user.type(box('Question'), 'Is it?')
+  await user.click(save())
+  await user.type(box('Name'), 's')
+  await user.click(button('Score'))
+  expect(box('Name').value).toBe('Spice')
+  expect(button('Yes or no').getAttribute('aria-pressed')).toBe('true')
+  await post.release({ status: 409, body: refusal(['name'], 'name_in_use') })
+  expect(problem(box('Name'))).toBe('A label with this name already exists.')
+  await user.type(box('Name'), 's')
+  expect(box('Name').value).toBe('Spices')
+})
+
+test('a new label that is saved after its page was left opens nothing', async () => {
+  const post = held()
+  const { user, router } = await mountLabel(null, { 'POST /api/labels': post.reply })
+  await user.type(box('Name'), 'Spice')
+  await user.type(box('Question'), 'Is it?')
+  await user.click(save())
+  await act(() => router.navigate('/settings/labels'))
+  await screen.findByText('No labels yet.', {}, { timeout: 5000 })
+  await post.release({ status: 201, body: spice })
+  expect(await screen.findByText('Spice saved.')).toBeDefined()
+  expect(router.state.location.pathname).toBe('/settings/labels')
+})
+
+test('what is typed while a label is saved stays, as unsaved', async () => {
+  const put = held()
+  const { user, router } = await mountLabel(kindOfFood, { 'PUT /api/labels/1': put.reply })
+  await retype(user, 'Name', 'Kind')
+  await user.click(save())
+  await user.type(box('Name'), ' of it')
+  await put.release({ body: { ...kindOfFood, name: 'Kind' } })
+  await screen.findByText('Kind saved.')
+  expect(box('Name').value).toBe('Kind of it')
+  await act(() => router.navigate('/settings/labels'))
+  expect(await screen.findByText('Left without saving; the label is as it was.')).toBeDefined()
+})
+
+test('a refusal of an option that was removed meanwhile is said by Save', async () => {
+  const put = held()
+  const { user } = await mountLabel(kindOfFood, { 'PUT /api/labels/1': put.reply })
+  await user.click(save())
+  await user.click(button('Remove Complete dish'))
+  await put.release({ status: 422, body: refusal(['options', 1, 'id'], 'unknown_option') })
+  expect((await screen.findByRole('alert')).textContent).toBe('Could not save. Try again.')
+})
+
 // --- what a save would lose -----------------------------------------------------------
 
 test('each question of a 409 is shown with its counts; No changes nothing, Yes sends confirm', async () => {
@@ -340,7 +400,8 @@ test('another scale asks about all the answers, and says when foods no longer li
   await user.click(save())
   const question = await screen.findByRole('alertdialog')
   expect(question.textContent).toMatch(/Saving deletes 2\s600 answers from Jev and no corrections of yours\./)
-  expect(question.textContent).toContain('Foods that are no longer in the data source are counted too.')
+  // also true when it is the page's counts that are old
+  expect(question.textContent).toContain('Foods that are no longer in the data source are counted too, and so is what has changed since you opened this page.')
 })
 
 // --- corrections -----------------------------------------------------------------------
@@ -356,6 +417,9 @@ test.each([
   const notice = await screen.findByText(/3 corrections stay as they are/)
   expect(within(notice).getByRole('link', { name: 'See your corrections' }).getAttribute('href')).toBe('/settings/labels/1/corrections')
   expect(notice.closest('[role="status"]')).not.toBeNull()
+  await user.click(button('Hide this'))
+  expect(screen.queryByText(/stay as they are/)).toBeNull()
+  expect(document.activeElement).toBe(save())
 })
 
 test('a change of the name only, or without corrections, says nothing of them', async () => {
@@ -449,6 +513,30 @@ test('a correction can be changed to another answer', async () => {
   await user.selectOptions(answer('Köttfärslimpa'), 'Complete dish')
   await waitFor(() => expect(sent).toEqual([{ option_id: 12 }]))
   await waitFor(() => expect(answer('Köttfärslimpa').selectedOptions[0]!.textContent).toBe('Complete dish'))
+})
+
+test('while a correction is saved its choice keeps the focus and takes no other', async () => {
+  const put = held()
+  const { user, calls } = await mountCorrections({ 'PUT /api/labels/1/corrections/101': put.reply })
+  const choice = answer('Köttfärslimpa')
+  choice.focus()
+  await user.selectOptions(choice, 'Complete dish')
+  expect([choice.disabled, choice.getAttribute('aria-disabled')]).toEqual([false, 'true'])
+  expect(document.activeElement).toBe(choice)
+  await user.selectOptions(choice, 'Neither')
+  await put.release(204)
+  await waitFor(() => expect(choice.getAttribute('aria-disabled')).toBeNull())
+  expect(choice.selectedOptions[0]!.textContent).toBe('Complete dish')
+  expect(calls.filter((call) => call.startsWith('PUT'))).toHaveLength(1)
+})
+
+test('a label deleted somewhere else is said on the row', async () => {
+  const { user } = await mountCorrections({ 'PUT /api/labels/1/corrections/101': 404, 'DELETE /api/labels/1/corrections/102': 404 })
+  const gone = 'This label no longer exists. It was deleted somewhere else.'
+  await user.selectOptions(answer('Köttfärslimpa'), 'Complete dish')
+  await waitFor(() => expect(problem(answer('Köttfärslimpa'))).toBe(gone))
+  await user.click(button('Undo the correction of Våffelmix'))
+  await waitFor(() => expect(problem(answer('Våffelmix'))).toBe(gone))
 })
 
 test('a correction can be undone, and the last one leaves an empty list', async () => {

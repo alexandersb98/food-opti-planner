@@ -66,6 +66,7 @@ function CorrectionList({ labelId }: { labelId: number }) {
           setCorrections((all) => all.map((c) => (c.food_id === foodId ? { ...c, option_id: optionId, option_name } : c)))
           return ''
         }
+        if (response.status === 404) return t('labels.gone')
         if (fieldErrors(error).option_id !== 'unknown_option') return t('common.saveFailed')
         // The label was edited somewhere else: show its answers as they are.
         page.reload()
@@ -81,7 +82,7 @@ function CorrectionList({ labelId }: { labelId: number }) {
         const { response } = await api.DELETE('/api/labels/{label_id}/corrections/{food_id}', {
           params: { path: { label_id: labelId, food_id: correction.food_id } },
         })
-        if (!response.ok) return t('labels.corrections.undoFailed')
+        if (!response.ok) return t(response.status === 404 ? 'labels.gone' : 'labels.corrections.undoFailed')
         flushSync(() => setCorrections((all) => all.filter((c) => c.food_id !== correction.food_id)))
         // The focus goes to the row that took its place, if it was here.
         if (document.activeElement === document.body) {
@@ -127,8 +128,10 @@ function CorrectionList({ labelId }: { labelId: number }) {
                       {...control}
                       value={String(correction.option_id)}
                       options={label.options.map((option) => ({ value: String(option.id), label: option.name }))}
-                      onValueChange={(choice) => void change(food_id, Number(choice))}
-                      disabled={isSaving}
+                      onValueChange={(choice) => {
+                        if (!isSaving) void change(food_id, Number(choice))
+                      }}
+                      aria-disabled={isSaving || undefined} // not `disabled`, which would drop the focus
                       aria-busy={isSaving || undefined}
                     />
                   )}
