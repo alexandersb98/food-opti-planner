@@ -12,12 +12,17 @@ class Health(BaseModel):
     database: bool
     ai_configured: bool  # whether recipe import can run; nothing more is said
     store_configured: bool  # whether the store can be searched
+    jev_configured: bool  # whether labels can be run
 
 
 @router.get("/health")
 def health(request: Request, response: Response) -> Health:
     state = request.app.state
-    configured = {"ai_configured": state.ai.configured, "store_configured": state.store is not None}
+    configured = {
+        "ai_configured": state.ai.configured,
+        "store_configured": state.store is not None,
+        "jev_configured": state.jev is not None,
+    }
     try:
         with state.engine.connect() as connection:
             connection.execute(text("SELECT 1"))

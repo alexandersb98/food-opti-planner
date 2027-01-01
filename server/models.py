@@ -770,6 +770,15 @@ class AICallCount(Base):
     calls: Mapped[int]
 
 
+class JevCallCount(Base):
+    """Requests to Jev made on one UTC day, for their own daily limit."""
+
+    __tablename__ = "jev_calls"
+
+    day: Mapped[date] = mapped_column(primary_key=True)
+    calls: Mapped[int]
+
+
 __all__ = [
     "AICallCount",
     "Attribute",
@@ -779,6 +788,7 @@ __all__ = [
     "Ingredient",
     "IngredientConversion",
     "IngredientValue",
+    "JevCallCount",
     "Plan",
     "PlanDayMinimum",
     "PlanMeal",

@@ -11,11 +11,12 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 
-from . import api, source_loader, store_runtime, store_source
+from . import api, jev_runtime, source_loader, store_runtime, store_source
 from .ai.chat import Transport
 from .ai_runtime import AIRuntime
 from .auth import Auth
 from .db import make_engine, migrate
+from .jev.client import Jev
 from .page_fetch import PageFetcher, Resolver
 from .settings import Settings
 from .stores.base import Store
@@ -28,15 +29,19 @@ def create_app(
     page_transport: httpx.BaseTransport | None = None,
     page_resolver: Resolver | None = None,
     store: Store | None = None,
+    jev: Jev | None = None,
 ) -> FastAPI:
-    """`ai_transport`, `page_transport`, `page_resolver` and `store` are for
-    tests; the address check on fetched pages has no switch."""
+    """`ai_transport`, `page_transport`, `page_resolver`, `store` and `jev` are
+    for tests; the address check on fetched pages has no switch."""
     settings = settings or Settings.from_env()
     _check_login_settings(settings)
     ai = AIRuntime(settings, ai_transport)  # a bad AI setting stops the app, like a bad login one
     close_store = None
     if store is None:
         store, close_store = store_runtime.open_store(settings)  # a bad contact stops the app too
+    close_jev = None
+    if jev is None:
+        jev, close_jev = jev_runtime.open_jev(settings)
     page_fetcher = PageFetcher(page_transport, page_resolver)
 
     @asynccontextmanager
@@ -51,6 +56,8 @@ def create_app(
         page_fetcher.close()
         if close_store is not None:
             close_store()
+        if close_jev is not None:
+            close_jev()
         app.state.engine.dispose()
 
     app = FastAPI(title="Meal planner", lifespan=lifespan)
@@ -61,6 +68,8 @@ def create_app(
     app.state.page_fetcher = page_fetcher
     app.state.store = store  # None: Mathem is off
     app.state.store_run = threading.Lock()  # held by a matching or refresh run, one at a time
+    app.state.jev = jev  # None: Jev is off
+    app.state.label_run = threading.Lock()  # held by a label run, one at a time
     app.state.auth = Auth(settings.password_hash, settings.session_key)
     app.state.running_solve = api.solve.RunningSolve()
     app.include_router(api.router)

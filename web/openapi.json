@@ -1295,6 +1295,10 @@
             "title": "Database",
             "type": "boolean"
           },
+          "jev_configured": {
+            "title": "Jev Configured",
+            "type": "boolean"
+          },
           "store_configured": {
             "title": "Store Configured",
             "type": "boolean"
@@ -1303,7 +1307,8 @@
         "required": [
           "database",
           "ai_configured",
-          "store_configured"
+          "store_configured",
+          "jev_configured"
         ],
         "title": "Health",
         "type": "object"

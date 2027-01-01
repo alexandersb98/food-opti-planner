@@ -8,6 +8,8 @@ DEFAULT_DATABASE_URL = "sqlite:///./planner.db"
 # Provisional: see "Model comparison" in the import spec; the only model id in the code.
 DEFAULT_AI_MODEL = "claude-sonnet-5-5"
 DEFAULT_AI_DAILY_LIMIT = 50
+DEFAULT_JEV_MODEL = "jev-latest"
+DEFAULT_JEV_DAILY_LIMIT = 20_000
 DEFAULT_DATA_SOURCES_DIR = Path(__file__).resolve().parent / "data_sources"
 DEFAULT_WEB_DIST = Path(__file__).resolve().parent.parent / "web" / "dist"
 
@@ -38,6 +40,13 @@ class Settings:
     mathem_contact: str = field(default="", repr=False)
     store_fake: bool = False  # invented products in place of Mathem's, for tests
 
+    # Food labels. Jev has its own key and daily limit, apart from the other
+    # AI; without a key it is off. The key is kept out of repr like the others.
+    jev_api_key: str = field(default="", repr=False)
+    jev_model: str = DEFAULT_JEV_MODEL
+    jev_daily_limit: int = DEFAULT_JEV_DAILY_LIMIT  # requests a day, UTC; 0 refuses all
+    jev_fake: bool = False  # fixed answers in place of Jev's, for tests and local work
+
     @property
     def store_on(self) -> bool:
         return bool(self.mathem_contact) or self.store_fake
@@ -53,20 +62,25 @@ class Settings:
             ai_provider=os.environ.get("AI_PROVIDER", "anthropic").strip(),
             ai_model=os.environ.get("AI_MODEL", DEFAULT_AI_MODEL).strip() or DEFAULT_AI_MODEL,
             ai_api_key=os.environ.get("AI_API_KEY", ""),
-            ai_daily_limit=_daily_limit(os.environ.get("AI_DAILY_LIMIT")),
+            ai_daily_limit=_daily_limit("AI_DAILY_LIMIT", DEFAULT_AI_DAILY_LIMIT),
             ai_allow_fake=os.environ.get("AI_ALLOW_FAKE", "").strip().lower() == "true",
             mathem_contact=os.environ.get("MATHEM_CONTACT", "").strip(),
             store_fake=os.environ.get("STORE_FAKE", "").strip().lower() == "true",
+            jev_api_key=os.environ.get("JEV_API_KEY", "").strip(),
+            jev_model=os.environ.get("JEV_MODEL", DEFAULT_JEV_MODEL).strip() or DEFAULT_JEV_MODEL,
+            jev_daily_limit=_daily_limit("JEV_DAILY_LIMIT", DEFAULT_JEV_DAILY_LIMIT),
+            jev_fake=os.environ.get("JEV_FAKE", "").strip().lower() == "true",
         )
 
 
-def _daily_limit(value: str | None) -> int:
-    if value is None or not value.strip():
-        return DEFAULT_AI_DAILY_LIMIT
+def _daily_limit(name: str, default: int) -> int:
+    value = os.environ.get(name, "")
+    if not value.strip():
+        return default
     try:
         limit = int(value)
     except ValueError:
         limit = -1
     if limit < 0:
-        raise ValueError("AI_DAILY_LIMIT must be a whole number, 0 or more")
+        raise ValueError(f"{name} must be a whole number, 0 or more")
     return limit

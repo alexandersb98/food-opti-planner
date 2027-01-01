@@ -1,8 +1,8 @@
 """The only code that knows TypeSafe's API: the question and answer types, the
 errors, and the HTTP call with its checks.
 
-The wire shape was read from `typesafe-sdk` 0.7.6 and has not yet been tried
-against the live service."""
+The wire shape was read from `typesafe-sdk` 0.7.6, and all three question types
+have been tried against the live service (2027-01-01, jev-1.14.0)."""
 
 import math
 from collections.abc import Mapping, Sequence

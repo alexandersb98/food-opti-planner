@@ -68,13 +68,14 @@ def web_dist(tmp_path):
 @contextmanager
 def logged_in_client(
     database_url, web_dist, *, log_in=True, ai_transport=None, page_transport=None, page_resolver=None, store=None,
-    **settings,
+    jev=None, **settings,
 ):
     """A client of a fresh app on `database_url`, logged in unless `log_in` is
     false. `settings` override the test settings; `ai_transport` is the AI
     transport the app uses (it closes it at shutdown); `page_transport` and
     `page_resolver` are the page fetcher's; `store` takes the place of the one
-    the settings would give (`store_fake=True` still makes its data source).
+    the settings would give (`store_fake=True` still makes its data source), and
+    `jev` that of Jev.
     HTTPS, because the
     session cookie is Secure."""
     app = create_app(
@@ -83,6 +84,7 @@ def logged_in_client(
         page_transport=page_transport,
         page_resolver=page_resolver,
         store=store,
+        jev=jev,
     )
     with TestClient(app, base_url="https://testserver") as client:
         if log_in:

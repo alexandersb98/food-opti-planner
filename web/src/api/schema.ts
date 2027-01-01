@@ -1471,6 +1471,8 @@ export interface components {
             ai_configured: boolean;
             /** Database */
             database: boolean;
+            /** Jev Configured */
+            jev_configured: boolean;
             /** Store Configured */
             store_configured: boolean;
         };
