@@ -369,6 +369,31 @@
         "title": "ClashMember",
         "type": "object"
       },
+      "ClearsAnswers": {
+        "description": "The score's levels are others, or in another order, so all the label's\nanswers and corrections would go: this many of each.",
+        "properties": {
+          "answers": {
+            "title": "Answers",
+            "type": "integer"
+          },
+          "corrections": {
+            "title": "Corrections",
+            "type": "integer"
+          },
+          "type": {
+            "const": "clears_answers",
+            "default": "clears_answers",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "answers",
+          "corrections"
+        ],
+        "title": "ClearsAnswers",
+        "type": "object"
+      },
       "ColumnMapping": {
         "additionalProperties": false,
         "properties": {
@@ -637,6 +662,36 @@
           "mapped_count"
         ],
         "title": "DataSourceSummary",
+        "type": "object"
+      },
+      "DropsCorrections": {
+        "description": "The option would be removed, and the corrections to it with it.",
+        "properties": {
+          "corrections": {
+            "title": "Corrections",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "option_id": {
+            "title": "Option Id",
+            "type": "integer"
+          },
+          "type": {
+            "const": "drops_corrections",
+            "default": "drops_corrections",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "option_id",
+          "name",
+          "corrections"
+        ],
+        "title": "DropsCorrections",
         "type": "object"
       },
       "ExistingIngredient": {
@@ -1936,6 +1991,322 @@
           "ingredient_ids"
         ],
         "title": "Ingredients",
+        "type": "object"
+      },
+      "Label": {
+        "properties": {
+          "add_tag": {
+            "title": "Add Tag",
+            "type": "boolean"
+          },
+          "answered": {
+            "title": "Answered",
+            "type": "integer"
+          },
+          "corrected": {
+            "title": "Corrected",
+            "type": "integer"
+          },
+          "due": {
+            "title": "Due",
+            "type": "integer"
+          },
+          "food_count": {
+            "title": "Food Count",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "yes_no",
+              "choice",
+              "score"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/LabelOption"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "outdated": {
+            "title": "Outdated",
+            "type": "integer"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "tag_cutoff": {
+            "title": "Tag Cutoff",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "question",
+          "add_tag",
+          "tag_cutoff",
+          "options",
+          "food_count",
+          "answered",
+          "outdated",
+          "corrected",
+          "due"
+        ],
+        "title": "Label",
+        "type": "object"
+      },
+      "LabelFields": {
+        "properties": {
+          "add_tag": {
+            "default": false,
+            "title": "Add Tag",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "yes_no",
+              "choice",
+              "score"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/LabelOptionFields"
+            },
+            "maxItems": 20,
+            "minItems": 2,
+            "title": "Options",
+            "type": "array"
+          },
+          "question": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Question",
+            "type": "string"
+          },
+          "tag_cutoff": {
+            "default": 80,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Tag Cutoff",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "question",
+          "options",
+          "name"
+        ],
+        "title": "LabelFields",
+        "type": "object"
+      },
+      "LabelOption": {
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "tag_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tag Id"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "tag_id"
+        ],
+        "title": "LabelOption",
+        "type": "object"
+      },
+      "LabelOptionFields": {
+        "description": "A possible answer; for a score a level, whose text is the name.",
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "pattern": "^[^\\x00]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Id"
+          },
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Name",
+            "type": "string"
+          },
+          "tag_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tag Id"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "LabelOptionFields",
+        "type": "object"
+      },
+      "LabelQuestions": {
+        "description": "The 409 body when a change would lose answers or corrections.",
+        "properties": {
+          "questions": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "clears_answers": "#/components/schemas/ClearsAnswers",
+                  "drops_corrections": "#/components/schemas/DropsCorrections"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/ClearsAnswers"
+                },
+                {
+                  "$ref": "#/components/schemas/DropsCorrections"
+                }
+              ]
+            },
+            "title": "Questions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "questions"
+        ],
+        "title": "LabelQuestions",
+        "type": "object"
+      },
+      "LabelUpdate": {
+        "properties": {
+          "add_tag": {
+            "default": false,
+            "title": "Add Tag",
+            "type": "boolean"
+          },
+          "confirm": {
+            "default": false,
+            "title": "Confirm",
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "yes_no",
+              "choice",
+              "score"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/LabelOptionFields"
+            },
+            "maxItems": 20,
+            "minItems": 2,
+            "title": "Options",
+            "type": "array"
+          },
+          "question": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "^[^\\x00]*$",
+            "title": "Question",
+            "type": "string"
+          },
+          "tag_cutoff": {
+            "default": 80,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Tag Cutoff",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "question",
+          "options",
+          "name"
+        ],
+        "title": "LabelUpdate",
         "type": "object"
       },
       "Login": {
@@ -6656,6 +7027,232 @@
         "summary": "Unlink Ingredient",
         "tags": [
           "ingredients"
+        ]
+      }
+    },
+    "/api/labels": {
+      "get": {
+        "operationId": "list_labels_api_labels_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Label"
+                  },
+                  "title": "Response List Labels Api Labels Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Labels",
+        "tags": [
+          "labels"
+        ]
+      },
+      "post": {
+        "operationId": "create_label_api_labels_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabelFields"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Label"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldErrors"
+                }
+              }
+            },
+            "description": "The name is already in use"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Label",
+        "tags": [
+          "labels"
+        ]
+      }
+    },
+    "/api/labels/{label_id}": {
+      "delete": {
+        "operationId": "delete_label_api_labels__label_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "label_id",
+            "required": true,
+            "schema": {
+              "title": "Label Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such label"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Label",
+        "tags": [
+          "labels"
+        ]
+      },
+      "get": {
+        "operationId": "get_label_api_labels__label_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "label_id",
+            "required": true,
+            "schema": {
+              "title": "Label Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Label"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such label"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Label",
+        "tags": [
+          "labels"
+        ]
+      },
+      "put": {
+        "operationId": "update_label_api_labels__label_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "label_id",
+            "required": true,
+            "schema": {
+              "title": "Label Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabelUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Label"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such label"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/FieldErrors"
+                    },
+                    {
+                      "$ref": "#/components/schemas/LabelQuestions"
+                    }
+                  ],
+                  "title": "Response 409 Update Label Api Labels  Label Id  Put"
+                }
+              }
+            },
+            "description": "The name is already in use (`detail`), or the change needs answers (`questions`)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Label",
+        "tags": [
+          "labels"
         ]
       }
     },

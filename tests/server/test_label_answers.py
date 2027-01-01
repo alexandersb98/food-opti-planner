@@ -188,6 +188,7 @@ def test_numbers_follow_the_options_there_are_now(db, source):
     label = add_label(db)
     answer(db, label, oats, 0.7, 0.2, 0.1)
     removed = label.options.pop()
+    db.flush()  # in the same flush the new row would come before the removal
     label.options.append(models.LabelOption(position=2, name="neither"))
     db.flush()
     assert label.options[2].id > removed.id  # an id is never reused

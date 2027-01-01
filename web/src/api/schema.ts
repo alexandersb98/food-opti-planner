@@ -508,6 +508,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Labels */
+        get: operations["list_labels_api_labels_get"];
+        put?: never;
+        /** Create Label */
+        post: operations["create_label_api_labels_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labels/{label_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Label */
+        get: operations["get_label_api_labels__label_id__get"];
+        /** Update Label */
+        put: operations["update_label_api_labels__label_id__put"];
+        post?: never;
+        /** Delete Label */
+        delete: operations["delete_label_api_labels__label_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/login": {
         parameters: {
             query?: never;
@@ -1154,6 +1191,22 @@ export interface components {
             /** Name */
             name: string | null;
         };
+        /**
+         * ClearsAnswers
+         * @description The score's levels are others, or in another order, so all the label's
+         *     answers and corrections would go: this many of each.
+         */
+        ClearsAnswers: {
+            /** Answers */
+            answers: number;
+            /** Corrections */
+            corrections: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "clears_answers";
+        };
         /** ColumnMapping */
         ColumnMapping: {
             /** Attribute Id */
@@ -1257,6 +1310,23 @@ export interface components {
             name: string;
             /** Version */
             version: string;
+        };
+        /**
+         * DropsCorrections
+         * @description The option would be removed, and the corrections to it with it.
+         */
+        DropsCorrections: {
+            /** Corrections */
+            corrections: number;
+            /** Name */
+            name: string;
+            /** Option Id */
+            option_id: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "drops_corrections";
         };
         /** ExistingIngredient */
         ExistingIngredient: {
@@ -1671,6 +1741,122 @@ export interface components {
         Ingredients: {
             /** Ingredient Ids */
             ingredient_ids: number[];
+        };
+        /** Label */
+        Label: {
+            /** Add Tag */
+            add_tag: boolean;
+            /** Answered */
+            answered: number;
+            /** Corrected */
+            corrected: number;
+            /** Due */
+            due: number;
+            /** Food Count */
+            food_count: number;
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "yes_no" | "choice" | "score";
+            /** Name */
+            name: string;
+            /** Options */
+            options: components["schemas"]["LabelOption"][];
+            /** Outdated */
+            outdated: number;
+            /** Question */
+            question: string;
+            /** Tag Cutoff */
+            tag_cutoff: number;
+        };
+        /** LabelFields */
+        LabelFields: {
+            /**
+             * Add Tag
+             * @default false
+             */
+            add_tag: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "yes_no" | "choice" | "score";
+            /** Name */
+            name: string;
+            /** Options */
+            options: components["schemas"]["LabelOptionFields"][];
+            /** Question */
+            question: string;
+            /**
+             * Tag Cutoff
+             * @default 80
+             */
+            tag_cutoff: number;
+        };
+        /** LabelOption */
+        LabelOption: {
+            /** Description */
+            description: string | null;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Tag Id */
+            tag_id: number | null;
+        };
+        /**
+         * LabelOptionFields
+         * @description A possible answer; for a score a level, whose text is the name.
+         */
+        LabelOptionFields: {
+            /** Description */
+            description?: string | null;
+            /** Id */
+            id?: number | null;
+            /** Name */
+            name: string;
+            /** Tag Id */
+            tag_id?: number | null;
+        };
+        /**
+         * LabelQuestions
+         * @description The 409 body when a change would lose answers or corrections.
+         */
+        LabelQuestions: {
+            /** Questions */
+            questions: (components["schemas"]["ClearsAnswers"] | components["schemas"]["DropsCorrections"])[];
+        };
+        /** LabelUpdate */
+        LabelUpdate: {
+            /**
+             * Add Tag
+             * @default false
+             */
+            add_tag: boolean;
+            /**
+             * Confirm
+             * @default false
+             */
+            confirm: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "yes_no" | "choice" | "score";
+            /** Name */
+            name: string;
+            /** Options */
+            options: components["schemas"]["LabelOptionFields"][];
+            /** Question */
+            question: string;
+            /**
+             * Tag Cutoff
+             * @default 80
+             */
+            tag_cutoff: number;
         };
         /** Login */
         Login: {
@@ -4066,6 +4252,193 @@ export interface operations {
                 };
             };
             /** @description No such ingredient */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_labels_api_labels_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Label"][];
+                };
+            };
+        };
+    };
+    create_label_api_labels_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelFields"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Label"];
+                };
+            };
+            /** @description The name is already in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_label_api_labels__label_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                label_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Label"];
+                };
+            };
+            /** @description No such label */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_label_api_labels__label_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                label_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Label"];
+                };
+            };
+            /** @description No such label */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The name is already in use (`detail`), or the change needs answers (`questions`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"] | components["schemas"]["LabelQuestions"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_label_api_labels__label_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                label_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such label */
             404: {
                 headers: {
                     [name: string]: unknown;
