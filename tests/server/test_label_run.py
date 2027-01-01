@@ -366,6 +366,20 @@ def test_no_retry_that_could_not_start_in_time(db, source, run, clock):
     assert clock.slept == []
 
 
+def test_a_wait_that_overshoots_the_time_is_told(db, source, clock):
+    add_foods(db, source, 3)
+    label = add_label(db)
+    db.commit()
+    jev = ScriptedJev(always(JevUnavailable("busy")))
+
+    def oversleep(seconds):
+        clock.time += label_run.MAX_SECONDS
+
+    answer = label_run.run(db, jev, label.id, limit=100, sleep=oversleep, clock=clock)
+    assert (done([answer]), answer.failed) == ([(0, 3, "unreachable")], [])
+    assert len(jev.calls) <= 3  # none after the wait
+
+
 def test_a_request_that_never_ends_does_not_hold_the_call(db, source, run, monkeypatch):
     monkeypatch.setattr(label_run, "MAX_SECONDS", 0.5)
     monkeypatch.setattr(label_run, "ANSWER_SECONDS", 0.5)

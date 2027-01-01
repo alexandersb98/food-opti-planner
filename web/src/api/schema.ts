@@ -144,8 +144,9 @@ export interface paths {
         /**
          * Search Foods
          * @description The source's foods (not withdrawn) whose name contains `search`, ignoring
-         *     case, 20 at a time: names starting with it first, then by name. Matched in
-         *     Python on the case-folded name, as SQLite's lower() knows only ASCII.
+         *     case, 20 at a time: names starting with it first, then by name, unless
+         *     `sort` says otherwise. Matched in Python on the case-folded name, as
+         *     SQLite's lower() knows only ASCII.
          */
         get: operations["search_foods_api_data_sources__key__foods_get"];
         put?: never;
@@ -1415,6 +1416,20 @@ export interface components {
              */
             skip: number[];
         };
+        /**
+         * FoodNumber
+         * @description One of a label's numbers for a food, as the filters compare it.
+         */
+        FoodNumber: {
+            /** Corrected */
+            corrected: boolean;
+            /** Label Id */
+            label_id: number;
+            /** Number */
+            number: number | ("score" | "confidence");
+            /** Value */
+            value: number;
+        };
         /** FoodPage */
         FoodPage: {
             /** Foods */
@@ -1425,6 +1440,8 @@ export interface components {
             offset: number;
             /** Total */
             total: number;
+            /** Unanswered */
+            unanswered: components["schemas"]["Unanswered"][];
         };
         /**
          * FoodPreview
@@ -1461,6 +1478,8 @@ export interface components {
             id: number;
             /** Name */
             name: string;
+            /** Numbers */
+            numbers: components["schemas"]["FoodNumber"][];
         };
         /** FoundProducts */
         FoundProducts: {
@@ -2863,6 +2882,13 @@ export interface components {
              */
             word: string;
         };
+        /** Unanswered */
+        Unanswered: {
+            /** Count */
+            count: number;
+            /** Label Id */
+            label_id: number;
+        };
         /**
          * UndoAccept
          * @description Undo an Accept: one product, as it was before.
@@ -3422,6 +3448,10 @@ export interface operations {
             query?: {
                 search?: string;
                 offset?: number;
+                /** @description `<label id>:<number>:<min>:<max>`, where the number is an option's id, `score` or `confidence`, and one bound may be empty. Bounds are whole percents, or a score with at most one decimal. A food must pass every filter. */
+                filter?: string[];
+                /** @description `<label id>:<number>:desc` or `:asc`. Foods without the number come last. */
+                sort?: string | null;
             };
             header?: never;
             path: {
@@ -3447,13 +3477,13 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
+            /** @description A filter or sort that can't be used */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["FieldErrors"];
                 };
             };
         };

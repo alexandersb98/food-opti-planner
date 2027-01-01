@@ -11,7 +11,7 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, StringConstraints
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
-from .. import models, source_values, units
+from .. import label_filters, models, source_values, units
 from ..fields import plain
 from ..db import DbSession
 from .catalog import References
@@ -250,19 +250,38 @@ def map_column(key: str, column_id: int, body: ColumnMapping, db: DbSession) -> 
 FOODS_PER_PAGE = 20
 
 
+class FoodNumber(BaseModel):
+    """One of a label's numbers for a food, as the filters compare it."""
+
+    label_id: int
+    number: label_filters.Number  # an option's id, "score" or "confidence"
+    value: float  # a whole percent, or the score to one decimal
+    corrected: bool  # the user's own answer, not Jev's
+
+
 class FoodSummary(BaseModel):
     id: int
     name: str
     # The names of the food's source tags (its food groups), in name order.
     groups: list[str]
+    # The numbers filtered or sorted on, each once; one the food lacks is left out.
+    numbers: list[FoodNumber]
+
+
+class Unanswered(BaseModel):
+    label_id: int
+    count: int
 
 
 class FoodPage(BaseModel):
     foods: list[FoodSummary]
-    # How many foods match the search, not how many are in this page.
+    # How many foods match the search and the filters, not how many are in this page.
     total: int
     offset: int
     limit: int
+    # For each label filtered on, how many foods match the search but have no
+    # number for its filter, and so are not listed. A label with none is left out.
+    unanswered: list[Unanswered]
 
 
 class PreviewSource(BaseModel):
@@ -327,14 +346,56 @@ def _search_rank(name: str, text: str) -> tuple[bool, str]:
     return (not folded.startswith(text), folded)
 
 
-@router.get("/{key}/foods", responses=NOT_FOUND)
+def _label_parameters(
+    filters: list[str], sort: str | None, labels: dict[int, models.Label]
+) -> tuple[list[label_filters.Filter], label_filters.Sort | None]:
+    """The filters and the sort as asked for, or one 422 naming every bad one."""
+    errors: list[FieldError] = []
+    read, order = [], None
+    for i, text in enumerate(filters):
+        try:
+            read.append(label_filters.parse_filter(text, labels))
+        except ValueError as exc:
+            errors.append(FieldError(loc=["query", "filter", i], type="invalid_filter", msg=str(exc)))
+    if sort is not None:
+        try:
+            order = label_filters.parse_sort(sort, labels)
+        except ValueError as exc:
+            errors.append(FieldError(loc=["query", "sort"], type="invalid_sort", msg=str(exc)))
+    if errors:
+        raise invalid_fields(errors)
+    return read, order
+
+
+@router.get(
+    "/{key}/foods",
+    responses={**NOT_FOUND, 422: {"model": FieldErrors, "description": "A filter or sort that can't be used"}},
+)
 def search_foods(
-    key: str, db: DbSession, search: str = "", offset: Annotated[int, Query(ge=0)] = 0
+    key: str,
+    db: DbSession,
+    search: str = "",
+    offset: Annotated[int, Query(ge=0)] = 0,
+    filters: Annotated[
+        list[str],
+        Query(
+            alias="filter",
+            description="`<label id>:<number>:<min>:<max>`, where the number is an option's id, `score` or "
+            "`confidence`, and one bound may be empty. Bounds are whole percents, or a score with at most one "
+            "decimal. A food must pass every filter.",
+        ),
+    ] = [],
+    sort: Annotated[
+        str | None, Query(description="`<label id>:<number>:desc` or `:asc`. Foods without the number come last.")
+    ] = None,
 ) -> FoodPage:
     """The source's foods (not withdrawn) whose name contains `search`, ignoring
-    case, 20 at a time: names starting with it first, then by name. Matched in
-    Python on the case-folded name, as SQLite's lower() knows only ASCII."""
+    case, 20 at a time: names starting with it first, then by name, unless
+    `sort` says otherwise. Matched in Python on the case-folded name, as
+    SQLite's lower() knows only ASCII."""
     source = _get(db, key)
+    labels = label_filters.labels(db) if filters or sort is not None else {}
+    asked, order = _label_parameters(filters, sort, labels)
     rows = db.execute(
         select(models.SourceFood.id, models.SourceFood.name).where(
             models.SourceFood.source_id == source.id, models.SourceFood.withdrawn.is_(False)
@@ -342,16 +403,26 @@ def search_foods(
     ).all()
     text = search.strip().casefold()
     matches = sorted(
-        (row for row in rows if text in row.name.casefold()),
-        key=lambda row: (*_search_rank(row.name, text), row.id),
+        (label_filters.Food(row.id, row.name) for row in rows if text in row.name.casefold()),
+        key=lambda food: (*_search_rank(food.name, text), food.id),
     )
-    page = matches[offset : offset + FOODS_PER_PAGE]
-    groups = _groups(db, [row.id for row in page])
+    selected = label_filters.select_foods(db, matches, labels, asked, order)
+    page = selected.foods[offset : offset + FOODS_PER_PAGE]
+    groups = _groups(db, [food.id for food in page])
     return FoodPage(
-        foods=[FoodSummary(id=r.id, name=r.name, groups=[t.name for t in groups.get(r.id, [])]) for r in page],
-        total=len(matches),
+        foods=[
+            FoodSummary(
+                id=food.id,
+                name=food.name,
+                groups=[tag.name for tag in groups.get(food.id, [])],
+                numbers=[FoodNumber.model_validate(n, from_attributes=True) for n in selected.numbers(food.id)],
+            )
+            for food in page
+        ],
+        total=len(selected.foods),
         offset=offset,
         limit=FOODS_PER_PAGE,
+        unanswered=[Unanswered(label_id=label_id, count=count) for label_id, count in selected.unanswered.items()],
     )
 
 

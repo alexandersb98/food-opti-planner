@@ -239,8 +239,11 @@ def _ask(
             asked.stopped = "unreachable"
             break
         sleep(pause)
-    if asked.stopped is None and not asked.answers and len(asked.failed) >= NONE_FITS:
-        asked.stopped = "bad_answers"
+    if asked.stopped is None and not asked.answers:
+        if len(asked.failed) >= NONE_FITS:
+            asked.stopped = "bad_answers"
+        elif not asked.failed:
+            asked.stopped = "unreachable"  # the time was up before any answer, as when the wait took too long
     return asked
 
 

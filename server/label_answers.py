@@ -54,6 +54,11 @@ def percent(p: float) -> int:
     return int((Decimal(str(p)) * 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
 
 
+def one_decimal(score: float) -> Decimal:
+    """A score as shown and compared: to one decimal, rounded half up."""
+    return Decimal(str(score)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+
+
 def states(db: Session, food_ids: Collection[int] | None = None) -> dict[int, dict[str, str]]:
     """What Jev is told about each food, by food id and in its order: every
     food of a data file that is not withdrawn, or the ones asked for, withdrawn

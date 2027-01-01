@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta, timezone
 import pytest
 from sqlalchemy.orm import Session
 
-from server import models
+from server import label_run, models
 from server.jev.fake import FakeJev
 
 from .conftest import logged_in_client
@@ -109,6 +109,19 @@ def test_without_a_key(data_client):
 def test_an_unknown_label_is_a_404_and_lets_go(client):
     assert client.post("/api/labels/1/run", json={}).status_code == 404
     assert run(client, create(client))["done"] == 3
+
+
+def test_an_unexpected_error_lets_go(client, monkeypatch):
+    label = create(client)
+
+    def broken(*args):
+        raise RuntimeError("a bug")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(label_run, "_store", broken)
+        with pytest.raises(RuntimeError, match="a bug"):
+            client.post(f"/api/labels/{label['id']}/run", json={})
+    assert run(client, label)["done"] == 3
 
 
 def test_the_daily_limit_is_the_settings(database_url, web_dist, data_sources_dir):

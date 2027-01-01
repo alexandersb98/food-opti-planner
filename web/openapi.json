@@ -829,6 +829,46 @@
         "title": "FindProducts",
         "type": "object"
       },
+      "FoodNumber": {
+        "description": "One of a label's numbers for a food, as the filters compare it.",
+        "properties": {
+          "corrected": {
+            "title": "Corrected",
+            "type": "boolean"
+          },
+          "label_id": {
+            "title": "Label Id",
+            "type": "integer"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "enum": [
+                  "score",
+                  "confidence"
+                ],
+                "type": "string"
+              }
+            ],
+            "title": "Number"
+          },
+          "value": {
+            "title": "Value",
+            "type": "number"
+          }
+        },
+        "required": [
+          "label_id",
+          "number",
+          "value",
+          "corrected"
+        ],
+        "title": "FoodNumber",
+        "type": "object"
+      },
       "FoodPage": {
         "properties": {
           "foods": {
@@ -849,13 +889,21 @@
           "total": {
             "title": "Total",
             "type": "integer"
+          },
+          "unanswered": {
+            "items": {
+              "$ref": "#/components/schemas/Unanswered"
+            },
+            "title": "Unanswered",
+            "type": "array"
           }
         },
         "required": [
           "foods",
           "total",
           "offset",
-          "limit"
+          "limit",
+          "unanswered"
         ],
         "title": "FoodPage",
         "type": "object"
@@ -951,12 +999,20 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "numbers": {
+            "items": {
+              "$ref": "#/components/schemas/FoodNumber"
+            },
+            "title": "Numbers",
+            "type": "array"
           }
         },
         "required": [
           "id",
           "name",
-          "groups"
+          "groups",
+          "numbers"
         ],
         "title": "FoodSummary",
         "type": "object"
@@ -4969,6 +5025,24 @@
         "title": "TryLabel",
         "type": "object"
       },
+      "Unanswered": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "label_id": {
+            "title": "Label Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "label_id",
+          "count"
+        ],
+        "title": "Unanswered",
+        "type": "object"
+      },
       "UndoAccept": {
         "description": "Undo an Accept: one product, as it was before.",
         "properties": {
@@ -5992,7 +6066,7 @@
     },
     "/api/data-sources/{key}/foods": {
       "get": {
-        "description": "The source's foods (not withdrawn) whose name contains `search`, ignoring\ncase, 20 at a time: names starting with it first, then by name. Matched in\nPython on the case-folded name, as SQLite's lower() knows only ASCII.",
+        "description": "The source's foods (not withdrawn) whose name contains `search`, ignoring\ncase, 20 at a time: names starting with it first, then by name, unless\n`sort` says otherwise. Matched in Python on the case-folded name, as\nSQLite's lower() knows only ASCII.",
         "operationId": "search_foods_api_data_sources__key__foods_get",
         "parameters": [
           {
@@ -6024,6 +6098,39 @@
               "title": "Offset",
               "type": "integer"
             }
+          },
+          {
+            "description": "`<label id>:<number>:<min>:<max>`, where the number is an option's id, `score` or `confidence`, and one bound may be empty. Bounds are whole percents, or a score with at most one decimal. A food must pass every filter.",
+            "in": "query",
+            "name": "filter",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "`<label id>:<number>:<min>:<max>`, where the number is an option's id, `score` or `confidence`, and one bound may be empty. Bounds are whole percents, or a score with at most one decimal. A food must pass every filter.",
+              "items": {
+                "type": "string"
+              },
+              "title": "Filter",
+              "type": "array"
+            }
+          },
+          {
+            "description": "`<label id>:<number>:desc` or `:asc`. Foods without the number come last.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "`<label id>:<number>:desc` or `:asc`. Foods without the number come last.",
+              "title": "Sort"
+            }
           }
         ],
         "responses": {
@@ -6044,11 +6151,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/FieldErrors"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "A filter or sort that can't be used"
           }
         },
         "summary": "Search Foods",

@@ -253,7 +253,7 @@ export function dataSource(fields: Partial<DataSource> = {}): DataSource {
 
 /** A food of a data source as the search lists it. */
 export function foodSummary(fields: Given<FoodSummary, 'id' | 'name'>): FoodSummary {
-  return { groups: [], ...fields }
+  return { groups: [], numbers: [], ...fields }
 }
 
 /** The ingredient a food would become, as the preview answers: TEST Oats in g, no values. */
