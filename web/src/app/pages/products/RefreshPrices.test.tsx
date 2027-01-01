@@ -1,5 +1,5 @@
 import { act, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { ProductReview, ReviewIngredient } from '../../../api/types'
 import { attribute, ingredient, product } from '../../../test-data'
 import { OPEN_WAIT } from '../../stores/productRefresh'
@@ -9,15 +9,21 @@ import { fakeServer, mountApp, unitRoutes, type FakeReply, type FakeServer } fro
 // Refresh prices on the Products page, and the quiet refresh when the app is
 // opened, as the user meets them.
 
-afterEach(() => {
-  vi.unstubAllGlobals()
-  vi.restoreAllMocks()
-})
-
 const REFRESH = 'POST /api/products/refresh'
 const FIND = 'POST /api/products/find'
 const REVIEW = 'GET /api/products/review'
 const NOW = '2026-12-28T12:00:00Z'
+
+// A day of another year is written with its year.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(NOW) })
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
 const old = product({ product_id: 8, name: 'Old onion', is_default: true, removed_at: NOW })
 const next = product({ product_id: 9, name: 'Fabel Gul Lök', status: 'suggested', fetched_at: null })
 const onion: ReviewIngredient = {
