@@ -153,3 +153,5 @@
 .afs-form > .sheet-actions { margin-top: 0; }
 /* Add while its answer is awaited (a second press sends nothing) */
 .afs-form .btn[aria-busy="true"] { opacity: .7; cursor: progress; }
+/* and while the food is older than a correction */
+.afs-form .btn[aria-disabled="true"]:not([aria-busy="true"]) { opacity: .55; cursor: not-allowed; }

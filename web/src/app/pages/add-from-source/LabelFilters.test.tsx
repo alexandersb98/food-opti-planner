@@ -254,3 +254,31 @@ test('labels that could not be loaded don’t stop the search', async () => {
   await user.click(sheet.getByRole('button', { name: 'Try again' }))
   expect(await addFilter(sheet)).toBeDefined()
 })
+
+test('sorted only, a food without the number says so, once the sorted list is here', async () => {
+  let release: (reply: FakeReply) => void = () => {}
+  const slow = new Promise<FakeReply>((resolve) => (release = resolve))
+  const plain = foodSummary({ id: 3, name: 'Milk' })
+  const { sheet, user, asked } = await openSheet({ foods: (query) => (askedOf(query).length ? slow : foodPage([plain])) })
+  await listed(['Milk'])
+  await user.selectOptions(await sheet.findByRole('combobox', { name: 'Sort by' }), 'Base ingredient, highest first')
+  await waitFor(() => expect(asked()).toHaveLength(2))
+  expect(rows()).toEqual(['Milk'])
+  await act(async () => release(foodPage([oats, plain])))
+  await listed(['Oats | Base ingredient 91 %', 'Milk | Base ingredient no answer'])
+})
+
+test('the word about a deleted label goes at the next search, also when no label is left', async () => {
+  let isDeleted = false
+  const { sheet, user } = await openSheet({
+    foods: (query) => (isDeleted && askedOf(query).length ? refusal : foodPage([oats])),
+    routes: { 'GET /api/labels': () => ({ body: isDeleted ? [] : [kind] }) },
+  })
+  await user.click(await addFilter(sheet))
+  isDeleted = true
+  await user.type(most(filterGroups(sheet)[0]!), '95')
+  await sheet.findByText(/no longer exists/)
+  expect(sheet.queryByRole('button', { name: 'Filter on a label' })).toBeNull()
+  await user.type(sheet.getByRole('searchbox'), 'o')
+  expect(sheet.queryByText(/no longer exists/)).toBeNull()
+})

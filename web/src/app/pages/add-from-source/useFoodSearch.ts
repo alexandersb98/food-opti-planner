@@ -8,11 +8,13 @@ interface Found {
   foods: FoodSummary[]
   total: number
   unanswered: FoodPage['unanswered']
+  /** What they are sorted by, which a newer choice may not be yet. */
+  sort: LabelSort | null
   /** The server refused a filter or the sort. */
   isRefused?: boolean
 }
 
-const NONE: Found = { foods: [], total: 0, unanswered: [] }
+const NONE: Found = { foods: [], total: 0, unanswered: [], sort: null }
 
 /** The foods matching the search and passing the filters, a page at a time,
  * loaded by `useLoad`: a newer search, filter or sort (or leaving) aborts and
@@ -53,18 +55,19 @@ export function useFoodSearch(
         if (!data) return {}
         foods = [...foods, ...data.foods]
         if (foods.length >= Math.min(least, data.total) || data.foods.length === 0) {
-          return { data: { foods, total: data.total, unanswered: data.unanswered } }
+          return { data: { foods, total: data.total, unanswered: data.unanswered, sort } }
         }
       }
     },
     JSON.stringify([sourceKey, query, asked]),
     { group: sourceKey },
   )
-  const { foods, total, unanswered, isRefused = false } = load.data ?? NONE
+  const { foods, total, unanswered, sort: sortedBy, isRefused = false } = load.data ?? NONE
   return {
     foods,
     total,
     unanswered,
+    sortedBy,
     isRefused,
     searching: load.loading,
     failed: load.failed,

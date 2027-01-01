@@ -128,10 +128,20 @@ export function filterText(t: Translate, name: string, { number, min, max }: Lab
   return t('labels.filter.range', { name, min: least!, max: most! })
 }
 
+/** A number in a food's row; null when the food has none. */
+type RowNumber = Omit<FoodSummary['numbers'][number], 'value'> & { value: number | null }
+
+/** The numbers of a food's row: the server's, and the one it is sorted by
+ * also when the food has none. */
+export function rowNumbers({ numbers }: FoodSummary, sortedBy: NumberRef | null): RowNumber[] {
+  if (!sortedBy || numbers.some((one) => one.label_id === sortedBy.labelId && one.number === sortedBy.number)) return numbers
+  return [...numbers, { label_id: sortedBy.labelId, number: sortedBy.number, value: null, corrected: false }]
+}
+
 /** What a row says of one of its numbers: "Base ingredient 91 %", or "Base
  * ingredient · yours" for the answer the user chose. The label is named too
  * where the row has another number of the same name. */
-export function rowText(t: Translate, labels: readonly Label[], all: FoodSummary['numbers'], index: number): string | null {
+export function rowText(t: Translate, labels: readonly Label[], all: readonly RowNumber[], index: number): string | null {
   const names = all.map(({ label_id, number }) => {
     const label = labelOf(labels, { labelId: label_id, number })
     if (!label) return null
@@ -142,6 +152,6 @@ export function rowText(t: Translate, labels: readonly Label[], all: FoodSummary
   const isShared = names.some((other, i) => i !== index && other?.short === name.short)
   const shown = name.short === null || isShared ? name.full : name.short
   if (corrected && typeof number === 'number' && value === 100) return t('labels.filter.yours', { answer: shown })
-  const text = `${shown} ${valueText(number, value)}`
+  const text = `${shown} ${value === null ? t('labels.food.noNumber') : valueText(number, value)}`
   return corrected ? t('labels.filter.yours', { answer: text }) : text
 }

@@ -215,17 +215,62 @@ test('a label’s tags are sent with the food groups’ when on', async () => {
   await waitFor(() => expect(posts).toEqual([{ food_id: 1, name: 'Oats', tag_ids: [5, 51] }]))
 })
 
-test('Add waits for the tags of a correction on its way', async () => {
+/** An answer held back until it is let go. */
+function held() {
   let release: (reply: FakeReply) => void = () => {}
-  const slow = new Promise<FakeReply>((resolve) => (release = resolve))
-  const { sheet, user, answer, tags, calls } = await choose({ [previewPath]: { body: jev }, [correctionPath]: () => slow })
+  const reply = new Promise<FakeReply>((resolve) => (release = resolve))
+  return { reply, release: (answer: FakeReply) => act(async () => release(answer)) }
+}
+const posts = (calls: string[]) => calls.filter((call) => call.startsWith('POST'))
+
+test('Add says that it waits for a correction on its way, then adds with its tags', async () => {
+  const [save, reload] = [held(), held()]
+  let isSaved = false
+  const bodies: unknown[] = []
+  const { sheet, user, answer, tags, calls } = await choose({
+    [previewPath]: () => (isSaved ? reload.reply : { body: jev }),
+    [correctionPath]: () => {
+      isSaved = true
+      return save.reply
+    },
+    'POST /api/ingredients/from-source': (body) => {
+      bodies.push(body)
+      return { status: 201, body: ingredient({ id: 9, name: 'Oats' }) }
+    },
+  })
   await user.selectOptions(answer(), 'Complete dish')
   expect(answer().value).toBe('12')
+  await user.click(sheet.getByRole('button', { name: 'Saving your answer…' }))
+  await save.release(204)
+  await user.click(await sheet.findByRole('button', { name: 'Loading the food…' }))
+  expect(posts(calls)).toEqual([])
+  await reload.release({ body: corrected })
+  expect(tags()).toEqual(['Grains on', 'Dish on'])
   await user.click(sheet.getByRole('button', { name: 'Add' }))
-  expect(calls.filter((call) => call.startsWith('POST'))).toEqual([])
-  await act(async () => release(204))
-  await waitFor(() => expect(sheet.getByRole('button', { name: 'Add' }).getAttribute('aria-busy')).toBe('false'))
-  expect(tags()).toEqual(['Grains on', 'Base on'])
+  await waitFor(() => expect(bodies).toEqual([{ food_id: 1, name: 'Oats', tag_ids: [5, 52] }]))
+})
+
+test('while an undo is on its way the correction’s numbers are never shown as Jev’s', async () => {
+  const [undo, reload] = [held(), held()]
+  let isUndone = false
+  const { sheet, user, answer, partText } = await choose({
+    [previewPath]: () => (isUndone ? reload.reply : { body: corrected }),
+    [undoPath]: () => {
+      isUndone = true
+      return undo.reply
+    },
+  })
+  await user.click(sheet.getByRole('button', { name: 'Undo your answer for Kind of food' }))
+  const expectNoNumbers = () => {
+    expect(partText('Kind of food')).toContain('Jev’s answer isn’t loaded yet.')
+    expect(partText('Kind of food')).not.toMatch(/\d+ %|yours/)
+    expect(answer().value).toBe('')
+  }
+  expectNoNumbers()
+  await undo.release(204)
+  expectNoNumbers()
+  await reload.release({ body: jev })
+  expect(partText('Kind of food')).toContain('Base ingredient 91 %')
 })
 
 test.each(['not_a_food_tag', 'unknown_tag'])('tags that have changed (%s) are loaded again and what was typed stays', async (type) => {
@@ -272,7 +317,7 @@ test('a label deleted elsewhere goes with a word about it', async () => {
     [previewPath]: () => ({ body: now }),
     [correctionPath]: () => {
       now = { ...jev, labels: [spiceOf(4)], label_tags: [] }
-      return 404
+      return { status: 404, body: { detail: 'No such label' } }
     },
   })
   await user.selectOptions(answer(), 'Neither')
@@ -280,22 +325,93 @@ test('a label deleted elsewhere goes with a word about it', async () => {
   await waitFor(() => expect(sheet.queryByRole('group', { name: 'Kind of food' })).toBeNull())
 })
 
-test('a food that can’t be loaded again after a correction says so', async () => {
+const STALE = 'Could not load the food again after you changed an answer. Its tags may have changed too, so it can’t be added yet.'
+
+test('a food that can’t be loaded again after a correction keeps the answer and can’t be added', async () => {
+  const { state, routes } = storing()
   let isDown = false
-  let isCorrected = false
-  const { user, sheet, answer, partText } = await choose({
-    [previewPath]: () => (isDown ? 500 : { body: isCorrected ? corrected : jev }),
+  const { user, sheet, answer, partText, tags, calls } = await choose({
+    ...routes,
+    [previewPath]: () => (isDown ? 500 : { body: state.isCorrected ? corrected : jev }),
+  })
+  isDown = true
+  await user.selectOptions(answer(), 'Complete dish')
+  expect(await sheet.findByText(STALE)).toBeDefined()
+  expect(partText('Kind of food')).toContain('Complete dish · yours')
+  expect(answer().value).toBe('12')
+  const add = sheet.getByRole('button', { name: 'Add' })
+  expect(add.getAttribute('aria-disabled')).toBe('true')
+  expect(document.getElementById(add.getAttribute('aria-describedby')!)?.textContent).toContain(STALE)
+  await user.click(add)
+  expect(posts(calls)).toEqual([])
+  await user.click(sheet.getByRole('button', { name: 'Try again' })) // in vain
+  expect(await sheet.findByText(STALE)).toBeDefined()
+  expect(answer().value).toBe('12')
+  isDown = false
+  await user.click(sheet.getByRole('button', { name: 'Try again' }))
+  await waitFor(() => expect(tags()).toEqual(['Grains on', 'Dish on']))
+  expect(sheet.queryByText(STALE)).toBeNull()
+  expect(sheet.getByRole('button', { name: 'Add' }).getAttribute('aria-disabled')).toBeNull()
+})
+
+test('a food that can’t be loaded again after an undo shows no numbers as Jev’s and can’t be added', async () => {
+  const { state, routes } = storing()
+  state.isCorrected = true
+  let isDown = false
+  const { user, sheet, answer, partText, calls } = await choose({
+    ...routes,
+    [previewPath]: () => (isDown ? 500 : { body: state.isCorrected ? corrected : jev }),
+  })
+  isDown = true
+  await user.click(sheet.getByRole('button', { name: 'Undo your answer for Kind of food' }))
+  expect(await sheet.findByText(STALE)).toBeDefined()
+  expect(partText('Kind of food')).toContain('Jev’s answer isn’t loaded yet.')
+  expect(partText('Kind of food')).not.toMatch(/\d+ %|yours/)
+  expect(answer().value).toBe('')
+  await user.click(sheet.getByRole('button', { name: 'Add' }))
+  expect(posts(calls)).toEqual([])
+})
+
+test('a failed change of an answer whose reload failed goes back to the stored answer', async () => {
+  const { state, routes } = storing()
+  let isDown = false
+  const { user, sheet, answer } = await choose({
+    ...routes,
+    [previewPath]: () => (isDown ? 500 : { body: state.isCorrected ? corrected : jev }),
     [correctionPath]: () => {
+      if (isDown) return 500
       isDown = true
-      isCorrected = true
+      state.isCorrected = true
       return 204
     },
   })
   await user.selectOptions(answer(), 'Complete dish')
-  expect(await sheet.findByText('Could not load the food.')).toBeDefined()
-  isDown = false
-  await user.click(sheet.getByRole('button', { name: 'Try again' }))
-  await waitFor(() => expect(partText('Kind of food')).toContain('Complete dish · yours'))
+  await sheet.findByText(STALE)
+  await user.selectOptions(answer(), 'Neither')
+  expect(await sheet.findByText('Could not save. Try again.')).toBeDefined()
+  expect(answer().value).toBe('12')
+})
+
+test('the food opened again before its correction is stored shows it, and is loaded again when it is', async () => {
+  const { state, routes } = storing()
+  const save = held()
+  const { user, sheet, answer, tags } = await choose({
+    ...routes,
+    [correctionPath]: async () => {
+      const reply = await save.reply
+      state.isCorrected = true
+      return reply
+    },
+  })
+  await user.selectOptions(answer(), 'Complete dish')
+  await user.click(sheet.getByRole('button', { name: 'Back to results' }))
+  await user.click(sheet.getByRole('button', { name: /^Oats/ }))
+  await sheet.findByRole('textbox', { name: 'Name' })
+  expect(answer().value).toBe('12')
+  expect(tags()).toEqual(['Grains on', 'Base on'])
+  await save.release(204)
+  await waitFor(() => expect(tags()).toEqual(['Grains on', 'Dish on']))
+  expect(answer().value).toBe('12')
 })
 
 test('a correction stored after Back and another sorting reloads the list as it is now', async () => {
@@ -309,4 +425,11 @@ test('a correction stored after Back and another sorting reloads the list as it 
   await act(async () => release(204))
   await waitFor(() => expect(asked().map(askedOf)).toEqual([[], ['1:11:desc'], ['1:11:desc']]))
   await waitFor(() => expect(sheet.getByRole('list').getAttribute('aria-busy')).toBe('false'))
+})
+
+test('a food that no longer exists is not told as a deleted label', async () => {
+  const { user, sheet, answer } = await choose({ [previewPath]: { body: jev }, [correctionPath]: { status: 404, body: { detail: 'No such food' } } })
+  await user.selectOptions(answer(), 'Neither')
+  expect(await sheet.findByText('This food no longer exists.')).toBeDefined()
+  expect(sheet.queryByText(/^Kind of food no longer exists/)).toBeNull()
 })

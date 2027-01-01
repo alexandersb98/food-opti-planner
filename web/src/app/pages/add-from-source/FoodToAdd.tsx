@@ -11,7 +11,7 @@ import { Chip, Chips } from '../../ui/chips/Chips'
 import { Field, Fieldset } from '../../ui/field/Field'
 import { LoadState } from '../../ui/loadState/LoadState'
 import { FoodLabels } from './FoodLabels'
-import { useCorrections, type Corrections } from './useCorrections'
+import type { Corrections, FoodCorrections } from './useCorrections'
 
 /** The tags a food gives: its food groups', then its labels'. */
 const tagsOf = (preview: FoodPreview) => [...preview.groups, ...preview.label_tags]
@@ -22,19 +22,29 @@ const tagsOf = (preview: FoodPreview) => [...preview.groups, ...preview.label_ta
 export function FoodToAdd({
   source,
   food,
+  corrections: allCorrections,
   onBack,
-  onCorrected,
 }: {
   source: DataSourceSummary
   food: FoodSummary
+  corrections: Corrections
   onBack: () => void
-  /** A label's answer for the food was corrected, or a correction undone. */
-  onCorrected: () => void
 }) {
   const t = useT()
   const navigate = useNavigate()
-  const preview = useLoad((signal) =>
-    api.GET('/api/data-sources/{key}/foods/{food_id}', { params: { path: { key: source.key, food_id: food.id } }, signal }),
+  // Loaded again after each correction. What is shown meanwhile, or when that
+  // fails, is known by its version to be from before it.
+  const version = allCorrections.versionOf(food.id)
+  const preview = useLoad(
+    async (signal) => {
+      const { data } = await api.GET('/api/data-sources/{key}/foods/{food_id}', {
+        params: { path: { key: source.key, food_id: food.id } },
+        signal,
+      })
+      return { data: data && { food: data, version } }
+    },
+    version,
+    { group: food.id },
   )
   // The name as typed; until then the preview's.
   const [typedName, setTypedName] = useState<string | null>(null)
@@ -52,12 +62,12 @@ export function FoodToAdd({
     headingRef.current?.focus()
   }, [])
 
-  const data = preview.data
+  const data = preview.data?.food
   const name = typedName ?? data?.suggested_name ?? ''
-  const corrections = useCorrections(food.id, data !== undefined && preview.loading, () => {
-    preview.reload()
-    onCorrected()
-  })
+  const loadedVersion = preview.data?.version ?? 0
+  const corrections = allCorrections.of(food.id, loadedVersion)
+  // While the food is older than a correction its tags may be wrong.
+  const wait = corrections.isSaving ? 'saving' : preview.loading ? 'loading' : loadedVersion !== version ? 'old' : null
 
   const toggleTag = (tagId: number) => {
     const next = new Set(tagsOff)
@@ -67,8 +77,7 @@ export function FoodToAdd({
 
   async function add(event: FormEvent) {
     event.preventDefault()
-    // the tags of a correction on its way are not known yet
-    if (!data || busy.current || corrections.isBusy) return
+    if (!data || busy.current || wait) return
     setErrors({})
     const typed = name.trim()
     if (!typed) {
@@ -136,6 +145,7 @@ export function FoodToAdd({
           tagsOff={tagsOff}
           corrections={corrections}
           reload={preview}
+          wait={wait}
           errors={errors}
           adding={adding}
           nameRef={nameRef}
@@ -155,6 +165,7 @@ function Preview({
   tagsOff,
   corrections,
   reload,
+  wait,
   errors,
   adding,
   nameRef,
@@ -166,9 +177,12 @@ function Preview({
   preview: FoodPreview
   name: string
   tagsOff: ReadonlySet<number>
-  corrections: Corrections
+  corrections: FoodCorrections
   /** The load of the preview, which may fail when it is loaded again. */
-  reload: Load<FoodPreview>
+  reload: Pick<Load<unknown>, 'loading' | 'failed' | 'reload'>
+  /** Why it can't be added yet: a correction is being saved, the food is
+   * being loaded again, or that failed and it is older than a correction. */
+  wait: 'saving' | 'loading' | 'old' | null
   errors: { name?: string; save?: string }
   adding: boolean
   nameRef: RefObject<HTMLInputElement | null>
@@ -178,6 +192,7 @@ function Preview({
   onBack: () => void
 }) {
   const t = useT()
+  const oldId = useId()
   const tags = tagsOf(preview)
   return (
     <form className="afs-form" onSubmit={onSubmit} noValidate>
@@ -240,7 +255,11 @@ function Preview({
           {t('addFromSource.withdrawn')}
         </p>
       ) : null}
-      {reload.failed ? <LoadState of={reload} message={t('addFromSource.loadFoodFailed')} /> : null}
+      {reload.failed ? (
+        <div id={oldId}>
+          <LoadState of={reload} message={t(wait === 'old' ? 'addFromSource.reloadFailed' : 'addFromSource.loadFoodFailed')} />
+        </div>
+      ) : null}
       {errors.save ? (
         <p className="afs-alert" role="alert">
           {errors.save}
@@ -251,8 +270,15 @@ function Preview({
         <button type="button" className={buttonClass({ variant: 'ghost' })} onClick={onBack}>
           {t('addFromSource.backToResults')}
         </button>
-        <button type="submit" className={buttonClass({ variant: 'primary' })} disabled={preview.withdrawn} aria-busy={adding || corrections.isBusy}>
-          {t('addFromSource.add')}
+        <button
+          type="submit"
+          className={buttonClass({ variant: 'primary' })}
+          disabled={preview.withdrawn}
+          aria-disabled={wait ? true : undefined} // not `disabled`, which would drop the focus
+          aria-busy={adding || wait === 'saving' || wait === 'loading'}
+          aria-describedby={wait === 'old' ? oldId : undefined}
+        >
+          {t(wait === 'saving' ? 'addFromSource.waitSaving' : wait === 'loading' ? 'addFromSource.waitLoading' : 'addFromSource.add')}
         </button>
       </div>
     </form>

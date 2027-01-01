@@ -7,7 +7,8 @@ import { Button } from '../../ui/button/Button'
 import { LoadState } from '../../ui/loadState/LoadState'
 import { FoodToAdd } from './FoodToAdd'
 import { LabelFilters } from './LabelFilters'
-import { check, filterText, labelOf, rowText, type DraftFilter, type DraftSort, type LabelFilter, type NumberRef } from './labelQuery'
+import { check, filterText, labelOf, rowNumbers, rowText, type DraftFilter, type DraftSort, type LabelFilter, type NumberRef } from './labelQuery'
+import { useCorrections } from './useCorrections'
 import { useFoodSearch } from './useFoodSearch'
 
 /** ms after the last key before a search or a filter's bound is sent */
@@ -82,6 +83,8 @@ export function Finder({ source, picker }: { source: DataSourceSummary; picker: 
   }, [chosen, foods, searching])
 
   const type = (text: string) => {
+    // what was said of a deleted label has been read
+    if (gone.size > 0) changeFilters(shownFilters)
     setTyped(text)
     clearTimeout(timer.current)
     timer.current = setTimeout(() => setQuery(text), SEARCH_DELAY)
@@ -89,6 +92,7 @@ export function Finder({ source, picker }: { source: DataSourceSummary; picker: 
 
   const back = () => {
     backTo.current = chosen?.id ?? null
+    if (chosen) corrections.forgetErrors(chosen.id)
     setChoice(null)
   }
 
@@ -100,6 +104,7 @@ export function Finder({ source, picker }: { source: DataSourceSummary; picker: 
       search.refresh()
     }
   })
+  const corrections = useCorrections(() => refreshList.current())
 
   const changeFilters = (next: readonly DraftFilter[], isTyping = false) => {
     setFilters(next)
@@ -215,14 +220,7 @@ export function Finder({ source, picker }: { source: DataSourceSummary; picker: 
                 <button type="button" className="afs-food" data-food={food.id} onClick={() => setChoice({ key: source.key, food })}>
                   <span className="afs-food-name">{food.name}</span>
                   {food.groups.length > 0 ? <span className="afs-food-groups">{food.groups.join(', ')}</span> : null}
-                  {food.numbers.length > 0 ? (
-                    <span className="afs-food-numbers">
-                      {food.numbers.map(({ label_id, number }, i) => {
-                        const text = rowText(t, labels, food.numbers, i)
-                        return text === null ? null : <span key={`${label_id}:${number}`}>{text}</span>
-                      })}
-                    </span>
-                  ) : null}
+                  <RowNumbers numbers={rowNumbers(food, search.sortedBy)} labels={labels} />
                 </button>
               </li>
             ))}
@@ -248,10 +246,24 @@ export function Finder({ source, picker }: { source: DataSourceSummary; picker: 
           source={source}
           food={chosen}
           onBack={back}
-          onCorrected={() => refreshList.current()}
+          corrections={corrections}
         />
       ) : null}
     </>
+  )
+}
+
+/** The numbers a food was filtered and sorted on. */
+function RowNumbers({ numbers, labels }: { numbers: ReturnType<typeof rowNumbers>; labels: readonly Label[] }) {
+  const t = useT()
+  if (numbers.length === 0) return null
+  return (
+    <span className="afs-food-numbers">
+      {numbers.map(({ label_id, number }, i) => {
+        const text = rowText(t, labels, numbers, i)
+        return text === null ? null : <span key={`${label_id}:${number}`}>{text}</span>
+      })}
+    </span>
   )
 }
 

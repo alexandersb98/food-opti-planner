@@ -333,7 +333,9 @@
       "choose": "None: Jev’s counts",
       "undo": "Undo",
       "undoFor": "Undo your answer for {label}",
-      "gone": "{label} no longer exists. It was deleted somewhere else."
+      "gone": "{label} no longer exists. It was deleted somewhere else.",
+      "foodGone": "This food no longer exists.",
+      "notLoaded": "Jev’s answer isn’t loaded yet."
     },
     "stay": "1 correction stays as it is, even if the new wording makes it wrong. | {n} corrections stay as they are, even if the new wording makes some of them wrong.",
     "stayLink": "See your corrections",
@@ -570,6 +572,9 @@
     "showMore": "Show more",
     "loadFailed": "Could not load the foods.",
     "loadFoodFailed": "Could not load the food.",
+    "reloadFailed": "Could not load the food again after you changed an answer. Its tags may have changed too, so it can’t be added yet.",
+    "waitSaving": "Saving your answer…",
+    "waitLoading": "Loading the food…",
     "measured": "Measured in {unit}, values per {basis} {unit}",
     "valuesNone": "No columns are mapped for this source yet. Map them on the data source page.",
     "skipped": "Not copied: {names}",
