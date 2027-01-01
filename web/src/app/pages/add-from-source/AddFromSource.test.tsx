@@ -19,7 +19,7 @@ const foodsPath = 'GET /api/data-sources/a/foods'
 const oatsPath = 'GET /api/data-sources/a/foods/1'
 
 function page(foods: unknown[], total = foods.length): FakeReply {
-  return { body: { foods, total, offset: 0, limit: 20 } }
+  return { body: { foods, total, offset: 0, limit: 20, unanswered: [] } }
 }
 
 const preview = foodPreview({
@@ -39,6 +39,7 @@ function serve(routes: FakeServer = {}) {
     'GET /api/session': 204,
     'GET /api/ingredients': { body: [] },
     'GET /api/attributes': { body: [] },
+    'GET /api/labels': { body: [] },
     'GET /api/data-sources': { body: [sourceA, sourceB] },
     'GET /api/preferences': { body: preferences() },
     'PUT /api/preferences': (body) => ({ body: preferences(body as object) }),
@@ -199,8 +200,8 @@ test('Show more appends the next 20 and goes when all are shown', async () => {
   const app = await openSheet({
     [foodsPath]: () =>
       queryOf(calls.at(-1)).endsWith('offset=20')
-        ? { body: { foods: [milk], total: 21, offset: 20, limit: 20 } }
-        : { body: { foods: twenty, total: 21, offset: 0, limit: 20 } },
+        ? { body: { foods: [milk], total: 21, offset: 20, limit: 20, unanswered: [] } }
+        : { body: { foods: twenty, total: 21, offset: 0, limit: 20, unanswered: [] } },
   })
   calls = app.calls
   await waitFor(() => expect(rows(app.sheet)).toHaveLength(20))
@@ -222,7 +223,7 @@ test('a Show more still out when a new search answers is dropped', async () => {
     [foodsPath]: () => {
       const search = queryOf(calls.at(-1))
       if (search.endsWith('offset=20')) return slow
-      return search.startsWith('search=b&') ? page([milk]) : { body: { foods: twenty, total: 21, offset: 0, limit: 20 } }
+      return search.startsWith('search=b&') ? page([milk]) : { body: { foods: twenty, total: 21, offset: 0, limit: 20, unanswered: [] } }
     },
   })
   calls = app.calls
@@ -231,7 +232,7 @@ test('a Show more still out when a new search answers is dropped', async () => {
   await app.user.type(searchBox(app.sheet)!, 'b')
   await pause()
   await listed(app.sheet, ['TEST Milk | TEST Dairy'])
-  await act(async () => release({ body: { foods: [oats], total: 21, offset: 20, limit: 20 } }))
+  await act(async () => release({ body: { foods: [oats], total: 21, offset: 20, limit: 20, unanswered: [] } }))
   await pause()
   expect(rows(app.sheet)).toEqual(['TEST Milk | TEST Dairy'])
 })

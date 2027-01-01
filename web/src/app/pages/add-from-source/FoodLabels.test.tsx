@@ -1,0 +1,312 @@
+import { act, waitFor, within } from '@testing-library/react'
+import { afterEach, expect, test, vi } from 'vitest'
+import type { FoodPreview, FoodSummary } from '../../../api/types'
+import { foodPreview, foodSummary, ingredient } from '../../../test-data'
+import type { FakeReply, FakeServer } from '../../test-app'
+import { askedOf, foodPage, foodsPath, listed, openSheet, rows } from './sheet-test'
+
+// The chosen food's labels: their numbers, correcting them and their tags.
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+type PreviewLabel = FoodPreview['labels'][number]
+const kindOf = (percents: (number | null)[], fields: Partial<PreviewLabel> = {}): PreviewLabel => ({
+  label_id: 1,
+  name: 'Kind of food',
+  kind: 'choice',
+  options: ['Base ingredient', 'Complete dish', 'Neither'].map((name, i) => ({ option_id: 11 + i, name, percent: percents[i] ?? null })),
+  score: null,
+  confidence: 88,
+  corrected_option_id: null,
+  answered: true,
+  outdated: false,
+  ...fields,
+})
+const spiceOf = (percent: number | null, fields: Partial<PreviewLabel> = {}): PreviewLabel => ({
+  label_id: 2,
+  name: 'Spice',
+  kind: 'yes_no',
+  options: [
+    { option_id: 21, name: 'No', percent: percent === null ? null : 100 - percent },
+    { option_id: 22, name: 'Yes', percent },
+  ],
+  score: null,
+  confidence: null,
+  corrected_option_id: null,
+  answered: percent !== null,
+  outdated: false,
+  ...fields,
+})
+const sweetness: PreviewLabel = {
+  label_id: 3,
+  name: 'Sweetness',
+  kind: 'score',
+  options: ['not sweet', 'a little', 'very sweet'].map((name, i) => ({ option_id: 31 + i, name, percent: [10, 80, 10][i]! })),
+  score: 1,
+  confidence: 80,
+  corrected_option_id: null,
+  answered: true,
+  outdated: false,
+}
+const base = { tag_id: 51, name: 'Base', label_id: 1 }
+const dish = { tag_id: 52, name: 'Dish', label_id: 1 }
+
+const jev = foodPreview({
+  name: 'Oats',
+  suggested_name: 'Oats',
+  groups: [{ tag_id: 5, name: 'Grains' }],
+  labels: [kindOf([91, 6, 3]), spiceOf(4), sweetness],
+  label_tags: [base],
+})
+const corrected: FoodPreview = { ...jev, labels: [kindOf([0, 100, 0], { confidence: 100, corrected_option_id: 12 }), spiceOf(4), sweetness], label_tags: [dish] }
+
+const previewPath = `${foodsPath}/1`
+const correctionPath = 'PUT /api/labels/1/corrections/1'
+const undoPath = 'DELETE /api/labels/1/corrections/1'
+
+const text = (element: Element | null | undefined) => element?.textContent?.replaceAll('\u00a0', ' ')
+
+async function choose(routes: FakeServer, numbers: () => FoodSummary['numbers'] = () => []) {
+  const app = await openSheet({ foods: () => foodPage([foodSummary({ id: 1, name: 'Oats', numbers: numbers() })]), routes })
+  const { sheet, user } = app
+  await user.click(await sheet.findByRole('button', { name: /^Oats/ }))
+  await sheet.findByRole('textbox', { name: 'Name' })
+  return {
+    ...app,
+    part: (name: string) => within(sheet.getByRole('group', { name })),
+    partText: (name: string) => text(sheet.getByRole('group', { name })),
+    answer: (name = 'Kind of food') => sheet.getByRole('combobox', { name: `Your answer for ${name}` }) as HTMLSelectElement,
+    tags: () =>
+      within(sheet.getByRole('group', { name: 'Tags' }))
+        .getAllByRole('button')
+        .map((tag) => `${tag.textContent} ${tag.getAttribute('aria-pressed') === 'true' ? 'on' : 'off'}`),
+  }
+}
+
+/** A server that stores the correction of Kind of food to Complete dish. */
+function storing() {
+  const state = { isCorrected: false, bodies: [] as unknown[] }
+  const routes: FakeServer = {
+    [previewPath]: () => ({ body: state.isCorrected ? corrected : jev }),
+    [correctionPath]: (body) => {
+      state.bodies.push(body)
+      state.isCorrected = true
+      return 204
+    },
+    [undoPath]: () => {
+      state.isCorrected = false
+      return 204
+    },
+  }
+  return { state, routes }
+}
+
+test('a food of a server without labels has no labels part', async () => {
+  const { sheet } = await choose({ [previewPath]: { body: foodPreview() } })
+  expect(sheet.queryByRole('group', { name: 'Labels' })).toBeNull()
+})
+
+test('every label’s numbers are shown', async () => {
+  const { partText } = await choose({ [previewPath]: { body: jev } })
+  const kind = partText('Kind of food')
+  for (const number of ['Base ingredient 91 %', 'Complete dish 6 %', 'Neither 3 %', 'Confidence 88 %']) expect(kind).toContain(number)
+  expect(partText('Spice')).toContain('Yes 4 %')
+  const sweet = partText('Sweetness')
+  for (const number of ['1.0 from 0 to 2', '0. not sweet10 %', '1. a little80 %', '2. very sweet10 %', 'Confidence 80 %']) expect(sweet).toContain(number)
+})
+
+test('no answer, an option added since and an outdated answer are told about', async () => {
+  const { partText } = await choose({
+    [previewPath]: { body: { ...jev, labels: [kindOf([91, 9, null], { outdated: true }), spiceOf(null)] } },
+  })
+  expect(partText('Kind of food')).toContain('Neither no answer')
+  expect(partText('Kind of food')).toContain('Outdated, as the label or the food has changed since.')
+  expect(partText('Spice')).toContain('No answer yet')
+  expect(partText('Spice')).not.toContain('Outdated')
+})
+
+test('a corrected answer is the user’s, and not outdated', async () => {
+  const { partText, answer } = await choose({
+    [previewPath]: { body: { ...jev, labels: [kindOf([0, 100, 0], { corrected_option_id: 12, outdated: true })] } },
+  })
+  expect(partText('Kind of food')).toContain('Complete dish · yours')
+  expect(partText('Kind of food')).not.toContain('Outdated')
+  expect(answer().value).toBe('12')
+})
+
+test('correcting and undoing keep the typed name and the switched tags', async () => {
+  const { state, routes } = storing()
+  const { sheet, user, answer, tags, partText } = await choose(routes)
+  expect(tags()).toEqual(['Grains on', 'Base on'])
+  await user.type(sheet.getByRole('textbox', { name: 'Name' }), ' of mine')
+  await user.click(sheet.getByRole('button', { name: 'Grains' }))
+  await user.click(sheet.getByRole('button', { name: 'Base' }))
+
+  await user.selectOptions(answer(), 'Complete dish')
+  await waitFor(() => expect(tags()).toEqual(['Grains off', 'Dish on']))
+  expect(state.bodies).toEqual([{ option_id: 12 }])
+  expect(partText('Kind of food')).toContain('Complete dish · yours')
+  expect((sheet.getByRole('textbox', { name: 'Name' }) as HTMLInputElement).value).toBe('Oats of mine')
+
+  await user.click(sheet.getByRole('button', { name: 'Undo your answer for Kind of food' }))
+  await waitFor(() => expect(tags()).toEqual(['Grains off', 'Base off']))
+  expect(partText('Kind of food')).toContain('Base ingredient 91 %')
+  expect(answer().value).toBe('')
+  expect(document.activeElement).toBe(answer())
+  expect((sheet.getByRole('textbox', { name: 'Name' }) as HTMLInputElement).value).toBe('Oats of mine')
+})
+
+test('the list is fresh after Back to results', async () => {
+  const { state, routes } = storing()
+  const { sheet, user, answer, asked } = await choose(routes, () => [{ label_id: 1, number: 12, value: state.isCorrected ? 100 : 6, corrected: state.isCorrected }])
+  const before = asked().length
+  await user.selectOptions(answer(), 'Complete dish')
+  await waitFor(() => expect(asked()).toHaveLength(before + 1))
+  await user.click(sheet.getByRole('button', { name: 'Back to results' }))
+  await listed(['Oats | Complete dish · yours'])
+  expect(document.activeElement).toBe(sheet.getByRole('button', { name: /^Oats/ }))
+})
+
+test('a food its correction took out of the filtered list leaves the focus in the sheet', async () => {
+  const { state, routes } = storing()
+  const app = await openSheet({
+    foods: (query) => (state.isCorrected && askedOf(query).length ? foodPage([]) : foodPage([foodSummary({ id: 1, name: 'Oats' })])),
+    routes,
+  })
+  const { sheet, user } = app
+  await user.click(await sheet.findByRole('button', { name: 'Filter on a label' }))
+  await user.click(await sheet.findByRole('button', { name: /^Oats/ }))
+  await user.selectOptions(await sheet.findByRole('combobox', { name: 'Your answer for Kind of food' }), 'Complete dish')
+  await user.click(await sheet.findByRole('button', { name: 'Back to results' }))
+  await sheet.findByText('No foods pass these filters:')
+  await waitFor(() => expect(document.activeElement).toBe(sheet.getByRole('status')))
+})
+
+test('all the foods shown are asked for again after a correction', async () => {
+  const { routes } = storing()
+  const foods = Array.from({ length: 21 }, (_, i) => foodSummary({ id: i + 1, name: i ? `Food ${i}` : 'Oats' }))
+  const { sheet, user, asked } = await openSheet({
+    foods: (query) => foodPage(query.get('offset') === '20' ? foods.slice(20) : foods.slice(0, 20), { total: 21 }),
+    routes,
+  })
+  await user.click(await sheet.findByRole('button', { name: 'Show more' }))
+  await waitFor(() => expect(rows()).toHaveLength(21))
+  const before = asked().length
+  await user.click(sheet.getByRole('button', { name: /^Oats/ }))
+  await user.selectOptions(await sheet.findByRole('combobox', { name: 'Your answer for Kind of food' }), 'Complete dish')
+  await waitFor(() => expect(asked().slice(before).map((query) => query.get('offset'))).toEqual(['0', '20']))
+  await user.click(sheet.getByRole('button', { name: 'Back to results' }))
+  await waitFor(() => expect(rows()).toHaveLength(21))
+})
+
+test('a label’s tags are sent with the food groups’ when on', async () => {
+  const posts: unknown[] = []
+  const { sheet, user } = await choose({
+    [previewPath]: { body: { ...jev, label_tags: [base, { ...dish, label_id: 2 }] } },
+    'POST /api/ingredients/from-source': (body) => {
+      posts.push(body)
+      return { status: 201, body: ingredient({ id: 9, name: 'Oats' }) }
+    },
+  })
+  await user.click(sheet.getByRole('button', { name: 'Dish' }))
+  await user.click(sheet.getByRole('button', { name: 'Add' }))
+  await waitFor(() => expect(posts).toEqual([{ food_id: 1, name: 'Oats', tag_ids: [5, 51] }]))
+})
+
+test('Add waits for the tags of a correction on its way', async () => {
+  let release: (reply: FakeReply) => void = () => {}
+  const slow = new Promise<FakeReply>((resolve) => (release = resolve))
+  const { sheet, user, answer, tags, calls } = await choose({ [previewPath]: { body: jev }, [correctionPath]: () => slow })
+  await user.selectOptions(answer(), 'Complete dish')
+  expect(answer().value).toBe('12')
+  await user.click(sheet.getByRole('button', { name: 'Add' }))
+  expect(calls.filter((call) => call.startsWith('POST'))).toEqual([])
+  await act(async () => release(204))
+  await waitFor(() => expect(sheet.getByRole('button', { name: 'Add' }).getAttribute('aria-busy')).toBe('false'))
+  expect(tags()).toEqual(['Grains on', 'Base on'])
+})
+
+test.each(['not_a_food_tag', 'unknown_tag'])('tags that have changed (%s) are loaded again and what was typed stays', async (type) => {
+  let now = jev
+  const { sheet, user, tags } = await choose({
+    [previewPath]: () => ({ body: now }),
+    'POST /api/ingredients/from-source': () => {
+      now = { ...jev, label_tags: [] }
+      return { status: 422, body: { detail: [{ loc: ['body', 'tag_ids', 1], type, msg: 'x' }] } }
+    },
+  })
+  const name = sheet.getByRole('textbox', { name: 'Name' }) as HTMLInputElement
+  await user.type(name, '!')
+  await user.click(sheet.getByRole('button', { name: 'Add' }))
+  expect(text(await sheet.findByRole('alert'))).toBe('The tags this food gives have changed. Look at them, and press Add again.')
+  await waitFor(() => expect(tags()).toEqual(['Grains on']))
+  expect(name.value).toBe('Oats!')
+})
+
+test('a failed correction leaves the answer as it was', async () => {
+  const { user, answer, part } = await choose({ [previewPath]: { body: jev }, [correctionPath]: 500 })
+  await user.selectOptions(answer(), 'Complete dish')
+  expect(text(await part('Kind of food').findByRole('alert'))).toBe('Could not save. Try again.')
+  expect(answer().value).toBe('')
+})
+
+test('an answer removed elsewhere reloads the ones there are', async () => {
+  let now = jev
+  const { user, answer, part } = await choose({
+    [previewPath]: () => ({ body: now }),
+    [correctionPath]: () => {
+      now = { ...jev, labels: [kindOf([91, 9], { options: kindOf([91, 9]).options.slice(0, 2) })] }
+      return { status: 422, body: { detail: [{ loc: ['body', 'option_id'], type: 'unknown_option', msg: 'x' }] } }
+    },
+  })
+  await user.selectOptions(answer(), 'Neither')
+  expect(text(await part('Kind of food').findByRole('alert'))).toContain('That answer no longer exists.')
+  await waitFor(() => expect([...answer().options].map((option) => option.text)).toEqual(['None: Jev’s counts', 'Base ingredient', 'Complete dish']))
+})
+
+test('a label deleted elsewhere goes with a word about it', async () => {
+  let now = jev
+  const { user, sheet, answer } = await choose({
+    [previewPath]: () => ({ body: now }),
+    [correctionPath]: () => {
+      now = { ...jev, labels: [spiceOf(4)], label_tags: [] }
+      return 404
+    },
+  })
+  await user.selectOptions(answer(), 'Neither')
+  expect(text(await sheet.findByRole('alert'))).toBe('Kind of food no longer exists. It was deleted somewhere else.')
+  await waitFor(() => expect(sheet.queryByRole('group', { name: 'Kind of food' })).toBeNull())
+})
+
+test('a food that can’t be loaded again after a correction says so', async () => {
+  let isDown = false
+  let isCorrected = false
+  const { user, sheet, answer, partText } = await choose({
+    [previewPath]: () => (isDown ? 500 : { body: isCorrected ? corrected : jev }),
+    [correctionPath]: () => {
+      isDown = true
+      isCorrected = true
+      return 204
+    },
+  })
+  await user.selectOptions(answer(), 'Complete dish')
+  expect(await sheet.findByText('Could not load the food.')).toBeDefined()
+  isDown = false
+  await user.click(sheet.getByRole('button', { name: 'Try again' }))
+  await waitFor(() => expect(partText('Kind of food')).toContain('Complete dish · yours'))
+})
+
+test('a correction stored after Back and another sorting reloads the list as it is now', async () => {
+  let release: (reply: FakeReply) => void = () => {}
+  const slow = new Promise<FakeReply>((resolve) => (release = resolve))
+  const { user, sheet, answer, asked } = await choose({ [previewPath]: { body: jev }, [correctionPath]: () => slow })
+  await user.selectOptions(answer(), 'Complete dish')
+  await user.click(sheet.getByRole('button', { name: 'Back to results' }))
+  await user.selectOptions(sheet.getByRole('combobox', { name: 'Sort by' }), 'Base ingredient, highest first')
+  await waitFor(() => expect(asked()).toHaveLength(2))
+  await act(async () => release(204))
+  await waitFor(() => expect(asked().map(askedOf)).toEqual([[], ['1:11:desc'], ['1:11:desc']]))
+  await waitFor(() => expect(sheet.getByRole('list').getAttribute('aria-busy')).toBe('false'))
+})
