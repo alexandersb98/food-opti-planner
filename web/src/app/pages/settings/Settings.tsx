@@ -4,11 +4,12 @@ import { useLocale, useT } from '../../i18n/i18n'
 import { editionStore, type Edition } from '../../stores/edition'
 import { Segmented } from '../../ui/segmented/Segmented'
 import { DataSources } from './DataSources'
+import { LabelsLink } from './LabelsLink'
 import { PreferredUnits } from './PreferredUnits'
 import './settings.css'
 
 /** Settings, "the small print": the edition, the language (once there is a
- * second one), the preferred units and the data sources. Each part stands on
+ * second one), the preferred units, the data sources and the way to the labels. Each part stands on
  * its own, so a failed load in one never hides another. */
 export function Settings() {
   const t = useT()
@@ -22,6 +23,7 @@ export function Settings() {
       <LanguageSetting />
       <PreferredUnits />
       <DataSources />
+      <LabelsLink />
     </article>
   )
 }

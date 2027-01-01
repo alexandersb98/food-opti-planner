@@ -36,6 +36,8 @@
   min-height: var(--touch); padding: var(--s4) 0;
   border-bottom: 1px solid var(--rule); color: inherit; text-decoration: none;
 }
+/* an entry without a colour */
+.settings-source-plain { grid-template-columns: minmax(0, 1fr) auto; }
 .settings-source:active { background: var(--press); }
 .settings-source-dot {
   width: 12px; height: 12px; border-radius: 50%;

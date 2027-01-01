@@ -1,4 +1,4 @@
-import type { Attribute, Conversion, ImportedLine, ImportedRecipe, DataSource, DataSourceSummary, FoodPreview, FoodSummary, IngredientSource, SourceColumn, Goal, Ingredient, IngredientProduct, Plan, PlanResult, PlanResultSummary, Preferences, ProductHit, Recipe, ResultGoal, ResultMeal, ResultMiss, Tag, Total, UnitCatalogue, UnitChange, UnitChangeRefusal, ValueInUse } from './api/types'
+import type { Attribute, Conversion, ImportedLine, ImportedRecipe, DataSource, DataSourceSummary, FoodPreview, FoodSummary, IngredientSource, SourceColumn, Goal, Ingredient, IngredientProduct, Label, Plan, PlanResult, PlanResultSummary, Preferences, ProductHit, Recipe, ResultGoal, ResultMeal, ResultMiss, Tag, Total, UnitCatalogue, UnitChange, UnitChangeRefusal, ValueInUse } from './api/types'
 import { fraction, over } from './fractions'
 import unitFixture from './test-units.json'
 
@@ -14,6 +14,27 @@ export function attribute(fields: Given<Attribute, 'id' | 'name'>): Attribute {
 
 export function tag(fields: Given<Tag, 'id' | 'name'>): Tag {
   return { derive: 'all', source: null, group: [], ingredient_count: 0, recipe_count: 0, filter_count: 0, ...fields }
+}
+
+/** A label of three options, run on all of its 10 foods. */
+export function label(fields: Given<Label, 'id' | 'name'>): Label {
+  return {
+    kind: 'choice',
+    question: 'What kind of food is this?',
+    add_tag: false,
+    tag_cutoff: 80,
+    options: [
+      { id: 11, name: 'Base ingredient', description: 'raw or barely processed', tag_id: null },
+      { id: 12, name: 'Complete dish', description: null, tag_id: null },
+      { id: 13, name: 'Neither', description: null, tag_id: null },
+    ],
+    food_count: 10,
+    answered: 10,
+    outdated: 0,
+    corrected: 0,
+    due: 0,
+    ...fields,
+  }
 }
 
 /** What an ingredient's answers say of its products when nobody searched. */
