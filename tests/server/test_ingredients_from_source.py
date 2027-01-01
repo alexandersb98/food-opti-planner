@@ -156,6 +156,78 @@ def test_an_ordinary_tag_is_not_a_food_tag_and_an_unknown_one_is_unknown(data_cl
     assert error_of(add(data_client, tag_ids=[99999])) == (["body", "tag_ids", 0], "unknown_tag")
 
 
+def label_tagging(client, tag_id, name="Porridge"):
+    """A label whose Yes gives the tag."""
+    options = [{"name": "No"}, {"name": "Yes", "tag_id": tag_id}]
+    body = {"name": name, "kind": "yes_no", "question": "Porridge?", "add_tag": True, "options": options}
+    response = client.post("/api/labels", json=body)
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def correct(client, label, position):
+    response = client.put(
+        f"/api/labels/{label['id']}/corrections/{food_id(client)}", json={"option_id": label["options"][position]["id"]}
+    )
+    assert response.status_code == 204, response.text
+
+
+def label_tags(client):
+    return [tag["tag_id"] for tag in client.get(f"{FOODS}/{food_id(client)}").json()["label_tags"]]
+
+
+def test_a_labels_tag_is_put_on_the_ingredient_beside_the_foods_own(data_client):
+    grains, porridge = food_tags(data_client)["TEST Grains"], Catalog(data_client).tag("porridge")
+    correct(data_client, label_tagging(data_client, porridge), 1)
+    assert label_tags(data_client) == [porridge]
+    response = add(data_client, tag_ids=[porridge, grains])
+    assert response.status_code == 201, response.text
+    assert response.json()["tag_ids"] == sorted([porridge, grains])
+    # Another food doesn't get it.
+    assert error_of(add(data_client, "Milk", "TEST Milk", [porridge]))[1] == "not_a_food_tag"
+
+
+def test_a_labels_tag_can_be_left_out(data_client):
+    correct(data_client, label_tagging(data_client, Catalog(data_client).tag("porridge")), 1)
+    assert add(data_client).json()["tag_ids"] == []
+
+
+def test_a_labels_tag_no_longer_given_is_refused(data_client):
+    porridge = Catalog(data_client).tag("porridge")
+    label = label_tagging(data_client, porridge)
+    correct(data_client, label, 1)
+    assert label_tags(data_client) == [porridge]
+    correct(data_client, label, 0)
+    assert error_of(add(data_client, tag_ids=[porridge])) == (["body", "tag_ids", 0], "not_a_food_tag")
+    assert data_client.get("/api/ingredients").json() == []
+
+
+def test_a_labels_tag_deleted_since_is_unknown_and_the_food_can_still_be_added(data_client):
+    porridge = Catalog(data_client).tag("porridge")
+    correct(data_client, label_tagging(data_client, porridge), 1)
+    assert data_client.delete(f"/api/tags/{porridge}").status_code == 204
+    assert error_of(add(data_client, tag_ids=[porridge])) == (["body", "tag_ids", 0], "unknown_tag")
+    assert label_tags(data_client) == []
+    assert add(data_client).status_code == 201
+
+
+def test_a_tag_from_two_labels_is_offered_and_stored_once(data_client):
+    porridge = Catalog(data_client).tag("porridge")
+    for name in ("Porridge", "Breakfast"):
+        correct(data_client, label_tagging(data_client, porridge, name), 1)
+    assert label_tags(data_client) == [porridge]
+    assert add(data_client, tag_ids=[porridge, porridge]).json()["tag_ids"] == [porridge]
+
+
+def test_a_later_correction_leaves_the_ingredients_tags_alone(data_client):
+    porridge = Catalog(data_client).tag("porridge")
+    label = label_tagging(data_client, porridge)
+    correct(data_client, label, 1)
+    made = add(data_client, tag_ids=[porridge]).json()
+    correct(data_client, label, 0)
+    assert data_client.get(f"/api/ingredients/{made['id']}").json()["tag_ids"] == [porridge]
+
+
 def test_a_taken_name_is_409_and_creates_nothing(data_client):
     Catalog(data_client).ingredient("Source oats")
     response = add(data_client)

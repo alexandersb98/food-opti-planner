@@ -9,7 +9,7 @@ from sqlalchemy import distinct, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
-from .. import conversions, models, product_review, queries, source_values, unit_change, units
+from .. import conversions, label_answers, models, product_review, queries, source_values, unit_change, units
 from ..db import DbSession
 from ..fields import Name, Number
 from .catalog import References, commit_named, get_or_404, in_list
@@ -39,7 +39,7 @@ UNIT_NOT_FOR_SOURCE = (
 FROM_SOURCE_UNPROCESSABLE = {
     422: {
         "model": FieldErrors,
-        "description": "An unknown or withdrawn food, a tag that is not one of the food's, "
+        "description": "An unknown or withdrawn food, a tag that neither the food nor its labels give, "
         "or an unknown tag",
     }
 }
@@ -90,7 +90,7 @@ class IngredientFromSource(BaseModel):
 
     food_id: int
     name: Name
-    # Only source tags of the food: the ones the user left on.
+    # Only source tags of the food and tags its labels give: the ones the user left on.
     tag_ids: list[int]
 
 
@@ -318,10 +318,10 @@ def create_ingredient(body: IngredientFields, db: DbSession) -> Ingredient:
     "/from-source", status_code=status.HTTP_201_CREATED, responses={**NAME_IN_USE, **FROM_SOURCE_UNPROCESSABLE}
 )
 def create_from_source(body: IngredientFromSource, db: DbSession) -> Ingredient:
-    """Make an ingredient from a source food: its name and chosen source tags
-    are the user's, the unit, basis and values come from the food as the
-    mapping and preferences stand now. It stays linked to the food, and each
-    value remembers the source's number."""
+    """Make an ingredient from a source food: its name and the tags chosen among
+    the food's own and its labels' are the user's, the unit, basis and values
+    come from the food as the mapping and preferences stand now. It stays linked
+    to the food, and each value remembers the source's number."""
     refs = References(db)
     found = refs.rows(models.SourceFood, [(["food_id"], body.food_id)], "food")
     refs.check()
@@ -332,10 +332,11 @@ def create_from_source(body: IngredientFromSource, db: DbSession) -> Ingredient:
     food_tags = set(
         db.scalars(select(models.source_food_tags.c.tag_id).where(models.source_food_tags.c.food_id == food.id))
     )
+    food_tags.update(tag.tag_id for tag in label_answers.tags_for(db, food.id))
     existing = set(db.scalars(select(models.Tag.id).where(models.Tag.id.in_(body.tag_ids))))
     for i, tag_id in enumerate(body.tag_ids):
         if tag_id in existing and tag_id not in food_tags:
-            refs.error(["tag_ids", i], "not_a_food_tag", "This tag is not one of the food's source tags")
+            refs.error(["tag_ids", i], "not_a_food_tag", "This tag is not one the food or its labels give")
     refs.check()
 
     unit, basis = source_values.food_basis(db)

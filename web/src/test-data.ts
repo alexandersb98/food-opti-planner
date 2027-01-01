@@ -269,6 +269,8 @@ export function foodPreview(fields: Partial<FoodPreview> = {}): FoodPreview {
     values: [],
     skipped: [],
     groups: [],
+    labels: [],
+    label_tags: [],
     existing: [],
     ...fields,
   }

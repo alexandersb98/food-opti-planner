@@ -10,10 +10,12 @@ from fastapi import APIRouter, HTTPException, Query, status
 from pydantic import AfterValidator, BaseModel, ConfigDict, StringConstraints
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import selectinload
 
-from .. import label_filters, models, source_values, units
+from .. import label_answers, label_filters, models, source_values, units
 from ..fields import plain
 from ..db import DbSession
+from ..jev.client import Kind
 from .catalog import References
 from .errors import FieldError, FieldErrors, invalid_fields
 
@@ -303,6 +305,35 @@ class PreviewGroup(BaseModel):
     name: str
 
 
+class PreviewLabelOption(BaseModel):
+    option_id: int
+    name: str
+    percent: int | None  # null: no answer, or the option was added since
+
+
+class PreviewLabel(BaseModel):
+    """A label's numbers in force for the food, as shown: whole percents, and
+    the score to one decimal."""
+
+    label_id: int
+    name: str
+    kind: Kind
+    options: list[PreviewLabelOption]
+    score: float | None  # score only
+    confidence: int | None  # a whole percent; choice and score only
+    corrected_option_id: int | None  # the user's own answer, if any
+    # Jev's own answer, also under a correction: whether there is one, and
+    # whether the label or the food has changed since.
+    answered: bool
+    outdated: bool
+
+
+class PreviewLabelTag(BaseModel):
+    tag_id: int
+    name: str
+    label_id: int  # the first label, by name, that gives it
+
+
 class ExistingIngredient(BaseModel):
     id: int
     name: str
@@ -323,6 +354,10 @@ class FoodPreview(BaseModel):
     # Attributes whose value is too large to store, so it is not copied.
     skipped: list[str]
     groups: list[PreviewGroup]
+    # Every label by name, unanswered ones too.
+    labels: list[PreviewLabel]
+    # The tags the labels give the food now, each once.
+    label_tags: list[PreviewLabelTag]
     # Ingredients already linked to this food, by name.
     existing: list[ExistingIngredient]
 
@@ -426,6 +461,50 @@ def search_foods(
     )
 
 
+def _labels(db: DbSession, food_id: int) -> list[PreviewLabel]:
+    """Every label with its numbers for the food."""
+    labels = db.scalars(
+        select(models.Label)
+        .options(selectinload(models.Label.options))
+        .order_by(models.Label.name, models.Label.id)
+    ).all()
+    states = label_answers.states(db, [food_id]) if labels else {}
+    return [
+        _label(
+            label,
+            label_answers.numbers(db, label, states).get(food_id),
+            label_answers.answered(db, label, states).get(food_id),
+        )
+        for label in labels
+    ]
+
+
+def _label(
+    label: models.Label, found: label_answers.Numbers | None, from_jev: tuple[bool, datetime] | None
+) -> PreviewLabel:
+    probabilities = {} if found is None else found.probabilities
+    score = None if found is None else found.score
+    confidence = None if found is None else found.confidence
+    return PreviewLabel(
+        label_id=label.id,
+        name=label.name,
+        kind=label.kind,  # type: ignore[arg-type]
+        options=[
+            PreviewLabelOption(
+                option_id=option.id,
+                name=option.name,
+                percent=label_answers.percent(probabilities[option.id]) if option.id in probabilities else None,
+            )
+            for option in label.options
+        ],
+        score=None if score is None else float(label_answers.one_decimal(score)),
+        confidence=None if confidence is None else label_answers.percent(confidence),
+        corrected_option_id=None if found is None else found.corrected,
+        answered=from_jev is not None,
+        outdated=from_jev is not None and from_jev[0],
+    )
+
+
 def food_preview(db: DbSession, source: models.DataSource, food: models.SourceFood) -> FoodPreview:
     unit, basis = source_values.food_basis(db)
     copied = source_values.copied_values(db, food)
@@ -454,6 +533,10 @@ def food_preview(db: DbSession, source: models.DataSource, food: models.SourceFo
         ],
         skipped=copied.skipped,
         groups=[PreviewGroup(tag_id=t.id, name=t.name) for t in _groups(db, [food.id]).get(food.id, [])],
+        labels=_labels(db, food.id),
+        label_tags=[
+            PreviewLabelTag.model_validate(tag, from_attributes=True) for tag in label_answers.tags_for(db, food.id)
+        ],
         existing=[ExistingIngredient(id=i, name=n) for i, n in existing],
     )
 

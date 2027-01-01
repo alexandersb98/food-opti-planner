@@ -1,5 +1,6 @@
 """/api/labels: list, create, update and delete food labels, the questions Jev
-answers for every food of a data source (food labels spec)."""
+answers for every food of a data source, and the user's corrections of its
+answers (food labels spec)."""
 
 from collections.abc import Mapping
 from typing import Annotated
@@ -7,7 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, selectinload
 
 from .. import label_answers, label_changes, models
@@ -20,6 +21,7 @@ from .errors import NAME_IN_USE, FieldError, FieldErrors, invalid_fields
 router = APIRouter(prefix="/labels", tags=["labels"])
 
 NOT_FOUND = {404: {"description": "No such label"}}
+NO_LABEL_OR_FOOD = {404: {"description": "No such label or food"}}
 
 
 class LabelUpdate(LabelFields):
@@ -57,6 +59,17 @@ class Label(BaseModel):
     outdated: int
     corrected: int
     due: int
+
+
+class CorrectionFields(BaseModel):
+    option_id: int  # the right answer, one of the label's options
+
+
+class Correction(BaseModel):
+    food_id: int
+    food_name: str
+    option_id: int
+    option_name: str
 
 
 def _response(db: Session, label: models.Label, states: Mapping[int, Mapping[str, str]]) -> Label:
@@ -167,3 +180,69 @@ def update_label(label_id: int, body: LabelUpdate, db: DbSession) -> Label | JSO
 def delete_label(label_id: int, db: DbSession) -> None:
     db.delete(get_or_404(db, models.Label, label_id, "label"))
     db.commit()
+
+
+@router.get("/{label_id}/corrections", responses=NOT_FOUND)
+def list_corrections(label_id: int, db: DbSession) -> list[Correction]:
+    """The label's corrections by food name, those of withdrawn foods too, as
+    an edit counts them."""
+    get_or_404(db, models.Label, label_id, "label")
+    correction, food, option = models.LabelCorrection, models.SourceFood, models.LabelOption
+    rows = db.execute(
+        select(food.id, food.name, option.id, option.name)
+        .select_from(correction)
+        .join(food, food.id == correction.food_id)
+        .join(option, option.id == correction.option_id)
+        .where(correction.label_id == label_id)
+        .order_by(food.name, food.id)
+    )
+    return [
+        Correction(food_id=food_id, food_name=food_name, option_id=option_id, option_name=option_name)
+        for food_id, food_name, option_id, option_name in rows
+    ]
+
+
+@router.put(
+    "/{label_id}/corrections/{food_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={**NO_LABEL_OR_FOOD, 422: {"model": FieldErrors, "description": "The label has no such option"}},
+)
+def correct_food(label_id: int, food_id: int, body: CorrectionFields, db: DbSession) -> None:
+    """Store the user's own answer for the food, over an earlier one."""
+    label = _label_to_correct(db, label_id, food_id)
+    if body.option_id not in [option.id for option in label.options]:
+        raise invalid_fields(
+            [FieldError(loc=["body", "option_id"], type="unknown_option", msg="The label has no such option")]
+        )
+    # Deleted first, which also makes a second request wait on SQLite, where
+    # the lock does nothing.
+    _delete_correction(db, label_id, food_id)
+    db.add(
+        models.LabelCorrection(
+            label_id=label_id, food_id=food_id, option_id=body.option_id, corrected_at=models.now()
+        )
+    )
+    db.commit()
+
+
+@router.delete(
+    "/{label_id}/corrections/{food_id}", status_code=status.HTTP_204_NO_CONTENT, responses=NO_LABEL_OR_FOOD
+)
+def undo_correction(label_id: int, food_id: int, db: DbSession) -> None:
+    """Give Jev's answer, if any, back. Without a correction nothing happens."""
+    _label_to_correct(db, label_id, food_id)
+    _delete_correction(db, label_id, food_id)
+    db.commit()
+
+
+def _label_to_correct(db: Session, label_id: int, food_id: int) -> models.Label:
+    """The label, or a 404 if it or the food is unknown. Locked, so that no
+    correction changes between an edit's question about them and its save."""
+    label = get_or_404(db, models.Label, label_id, "label", lock=True)
+    get_or_404(db, models.SourceFood, food_id, "food")
+    return label
+
+
+def _delete_correction(db: Session, label_id: int, food_id: int) -> None:
+    correction = models.LabelCorrection
+    db.execute(delete(correction).where(correction.label_id == label_id, correction.food_id == food_id))

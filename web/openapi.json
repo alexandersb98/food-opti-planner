@@ -480,6 +480,47 @@
         "title": "ConversionFields",
         "type": "object"
       },
+      "Correction": {
+        "properties": {
+          "food_id": {
+            "title": "Food Id",
+            "type": "integer"
+          },
+          "food_name": {
+            "title": "Food Name",
+            "type": "string"
+          },
+          "option_id": {
+            "title": "Option Id",
+            "type": "integer"
+          },
+          "option_name": {
+            "title": "Option Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "food_id",
+          "food_name",
+          "option_id",
+          "option_name"
+        ],
+        "title": "Correction",
+        "type": "object"
+      },
+      "CorrectionFields": {
+        "properties": {
+          "option_id": {
+            "title": "Option Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "option_id"
+        ],
+        "title": "CorrectionFields",
+        "type": "object"
+      },
       "Counts": {
         "properties": {
           "attributes": {
@@ -933,6 +974,20 @@
             "title": "Id",
             "type": "integer"
           },
+          "label_tags": {
+            "items": {
+              "$ref": "#/components/schemas/PreviewLabelTag"
+            },
+            "title": "Label Tags",
+            "type": "array"
+          },
+          "labels": {
+            "items": {
+              "$ref": "#/components/schemas/PreviewLabel"
+            },
+            "title": "Labels",
+            "type": "array"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -978,6 +1033,8 @@
           "values",
           "skipped",
           "groups",
+          "labels",
+          "label_tags",
           "existing"
         ],
         "title": "FoodPreview",
@@ -3078,6 +3135,142 @@
           "name"
         ],
         "title": "PreviewGroup",
+        "type": "object"
+      },
+      "PreviewLabel": {
+        "description": "A label's numbers in force for the food, as shown: whole percents, and\nthe score to one decimal.",
+        "properties": {
+          "answered": {
+            "title": "Answered",
+            "type": "boolean"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "corrected_option_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Corrected Option Id"
+          },
+          "kind": {
+            "enum": [
+              "yes_no",
+              "choice",
+              "score"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "label_id": {
+            "title": "Label Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/PreviewLabelOption"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "outdated": {
+            "title": "Outdated",
+            "type": "boolean"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          }
+        },
+        "required": [
+          "label_id",
+          "name",
+          "kind",
+          "options",
+          "score",
+          "confidence",
+          "corrected_option_id",
+          "answered",
+          "outdated"
+        ],
+        "title": "PreviewLabel",
+        "type": "object"
+      },
+      "PreviewLabelOption": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "option_id": {
+            "title": "Option Id",
+            "type": "integer"
+          },
+          "percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent"
+          }
+        },
+        "required": [
+          "option_id",
+          "name",
+          "percent"
+        ],
+        "title": "PreviewLabelOption",
+        "type": "object"
+      },
+      "PreviewLabelTag": {
+        "properties": {
+          "label_id": {
+            "title": "Label Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "tag_id": {
+            "title": "Tag Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tag_id",
+          "name",
+          "label_id"
+        ],
+        "title": "PreviewLabelTag",
         "type": "object"
       },
       "PreviewSource": {
@@ -6305,7 +6498,7 @@
     },
     "/api/ingredients/from-source": {
       "post": {
-        "description": "Make an ingredient from a source food: its name and chosen source tags\nare the user's, the unit, basis and values come from the food as the\nmapping and preferences stand now. It stays linked to the food, and each\nvalue remembers the source's number.",
+        "description": "Make an ingredient from a source food: its name and the tags chosen among\nthe food's own and its labels' are the user's, the unit, basis and values\ncome from the food as the mapping and preferences stand now. It stays linked\nto the food, and each value remembers the source's number.",
         "operationId": "create_from_source_api_ingredients_from_source_post",
         "requestBody": {
           "content": {
@@ -6346,7 +6539,7 @@
                 }
               }
             },
-            "description": "An unknown or withdrawn food, a tag that is not one of the food's, or an unknown tag"
+            "description": "An unknown or withdrawn food, a tag that neither the food nor its labels give, or an unknown tag"
           }
         },
         "summary": "Create From Source",
@@ -7661,6 +7854,160 @@
           }
         },
         "summary": "Update Label",
+        "tags": [
+          "labels"
+        ]
+      }
+    },
+    "/api/labels/{label_id}/corrections": {
+      "get": {
+        "description": "The label's corrections by food name, those of withdrawn foods too, as\nan edit counts them.",
+        "operationId": "list_corrections_api_labels__label_id__corrections_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "label_id",
+            "required": true,
+            "schema": {
+              "title": "Label Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Correction"
+                  },
+                  "title": "Response List Corrections Api Labels  Label Id  Corrections Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such label"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Corrections",
+        "tags": [
+          "labels"
+        ]
+      }
+    },
+    "/api/labels/{label_id}/corrections/{food_id}": {
+      "delete": {
+        "description": "Give Jev's answer, if any, back. Without a correction nothing happens.",
+        "operationId": "undo_correction_api_labels__label_id__corrections__food_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "label_id",
+            "required": true,
+            "schema": {
+              "title": "Label Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "food_id",
+            "required": true,
+            "schema": {
+              "title": "Food Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such label or food"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Undo Correction",
+        "tags": [
+          "labels"
+        ]
+      },
+      "put": {
+        "description": "Store the user's own answer for the food, over an earlier one.",
+        "operationId": "correct_food_api_labels__label_id__corrections__food_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "label_id",
+            "required": true,
+            "schema": {
+              "title": "Label Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "food_id",
+            "required": true,
+            "schema": {
+              "title": "Food Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectionFields"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "description": "No such label or food"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FieldErrors"
+                }
+              }
+            },
+            "description": "The label has no such option"
+          }
+        },
+        "summary": "Correct Food",
         "tags": [
           "labels"
         ]

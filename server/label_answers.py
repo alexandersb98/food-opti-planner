@@ -140,6 +140,28 @@ def numbers(db: Session, label: models.Label, states: Mapping[int, Mapping[str, 
     return found
 
 
+def answered(
+    db: Session, label: models.Label, states: Mapping[int, Mapping[str, str]]
+) -> dict[int, tuple[bool, datetime]]:
+    """Whether Jev's answer is outdated, and when it was given, for the foods of
+    `states` that have one, corrected or not."""
+    answer = models.LabelAnswer
+    rows = db.execute(
+        _among(
+            select(answer.food_id, answer.wording, answer.asked, answer.answered_at).where(
+                answer.label_id == label.id
+            ),
+            answer.food_id,
+            states,
+        )
+    )
+    return {
+        row.food_id: (_outdated(label, row.wording, row.asked, states[row.food_id]), row.answered_at)
+        for row in rows
+        if row.food_id in states
+    }
+
+
 def due(
     db: Session, label: models.Label, states: Mapping[int, Mapping[str, str]], *, before: datetime | None = None
 ) -> list[int]:
@@ -148,7 +170,7 @@ def due(
     zone) also those answered earlier than that."""
     done = {
         food_id
-        for food_id, (outdated, answered_at) in _answered(db, label, states).items()
+        for food_id, (outdated, answered_at) in answered(db, label, states).items()
         if not outdated and (before is None or answered_at >= before)
     }
     return [food_id for food_id in states if food_id not in done]
@@ -156,7 +178,7 @@ def due(
 
 def counts(db: Session, label: models.Label, states: Mapping[int, Mapping[str, str]]) -> Counts:
     """How many of the foods of `states` are answered and corrected."""
-    answers = _answered(db, label, states)
+    answers = answered(db, label, states)
     outdated = sum(is_outdated for is_outdated, _ in answers.values())
     correction = models.LabelCorrection
     corrected = db.scalars(
@@ -205,28 +227,6 @@ def _tagging_option(label: models.Label, found: Numbers) -> models.LabelOption |
     else:
         option = max(label.options, key=lambda o: found.probabilities.get(o.id, 0.0))
     return option if percent(found.probabilities.get(option.id, 0.0)) >= label.tag_cutoff else None
-
-
-def _answered(
-    db: Session, label: models.Label, states: Mapping[int, Mapping[str, str]]
-) -> dict[int, tuple[bool, datetime]]:
-    """Whether Jev's answer is outdated, and when it was given, for the foods of
-    `states` that have one."""
-    answer = models.LabelAnswer
-    rows = db.execute(
-        _among(
-            select(answer.food_id, answer.wording, answer.asked, answer.answered_at).where(
-                answer.label_id == label.id
-            ),
-            answer.food_id,
-            states,
-        )
-    )
-    return {
-        row.food_id: (_outdated(label, row.wording, row.asked, states[row.food_id]), row.answered_at)
-        for row in rows
-        if row.food_id in states
-    }
 
 
 def _outdated(label: models.Label, wording: int, asked: str, state: Mapping[str, str]) -> bool:
