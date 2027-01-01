@@ -1,3 +1,4 @@
+import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { Link } from 'react-router'
 import { api } from '../../../api/client'
 import type { Label } from '../../../api/types'
@@ -6,6 +7,7 @@ import type { Translate } from '../../../translator'
 import { useLoad } from '../../hooks/useLoad'
 import { useT } from '../../i18n/i18n'
 import { useRunningHead } from '../../shell/runningHead'
+import { labelRun } from '../../stores/labelRun'
 import { buttonClass } from '../../ui/button/Button'
 import { LoadState } from '../../ui/loadState/LoadState'
 import './labels.css'
@@ -27,6 +29,16 @@ export function Labels() {
   const t = useT()
   const labels = useLoad((signal) => api.GET('/api/labels', { signal }))
   useRunningHead(t('labels.title'))
+
+  // A run goes on behind this page, which then shows its new numbers.
+  const { done, end } = useSyncExternalStore(labelRun.subscribe, labelRun.getSnapshot)
+  const { reload } = labels
+  const shown = useRef({ done, end })
+  useEffect(() => {
+    if (shown.current.done === done && shown.current.end === end) return
+    shown.current = { done, end }
+    reload()
+  }, [done, end, reload])
 
   return (
     <article className="labels">

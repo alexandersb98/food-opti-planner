@@ -119,6 +119,33 @@
 .labels-counts { font-family: var(--serif); font-size: var(--fs-text); line-height: var(--lh-text); font-variant-numeric: lining-nums; }
 .labels-delete { padding-top: var(--s3); border-top: 3px double var(--rule-strong); }
 
+/* ---------- running and trying it ---------- */
+/* laid out by products/run.css */
+.labels-run-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s5); }
+.labels-try { display: grid; gap: var(--s4); justify-items: start; }
+.labels-try > .field { width: 100%; }
+.labels-try .btn[aria-disabled="true"] { opacity: .55; cursor: progress; }
+.labels-tried-outcome { margin-top: var(--s5); }
+.labels-tried { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule-strong); }
+.labels-tried-food {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 42%); gap: var(--s1) var(--s4);
+  padding: var(--s3) 0; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere;
+}
+.labels-tried-name { font-family: var(--serif); font-size: 17px; line-height: 24px; font-variation-settings: "opsz" 18; }
+.labels-tried-groups { font-family: var(--sans); font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--muted); }
+.labels-tried-top { text-align: right; font-size: var(--fs-sm); line-height: var(--lh-sm); }
+.labels-tried-top > b { display: block; font-family: var(--serif); font-size: 21px; line-height: 24px; font-weight: 500; }
+.labels-tried-rest {
+  grid-column: 1 / -1; list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0 var(--s4);
+  font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--ink-2); font-variant-numeric: lining-nums tabular-nums;
+}
+.labels-tried-rest b { font-weight: 600; color: var(--ink); white-space: nowrap; }
+.labels-tried-levels { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); margin: 0; }
+.labels-tried-levels > div { min-width: 2.5rem; }
+.labels-tried-levels dt { color: var(--muted); }
+.labels-tried-levels dd { margin: 0; }
+.labels-tried-levels + p { align-self: end; }
+
 /* ---------- the corrections ---------- */
 .labels-correction {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s4); align-items: start;

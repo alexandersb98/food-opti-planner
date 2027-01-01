@@ -83,6 +83,8 @@ const CHANGES: Partial<Record<Write, readonly Invalidates[]>> = {
   'DELETE /api/labels/{label_id}': [],
   'PUT /api/labels/{label_id}/corrections/{food_id}': [],
   'DELETE /api/labels/{label_id}/corrections/{food_id}': [],
+  'POST /api/labels/{label_id}/run': [],
+  'POST /api/labels/try': [],
   // Writes that change none of the lists: previews and questions that
   // store nothing, the solve and its results, the preferences.
   'POST /api/attributes/{attribute_id}/unit-change': [],

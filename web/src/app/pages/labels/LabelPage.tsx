@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../../../api/client'
 import type { Label, LabelQuestion, Tag } from '../../../api/types'
@@ -6,10 +6,12 @@ import { figureText } from '../../../goals'
 import { sortByName } from '../../../lists'
 import { loadAll } from '../../../load'
 import type { Translate } from '../../../translator'
+import { useJevConfigured } from '../../hooks/useJevConfigured'
 import { useLoad } from '../../hooks/useLoad'
 import { useT } from '../../i18n/i18n'
 import { useRunningHead } from '../../shell/runningHead'
 import { toast } from '../../shell/toast'
+import { labelRun } from '../../stores/labelRun'
 import { tagsList } from '../../stores/sharedLists'
 import { Button, buttonClass } from '../../ui/button/Button'
 import { useConfirm } from '../../ui/confirm/Confirm'
@@ -19,6 +21,8 @@ import { LabelForm, Part } from './LabelForm'
 import { answeredText } from './Labels'
 import { NewTag } from './NewTag'
 import type { OptionPatch } from './OptionRows'
+import { RunLabel } from './RunLabel'
+import { TryLabel } from './TryLabel'
 import './labels.css'
 
 /** A label's page (`/settings/labels/:id`) or a new one
@@ -71,6 +75,7 @@ function LabelEditor({ label, allTags, onTagCreated }: { label: Label | null; al
   // meanwhile, so nothing can be.
   const creating = saving && stored === null
   const latestDraft = useRef(draft)
+  const off = useJevConfigured() === false
   const isHere = useRef(false)
   const saveRef = useRef<HTMLButtonElement>(null)
   // How many corrections the last save left in place under a new wording.
@@ -95,6 +100,8 @@ function LabelEditor({ label, allTags, onTagCreated }: { label: Label | null; al
       isHere.current = false
     }
   }, [])
+
+  useFreshCounts(stored?.id ?? null, saving, setStored)
 
   // Leaving a saved label with unsaved edits throws them away and says so,
   // as a recipe does. In a ref, so that it is said only on leaving.
@@ -122,6 +129,13 @@ function LabelEditor({ label, allTags, onTagCreated }: { label: Label | null; al
   function refuse(problems: DraftErrors) {
     setErrors(problems)
     setRefusals((n) => n + 1)
+  }
+
+  /** What a trial needs is all but the name. */
+  function checkToTry() {
+    const problems = without(draftErrors(draft), ['name'])
+    if (hasErrors(problems)) refuse(problems)
+    return !hasErrors(problems)
   }
 
   async function save(event: FormEvent) {
@@ -251,10 +265,10 @@ function LabelEditor({ label, allTags, onTagCreated }: { label: Label | null; al
           {stored.outdated > 0 ? (
             <p className="labels-note">{t('labels.answers.outdated', { n: figureText(String(stored.outdated)) }, stored.outdated)}</p>
           ) : null}
-          {/* Task 11: running the label, which needs `stored` and no `unsaved` edits. */}
+          <RunLabel label={stored} unsaved={unsaved} off={off} />
         </Part>
       ) : null}
-      {/* Task 11: trying the draft as it stands, for a new label too (`toUnnamed(draft)`). */}
+      <TryLabel draft={draft} check={checkToTry} off={off} />
 
       {stored ? (
         <div className="labels-delete">
@@ -284,6 +298,28 @@ function LabelEditor({ label, allTags, onTagCreated }: { label: Label | null; al
       {confirmSheet}
     </article>
   )
+}
+
+/** Reads the label's counts again after each call of its run. Its other
+ * fields are left alone, as is the draft: those are the form's. */
+function useFreshCounts(id: number | null, saving: boolean, setStored: (update: (label: Label | null) => Label | null) => void) {
+  const run = useSyncExternalStore(labelRun.subscribe, labelRun.getSnapshot)
+  // Changes with every answer and at the end.
+  const answer = run.labelId === id && (run.remaining !== null || run.end) ? `${run.done} ${run.failed} ${run.remaining} ${run.end}` : null
+  useEffect(() => {
+    // Not during a save, whose own counts are newer.
+    if (id === null || answer === null || saving) return
+    const controller = new AbortController()
+    api.GET('/api/labels/{label_id}', { params: { path: { label_id: id } }, signal: controller.signal }).then(
+      ({ data }) => {
+        if (!data || controller.signal.aborted) return
+        const { food_count, answered, outdated, corrected, due } = data
+        setStored((label) => label && { ...label, food_count, answered, outdated, corrected, due })
+      },
+      () => {}, // the counts stay as they were
+    )
+    return () => controller.abort()
+  }, [id, answer, saving, setStored])
 }
 
 /** `problems` without those of the fields just changed. */
