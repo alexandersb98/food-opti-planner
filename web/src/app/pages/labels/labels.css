@@ -126,6 +126,8 @@
 .labels-try > .field { width: 100%; }
 .labels-try .btn[aria-disabled="true"] { opacity: .55; cursor: progress; }
 .labels-tried-outcome { margin-top: var(--s5); }
+/* under the outcome, which has room below it */
+.labels-tried-old { margin-top: 0; padding-bottom: var(--s4); }
 .labels-tried { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule-strong); }
 .labels-tried-food {
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 42%); gap: var(--s1) var(--s4);

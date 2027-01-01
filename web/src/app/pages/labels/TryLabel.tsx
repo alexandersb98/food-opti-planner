@@ -13,6 +13,9 @@ type TriedFood = LabelTried['foods'][number]
 type Trial = { tried: LabelTried; asked: Asked; word: string }
 type Asked = ReturnType<typeof toUnnamed>
 
+/** What of a label Jev is asked, to compare: not its tags or cutoff. */
+const wordingOf = ({ kind, question, options }: Asked) => JSON.stringify([kind, question, options.map(({ name, description }) => [name, description])])
+
 /** Trying the label as the form stands, saved or not, on 20 foods: every
  * number Jev gives for them, of which nothing is stored. */
 export function TryLabel({
@@ -51,6 +54,8 @@ export function TryLabel({
     }
   }
 
+  const isOld = trial !== null && trial.tried.foods.length > 0 && wordingOf(trial.asked) !== wordingOf(toUnnamed(draft))
+
   function outcome({ tried: { foods, failed, stopped }, word }: Trial) {
     if (!stopped && foods.length + failed === 0) return word ? t('labels.try.noMatch', { word }) : t('labels.noFoods')
     return [
@@ -82,6 +87,7 @@ export function TryLabel({
             {outcome(trial)}
           </p>
         ) : null}
+        {isOld ? <p className="labels-note labels-tried-old">{t('labels.try.changed')}</p> : null}
       </div>
       {hasFailed ? (
         <p className="field-error" role="alert">

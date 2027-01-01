@@ -30,9 +30,9 @@ const settle = () => act(async () => {
  * `now` are the labels as the server has them. */
 async function open(path: string, server: FakeServer = {}, jev = true) {
   const now = new Map(labels.map((one) => [one.id, one]))
-  const asked: { body: unknown; release: (reply: FakeReply) => void }[] = []
+  const asked: { body: unknown; release: (reply: FakeReply) => void; lose: (error: Error) => void }[] = []
   let answered = 0
-  const held = (body: unknown) => new Promise<FakeReply>((release) => asked.push({ body, release }))
+  const held = (body: unknown) => new Promise<FakeReply>((release, lose) => asked.push({ body, release, lose }))
   const calls = fakeServer({
     'GET /api/session': 204,
     'GET /api/health': health(jev),
@@ -40,6 +40,7 @@ async function open(path: string, server: FakeServer = {}, jev = true) {
     'GET /api/labels': () => ({ body: [...now.values()] }),
     ...Object.fromEntries(labels.map(({ id }) => [`GET /api/labels/${id}`, () => ({ body: now.get(id) })])),
     [RUN]: held,
+    'POST /api/labels/2/run': held,
     [TRY]: held,
     ...server,
   })
@@ -47,10 +48,12 @@ async function open(path: string, server: FakeServer = {}, jev = true) {
   await screen.findByRole('button', { name: 'Save' }, { timeout: 5000 })
   await waitFor(() => expect(calls).toContain('GET /api/health'))
   await settle()
-  async function answer(reply: FakeReply, then?: Partial<Label>) {
+  async function answer(reply: FakeReply | 'lost', then?: Partial<Label>) {
     await waitFor(() => expect(asked.length).toBeGreaterThan(answered))
     if (then) now.set(1, { ...now.get(1)!, ...then })
-    asked[answered++]!.release(reply)
+    const call = asked[answered++]!
+    if (reply === 'lost') call.lose(new TypeError('offline'))
+    else call.release(reply)
     await settle()
     await settle()
   }
@@ -58,7 +61,7 @@ async function open(path: string, server: FakeServer = {}, jev = true) {
     await act(() => app.router.navigate(to))
     await settle()
   }
-  return { ...app, calls, asked, answer, go }
+  return { ...app, calls, asked, answer, go, now }
 }
 
 const place = () => screen.getByRole('group', { name: 'Run the label' })
@@ -155,7 +158,7 @@ test.each<[string, FakeReply, RegExp, boolean]>([
 ])('each end says why, and how many foods remain: %s', async (_, reply, words, problem) => {
   const page = await open('/settings/labels/1')
   await page.user.click(runButton())
-  await page.answer(ran({ done: 40, remaining: 60 }))
+  await page.answer(ran({ done: 40, remaining: 60 }), { answered: 2546, due: 60 })
   await page.answer(reply)
   expect(said()).toMatch(words)
   if (reply !== 404) expect(said()).toContain('40 foods answered.')
@@ -167,6 +170,68 @@ test('a run stopped before any answer says how many are due', async () => {
   await page.user.click(runButton())
   await page.answer(500)
   expect(said()).toBe('The run stopped, as something went wrong on the server. Try again. 100 foods remain.')
+})
+
+test('each end says why: the connection lost', async () => {
+  const page = await open('/settings/labels/1')
+  await page.user.click(runButton())
+  await page.answer(ran({ done: 40, remaining: 60 }), { answered: 2546, due: 60 })
+  await page.answer('lost')
+  expect(said()).toBe('The run stopped, as the connection was lost. The last answers may still turn up in a while. 40 foods answered. 60 foods remain.')
+  expect(place().querySelector('[data-problem]')).not.toBeNull()
+})
+
+test('each end says why: logged out, seen after logging in again', async () => {
+  const page = await open('/settings/labels/1')
+  await page.user.click(runButton())
+  await page.answer(ran({ done: 40, remaining: 60 }), { answered: 2546, due: 60 })
+  await page.answer(401)
+  await waitFor(() => expect(page.router.state.location.pathname).toBe('/login'))
+  await page.go('/settings/labels/1')
+  await screen.findByRole('button', { name: 'Save' }, { timeout: 5000 })
+  expect(said()).toBe('The run stopped, as you were logged out. 40 foods answered. 60 foods remain.')
+})
+
+test('what remains follows an edit after the run', async () => {
+  const reworded = { ...kind, question: 'What is it?', answered: 0, outdated: 2606, due: 2606 }
+  const page = await open('/settings/labels/1', { 'PUT /api/labels/1': { body: reworded } })
+  await page.user.click(runButton())
+  await page.answer(ran({ done: 39, failed: [7], remaining: 60, stopped: 'question_refused' }), { answered: 2545, due: 61 })
+  expect(said()).toMatch(/39 foods answered\. 1 food was skipped.* 60 foods remain\.$/)
+  page.now.set(1, reworded)
+  const question = screen.getByRole('textbox', { name: 'Question' })
+  await page.user.clear(question)
+  await page.user.type(question, 'What is it?')
+  await page.user.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(text(runButton())).toBe('Run on 2 606 foods'))
+  await settle()
+  expect(text(within(place()).getByRole('status'))).toMatch(/ 2 605 foods remain\.$/)
+})
+
+test('a label reworded during its run never counts more foods than there are', async () => {
+  const page = await open('/settings/labels/2')
+  await page.user.click(runButton())
+  const counted = () => text(place().querySelector('.run-count')!)
+  await page.answer(ran({ done: 40, remaining: 2566 }))
+  expect(counted()).toBe('40 of 2 606 foods')
+  // reworded during this call: every food is due again
+  await page.answer(ran({ done: 40, remaining: 2606 }))
+  expect(counted()).toBe('0 of 2 606 foods')
+  await page.answer(ran({ done: 40, remaining: 2566 }))
+  expect(counted()).toBe('40 of 2 606 foods')
+  await page.answer(ran({ done: 2566 }))
+  expect(text(within(place()).getByRole('status'))).toBe('2 606 foods answered.')
+})
+
+test.each<[string, FakeReply | 'lost', string]>([
+  ['the server failed', 500, 'The run stopped, as something went wrong on the server. Try again. No food was asked about again.'],
+  ['lost, when that isn’t known', 'lost', 'The run stopped, as the connection was lost. The last answers may still turn up in a while.'],
+])('Run all again that ends at its first call: %s', async (_, reply, words) => {
+  const page = await open('/settings/labels/1')
+  await page.user.click(runButton('Run all again'))
+  await page.user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Run all again' }))
+  await page.answer(reply)
+  expect(said()).toBe(words)
 })
 
 test('with unsaved edits Run is off and says to save first', async () => {
@@ -265,6 +330,29 @@ test('Try marks what is missing in the form, but not its name, and sends nothing
   expect(document.activeElement).toBe(question)
   expect(screen.getByRole('textbox', { name: 'Name' }).getAttribute('aria-invalid')).toBeNull()
   expect(page.asked).toHaveLength(0)
+})
+
+test('answers to another wording than the form’s are marked, but not for its name, tags or cutoff', async () => {
+  const page = await open('/settings/labels/1')
+  const note = () => screen.queryByText(/^The label has been changed since these answers/)
+  const answers = tried({ foods: [{ name: 'Ris', groups: [], probabilities: [0.8, 0.1, 0.1], score: null, confidence: 0.8 }] })
+  const meaning = () => screen.getByRole('textbox', { name: 'What Neither means' })
+  await page.user.click(tryButton())
+  await page.answer(answers)
+  await page.user.type(screen.getByRole('textbox', { name: 'Name' }), '!')
+  await page.user.click(screen.getByRole('checkbox', { name: 'Also add as a tag' }))
+  await page.user.type(screen.getByRole('textbox', { name: 'When Jev is at least this sure' }), '{Backspace}')
+  expect(note()).toBeNull()
+  await page.user.type(meaning(), 'x')
+  expect(note()).not.toBeNull()
+  await page.user.type(meaning(), '{Backspace}')
+  expect(note()).toBeNull()
+  // edited while Jev is asked
+  await page.user.click(tryButton())
+  await page.user.type(meaning(), 'x')
+  expect(note()).toBeNull()
+  await page.answer(answers)
+  expect(note()).not.toBeNull()
 })
 
 test('when no food matches the word it says so', async () => {

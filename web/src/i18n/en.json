@@ -259,6 +259,7 @@
       "answered": "1 food answered. | {n} foods answered.",
       "remaining": "1 food remains. | {n} foods remain.",
       "remainingAgain": "1 food was not asked about again, and keeps what it had. | {n} foods were not asked about again, and keep what they had.",
+      "noneAgain": "No food was asked about again.",
       "end": {
         "stopped": "Stopped.",
         "daily_limit": "The run stopped, as today’s Jev calls are used up. Go on another day.",
@@ -280,6 +281,7 @@
       "start": "Try on 20 foods",
       "trying": "Asking Jev…",
       "answered": "Jev’s answer for 1 food: | Jev’s answers for {n} foods:",
+      "changed": "The label has been changed since these answers. Try it again to see how Jev answers now.",
       "noMatch": "No food’s name contains “{word}”.",
       "failed": "Could not try the label. Try again.",
       "confidence": "Confidence {percent}",

@@ -75,10 +75,10 @@ export function RunLabel({
         onFocus={() => (hadFocus.current = true)}
         onBlur={() => (hadFocus.current = false)}
       >
-        {isActive ? <Progress run={run} /> : null}
+        {isActive ? <Progress run={run} foods={label.food_count} /> : null}
         <div role="status">
           {isActive ? (
-            <Said run={run} />
+            <Said run={run} foods={label.food_count} />
           ) : isMine && run.end ? (
             <p className="run-outcome" data-problem={!PLAIN.includes(run.end) || undefined}>
               {outcomeText(t, run, label)}
@@ -133,19 +133,25 @@ function OtherRun({ labelId }: { labelId: number }) {
   )
 }
 
-const takenOf = (run: LabelRunState) => run.done + run.failed
+/** The foods answered, of the source's `foods`. When the label is reworded
+ * during its run, those answered before are asked again, and the run has
+ * counted them twice. */
+const answeredOf = ({ done, failed, remaining }: LabelRunState, foods: number) => Math.max(0, Math.min(done, foods - failed - (remaining ?? 0)))
 
-function progressText(t: Translate, run: LabelRunState) {
+const takenOf = (run: LabelRunState, foods: number) => answeredOf(run, foods) + run.failed
+
+function progressText(t: Translate, run: LabelRunState, foods: number) {
   if (run.remaining === null) return t('labels.run.starting')
-  return t('labels.run.progress', { done: figureText(String(takenOf(run))), total: figureText(String(takenOf(run) + run.remaining)) })
+  const taken = takenOf(run, foods)
+  return t('labels.run.progress', { done: figureText(String(taken)), total: figureText(String(taken + run.remaining)) })
 }
 
-function Progress({ run }: { run: LabelRunState }) {
+function Progress({ run, foods }: { run: LabelRunState; foods: number }) {
   const t = useT()
   const isStopping = run.phase === 'stopping'
-  const taken = takenOf(run)
+  const taken = takenOf(run, foods)
   const total = run.remaining === null ? null : taken + run.remaining
-  const count = progressText(t, run)
+  const count = progressText(t, run, foods)
   return (
     <>
       <div className="run-line">
@@ -176,26 +182,34 @@ function Progress({ run }: { run: LabelRunState }) {
 
 /** The progress for those who listen instead of look: at the first answer and
  * at each quarter after it, so a long run doesn't talk all the time. */
-function Said({ run }: { run: LabelRunState }) {
+function Said({ run, foods }: { run: LabelRunState; foods: number }) {
   const t = useT()
   const [said, setSaid] = useState({ quarter: -1, run })
-  const total = takenOf(run) + (run.remaining ?? 0)
-  const quarter = run.remaining === null ? -1 : total === 0 ? 4 : Math.floor((4 * takenOf(run)) / total)
+  const taken = takenOf(run, foods)
+  const total = taken + (run.remaining ?? 0)
+  const quarter = run.remaining === null ? -1 : total === 0 ? 4 : Math.floor((4 * taken) / total)
   if (quarter > said.quarter) setSaid({ quarter, run })
-  return <span className="visually-hidden">{progressText(t, said.run)}</span>
+  return <span className="visually-hidden">{progressText(t, said.run, foods)}</span>
 }
 
 /** How the label's last run ended: why it stopped, what it came to, and how
  * many foods remain. */
-function outcomeText(t: Translate, { end, again, done, failed, remaining }: LabelRunState, label: Label): string {
+function outcomeText(t: Translate, run: LabelRunState, label: Label): string {
+  const { end, again, done, failed, remaining } = run
   if (end === 'label_gone') return t('labels.gone')
   const counted = (key: string, n: number) => (n > 0 ? [t(key, { n: figureText(String(n)) }, n)] : [])
   if (end === 'finished' && done + failed === 0) return t('labels.run.nothing')
-  const left = end === 'finished' ? 0 : (remaining ?? (again ? 0 : label.due))
+  function notAgain() {
+    if (remaining !== null) return counted('labels.run.remainingAgain', remaining)
+    // What a lost call came to isn't known.
+    return end === 'lost' ? [] : [t('labels.run.noneAgain')]
+  }
+  // What remains is counted on the label as it is now: an edit after the run
+  // can make more foods due. The skipped ones are due too.
   return [
     ...(end === 'finished' ? [] : [t(`labels.run.end.${end!}`)]),
-    ...counted('labels.run.answered', done),
+    ...counted('labels.run.answered', answeredOf(run, label.food_count)),
     ...counted('labels.skipped', failed),
-    ...counted(again ? 'labels.run.remainingAgain' : 'labels.run.remaining', left),
+    ...(end === 'finished' ? [] : again ? notAgain() : counted('labels.run.remaining', label.due - failed)),
   ].join(' ')
 }
