@@ -29,6 +29,7 @@ class Numbers:
     confidence: float | None
     corrected: int | None  # the option the user chose
     outdated: bool  # never when corrected
+    from_jev: "Numbers | None" = None  # under a correction: Jev's own, if Jev has answered
 
 
 @dataclass(frozen=True)
@@ -46,7 +47,6 @@ class LabelTag:
 
     tag_id: int
     name: str
-    label_id: int
 
 
 def percent(p: float) -> int:
@@ -136,6 +136,7 @@ def numbers(db: Session, label: models.Label, states: Mapping[int, Mapping[str, 
                 confidence=None if label.kind == "yes_no" else 1.0,
                 corrected=chosen,
                 outdated=False,
+                from_jev=found.get(food_id),
             )
     return found
 
@@ -215,7 +216,7 @@ def tags_for(db: Session, food_id: int) -> list[LabelTag]:
         found = numbers(db, label, told).get(food_id)
         option = None if found is None or found.outdated else _tagging_option(label, found)
         if option is not None and option.tag is not None:
-            given.setdefault(option.tag.id, LabelTag(option.tag.id, option.tag.name, label.id))
+            given.setdefault(option.tag.id, LabelTag(option.tag.id, option.tag.name))
     return list(given.values())
 
 

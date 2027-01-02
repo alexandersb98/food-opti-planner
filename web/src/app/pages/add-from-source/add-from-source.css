@@ -124,6 +124,7 @@
 .afs-label-top { font-family: var(--serif); font-size: 19px; line-height: 28px; font-variant-numeric: lining-nums; }
 .afs-label-top b { font-weight: 600; }
 .afs-label-none { padding: 0; }
+.afs-label-jevs { margin-top: var(--s2); }
 .afs-label-rest {
   display: flex; flex-wrap: wrap; gap: 0 var(--s4); margin: 0; padding: 0; list-style: none;
   font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--ink-2);

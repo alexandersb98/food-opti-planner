@@ -336,8 +336,9 @@ updates the ones that are set and removes the others from the service:
 **What it costs.** One request for each food, so 2,606 for a label on the whole
 Livsmedelsverket list: 3 to 5 US cents at the size measured in
 [the trial](../scripts/jev_trial/report.md), and about $0.30 for a day that uses up the
-limit. The price per token is one listed by third parties, so check it with TypeSafe,
-who charge for the requests.
+limit with labels of that size. The limit counts requests, not their length, so a label
+with many options or long descriptions costs more. The price per token is one listed by
+third parties, so check it with TypeSafe, who charge for the requests.
 
 **To rotate the key,** or if you stored the wrong one, add a new version of the secret
 and **Run workflow**:

@@ -318,8 +318,9 @@ Where the app differs from the text above, or settles what it left open:
   "Add from data source" says. For pick one it is shown, but not offered as a number.
 - **A call gives up after 100 seconds.** A run is a row of calls of at most 40 foods each,
   and none waits longer than that for Jev. Foods without an answer by then stay due.
-- **A corrected label shows "Base ingredient · yours"** without the 100 % and 0 %. They
-  still count in filters and sorting.
+- **A corrected label shows "Base ingredient · yours"** without the 100 % and 0 %, which
+  still count in filters and sorting. Under it, marked "Jev's answer", are Jev's own
+  numbers, and whether they are outdated, or that Jev has no answer.
 - **Tags are picked with one select for each option,** with "New tag…" in it, and not
   with the tag picker used elsewhere, which is for several tags at once.
 - **"+ Filter on a label"** adds a filter on the first label not yet filtered on. The label and

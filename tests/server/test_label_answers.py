@@ -151,6 +151,8 @@ def test_correction_wins(db, source):
     label = add_label(db)
     answer(db, label, oats, 0.9, 0.05, 0.05, confidence=0.8)
     label.wording += 1
+    from_jev = numbers(db, label, states(db))[oats.id]
+    assert from_jev.from_jev is None
     correct(db, label, oats, 2)
     correct(db, label, milk, 0)  # never answered
     found = numbers(db, label, states(db))
@@ -158,7 +160,10 @@ def test_correction_wins(db, source):
     assert (found[oats.id].score, found[oats.id].confidence) == (None, 1.0)
     assert found[oats.id].corrected == label.options[2].id
     assert found[oats.id].outdated is False
+    assert found[oats.id].from_jev == from_jev
+    assert (from_jev.confidence, from_jev.outdated) == (0.8, True)
     assert by_position(label, found[milk.id]) == [1.0, 0.0, 0.0]
+    assert found[milk.id].from_jev is None
 
 
 def test_correction_of_a_score_is_its_level(db, source):
@@ -297,7 +302,7 @@ def test_tags_of_a_correction(db, source):
     label.wording += 1
     correct(db, label, food, 2)
     dish = label.options[2].tag_id
-    assert tags_for(db, food.id) == [LabelTag(tag_id=dish, name="dish", label_id=label.id)]
+    assert tags_for(db, food.id) == [LabelTag(tag_id=dish, name="dish")]
 
 
 def test_no_tags_from_an_outdated_answer_or_with_add_tag_off(db, source):
@@ -340,7 +345,7 @@ def test_the_same_tag_from_two_labels_is_given_once(db, source):
     second, first = kind_label(db, name="B"), kind_label(db, name="A")
     for label in (second, first):
         answer(db, label, food, 0.9, 0.05, 0.05)
-    assert [(tag.name, tag.label_id) for tag in tags_for(db, food.id)] == [("base", first.id)]
+    assert [tag.name for tag in tags_for(db, food.id)] == ["base"]
 
 
 def test_many_foods_take_no_more_queries_and_few_parameters(engine, db, source):

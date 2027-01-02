@@ -12,7 +12,7 @@ from server.label_answers import asked_text, states
 
 from .test_labels_api import KIND, SPICE, SWEET, client, create, db, food_id, get, put, saved, wording_of  # noqa: F401
 
-NOT_CORRECTED = {"corrected_option_id": None, "outdated": False, "answered": True}
+NOT_CORRECTED = {"corrected_option_id": None, "outdated": False, "from_jev": None}
 
 
 def answer(db, label, food, probabilities, score=None, confidence=None):
@@ -43,7 +43,11 @@ def preview(client, db, food="Oats"):
 def shown(client, db, food="Oats"):
     """The food's only label in its preview, its options as their percentages."""
     [label] = preview(client, db, food)["labels"]
-    return {**label, "options": [option["percent"] for option in label["options"]]}
+    return {**with_percents(label), "from_jev": label["from_jev"] and with_percents(label["from_jev"])}
+
+
+def with_percents(numbers):
+    return {**numbers, "options": [option["percent"] for option in numbers["options"]]}
 
 
 def url(db, label, food="Oats"):
@@ -122,7 +126,8 @@ def test_every_label_is_there_by_name_answered_or_not(client, db):
     create(client, SPICE, name="A")
     answer(db, answered, "Oats", (1, 0, 0), confidence=1)
     labels = preview(client, db)["labels"]
-    assert [(label["name"], label["answered"]) for label in labels] == [("A", False), ("B", True), ("C", False)]
+    assert [label["name"] for label in labels] == ["A", "B", "C"]
+    assert [option["percent"] for option in labels[1]["options"]] == [100, 0, 0]
     unanswered = labels[2]
     assert [option["percent"] for option in unanswered["options"]] == [None] * 3
     assert (unanswered["score"], unanswered["confidence"], unanswered["outdated"]) == (None, None, False)
@@ -142,9 +147,9 @@ def test_an_option_added_since_the_answer_has_no_number(client, db):
 @pytest.mark.parametrize(
     ("fields", "jev", "position", "percents", "score", "confidence"),
     [
-        (SPICE, {"probabilities": (0.9, 0.1)}, 1, [0, 100], None, None),
-        (KIND, {"probabilities": (0.5, 0.3, 0.2), "confidence": 0.4}, 2, [0, 0, 100], None, 100),
-        (SWEET, {"probabilities": (0.5, 0.3, 0.2), "score": 0.7, "confidence": 0.4}, 2, [0, 0, 100], 2, 100),
+        (SPICE, {"probabilities": (0.205, 0.795)}, 1, [0, 100], None, None),
+        (KIND, {"probabilities": (0.505, 0.3, 0.195), "confidence": 0.625}, 2, [0, 0, 100], None, 100),
+        (SWEET, {"probabilities": (0.1, 0.55, 0.35), "score": 1.25, "confidence": 0.4}, 2, [0, 0, 100], 2, 100),
     ],
 )
 def test_correct_change_and_undo(client, db, fields, jev, position, percents, score, confidence):
@@ -156,12 +161,14 @@ def test_correct_change_and_undo(client, db, fields, jev, position, percents, sc
     corrected = shown(client, db)
     assert (corrected["options"], corrected["score"], corrected["confidence"]) == (percents, score, confidence)
     assert corrected["corrected_option_id"] == label["options"][position]["id"]
-    assert (corrected["answered"], corrected["outdated"]) == (True, False)
+    assert corrected["from_jev"] == {name: from_jev[name] for name in ("options", "score", "confidence")}
+    assert corrected["outdated"] is False
 
     correct(client, db, label, 0)
     changed = shown(client, db)
     assert changed["options"][0] == 100
     assert changed["corrected_option_id"] == label["options"][0]["id"]
+    assert changed["from_jev"] == corrected["from_jev"]
     assert len(listed(client, label)) == 1
 
     assert client.delete(url(db, label)).status_code == 204
@@ -174,7 +181,8 @@ def test_a_food_never_answered_can_be_corrected(client, db):
     correct(client, db, label, 1)
     found = shown(client, db)
     assert found["options"] == [0, 100, 0]
-    assert (found["corrected_option_id"], found["answered"]) == (label["options"][1]["id"], False)
+    assert found["corrected_option_id"] == label["options"][1]["id"]
+    assert (found["from_jev"], found["outdated"]) == (None, False)
     assert client.delete(url(db, label)).status_code == 204
     assert shown(client, db)["options"] == [None] * 3
 
@@ -183,9 +191,10 @@ def test_outdated_is_about_jevs_answer_also_under_a_correction(client, db):
     label = create(client)
     answer(db, label, "Oats", (1, 0, 0), confidence=1)
     correct(client, db, label, 1)
-    saved(client, label, question="What is it?")
+    saved(client, label, question="What is it?", options=[*label["options"], {"name": "Neither"}])
     found = shown(client, db)
-    assert (found["options"], found["answered"], found["outdated"]) == ([0, 100, 0], True, True)
+    assert (found["options"], found["outdated"]) == ([0, 100, 0, 0], True)
+    assert found["from_jev"] == {"options": [100, 0, 0, None], "score": None, "confidence": 100}
 
 
 def test_a_correction_is_for_one_food_and_one_label(client, db):
@@ -258,7 +267,7 @@ def test_removing_the_corrected_option_gives_jevs_numbers_back(client, db):
     saved(client, label, options=fewer, confirm=True)
     found = shown(client, db)
     assert (found["options"], found["confidence"]) == ([50, 30], 40)
-    assert (found["corrected_option_id"], found["answered"], found["outdated"]) == (None, True, True)
+    assert (found["corrected_option_id"], found["from_jev"], found["outdated"]) == (None, None, True)
     assert listed(client, label) == []
 
 
@@ -313,10 +322,10 @@ def test_the_labels_tags_are_in_the_preview(client, db):
     spicy = create(client, SPICE, add_tag=True, options=[{"name": "No"}, {"name": "Yes", "tag_id": spice}])
     answer(db, kind, "Oats", (0.1, 0.105, 0.795), confidence=0.7)
     answer(db, spicy, "Oats", (0.3, 0.7))
-    given = {"tag_id": dish, "name": "dish", "label_id": kind["id"]}
+    given = {"tag_id": dish, "name": "dish"}
     assert preview(client, db)["label_tags"] == [given]
     correct(client, db, spicy, 1)
-    assert preview(client, db)["label_tags"] == [given, {"tag_id": spice, "name": "spice", "label_id": spicy["id"]}]
+    assert preview(client, db)["label_tags"] == [given, {"tag_id": spice, "name": "spice"}]
     correct(client, db, kind, 0)
     assert [tag["name"] for tag in preview(client, db)["label_tags"]] == ["spice"]
 

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { api } from '../../../api/client'
 import type { DataSourceSummary, FoodSummary, Label } from '../../../api/types'
+import { figureText } from '../../../goals'
 import { useLoad } from '../../hooks/useLoad'
 import { useT } from '../../i18n/i18n'
 import { Button } from '../../ui/button/Button'
@@ -133,10 +134,12 @@ export function Finder({ source, picker }: { source: DataSourceSummary; picker: 
   const outdated = labels.filter((label) => label.outdated > 0 && numberedLabels.has(label.id))
 
   const count = [
-    foods.length < total ? t('addFromSource.showing', { shown: foods.length, total }) : t('addFromSource.foods', { n: total }),
+    foods.length < total
+      ? t('addFromSource.showing', { shown: figureText(String(foods.length)), total: figureText(String(total)) })
+      : t('addFromSource.foods', { n: figureText(String(total)) }, total),
     ...search.unanswered.flatMap(({ label_id, count: n }) => {
       const label = nameOf(label_id)
-      return label === undefined ? [] : [t('labels.filter.unanswered', { n, label })]
+      return label === undefined ? [] : [t('labels.filter.unanswered', { n: figureText(String(n)), label })]
     }),
   ].join(' · ')
 
@@ -185,7 +188,7 @@ export function Finder({ source, picker }: { source: DataSourceSummary; picker: 
         {outdated.length > 0 ? (
           <p className="afs-outdated">
             {t('labels.filter.outdated', {
-              answers: outdated.map((label) => t('labels.filter.outdatedFor', { n: label.outdated, label: label.name })).join(', '),
+              answers: outdated.map((label) => t('labels.filter.outdatedFor', { n: figureText(String(label.outdated)), label: label.name })).join(', '),
             })}
           </p>
         ) : null}

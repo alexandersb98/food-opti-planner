@@ -89,10 +89,12 @@ test('make a label, try and run it, filter on it, correct a food and add it with
   await expect(tags.getByRole('button')).toHaveText(['TEST Dairy'])
 
   // Corrected, it has the tag at once, and passes the filter as the user's.
+  // Jev's own numbers stay in view.
   await sent(page, 'PUT', /^\/api\/labels\/\d+\/corrections\/\d+$/, () =>
     label.getByRole('combobox', { name: 'Your answer for Kind of food' }).selectOption({ label: 'Base ingredient' }),
   )
   await expect(label).toContainText('Base ingredient · yours')
+  await expect(label).toContainText(/Jev’s answer\s*Complete dish 90\s%/)
   await expect(tags.getByRole('button')).toHaveText(['TEST Dairy', 'e2e base'])
   await expect(tags.getByRole('button', { name: 'e2e base' })).toHaveAttribute('aria-pressed', 'true')
   await sheet.getByRole('button', { name: 'Back to results' }).click()

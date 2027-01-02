@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import type { FoodSummary } from '../../../api/types'
 import { foodPreview, foodSummary, label } from '../../../test-data'
+import { figureText } from '../../../goals'
 import type { FakeReply } from '../../test-app'
 import { askedOf, foodPage, foodsPath, kind, listed, openSheet, pause, rows, spice, sweet } from './sheet-test'
 
@@ -134,6 +135,36 @@ test('sorting starts from the first 20, Show more keeps it, and it can be undone
   await waitFor(() => expect([asked().at(-1)!.get('offset'), askedOf(asked().at(-1))]).toEqual(['0', []]))
 })
 
+test('a food moved to the next page by answers stored meanwhile is listed once', async () => {
+  // 45 foods pass. Before each Show more a run has put one more food first,
+  // so that each page begins with the last food of the one before.
+  const all = Array.from({ length: 45 }, (_, i) => foodSummary({ id: 100 + i, name: `Food ${i}` }))
+  const added: FoodSummary[] = []
+  const { sheet, user, asked } = await openSheet({
+    foods: (query) => {
+      const offset = Number(query.get('offset'))
+      const now = [...added, ...all]
+      return foodPage(now.slice(offset, offset + 20), { total: now.length })
+    },
+  })
+  const names = (n: number) => all.slice(0, n).map((food) => food.name)
+  const showMore = () => user.click(sheet.getByRole('button', { name: 'Show more' }))
+  await listed(names(20))
+  added.unshift(foodSummary({ id: 1, name: 'New 1' }))
+  await showMore()
+  await listed(names(39))
+  added.unshift(foodSummary({ id: 2, name: 'New 2' }))
+  await showMore()
+  await listed(names(45))
+  expect(asked().map((query) => query.get('offset'))).toEqual(['0', '20', '40'])
+  // The two new ones are left: the list is then loaded from the start.
+  expect(text(sheet.getByRole('status'))).toBe('45 of 47 foods')
+  await showMore()
+  await listed(['New 2', 'New 1', ...names(45)])
+  expect(asked().slice(3).map((query) => query.get('offset'))).toEqual(['0', '20', '40'])
+  expect(sheet.queryByRole('button', { name: 'Show more' })).toBeNull()
+})
+
 test('a late answer for an older filter is ignored', async () => {
   let release: (reply: FakeReply) => void = () => {}
   const slow = new Promise<FakeReply>((resolve) => (release = resolve))
@@ -150,12 +181,12 @@ test('a late answer for an older filter is ignored', async () => {
 
 test('the foods without an answer are counted, and outdated answers told about', async () => {
   const { sheet, user } = await openSheet({
-    labels: [{ ...kind, outdated: 2 }, spice],
-    foods: (query) => foodPage([oats], { unanswered: askedOf(query).length ? [{ label_id: 1, count: 3 }] : [] }),
+    labels: [{ ...kind, outdated: 1204 }, spice],
+    foods: (query) => foodPage([oats], { total: 1402, unanswered: askedOf(query).length ? [{ label_id: 1, count: 2606 }] : [] }),
   })
-  const notice = 'Outdated answers count too: 2 for Kind of food.'
+  const notice = /^Outdated answers count too: 1.204 for Kind of food\.$/
   await user.click(await addFilter(sheet))
-  await waitFor(() => expect(text(sheet.getByRole('status'))).toBe('1 food · 3 not shown: no answer for Kind of food'))
+  await waitFor(() => expect(text(sheet.getByRole('status'))).toBe(`1 of ${figureText('1402')} foods · ${figureText('2606')} not shown: no answer for Kind of food`))
   expect(sheet.getByText(notice)).toBeDefined()
   await user.selectOptions(numberOf(filterGroups(sheet)[0]!), '2:22')
   await waitFor(() => expect(sheet.queryByText(notice)).toBeNull())

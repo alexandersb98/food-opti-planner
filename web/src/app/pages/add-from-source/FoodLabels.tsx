@@ -7,8 +7,8 @@ import { Select } from '../../ui/select/Select'
 import { valueText } from './labelQuery'
 import type { FoodCorrections } from './useCorrections'
 
-/** The chosen food's labels: every number of each, and the user's own answer
- * in place of Jev's. */
+/** The chosen food's labels: every number of Jev's for each, and the user's own
+ * answer, which counts instead. */
 export function FoodLabels({ labels, corrections }: { labels: readonly PreviewLabel[]; corrections: FoodCorrections }) {
   const t = useT()
   const isGoneShown = corrections.gone !== ''
@@ -32,6 +32,9 @@ function FoodLabel({ label, corrections }: { label: PreviewLabel; corrections: F
   const ref = useRef<HTMLDivElement>(null)
   const answer = corrections.answerOf(label)
   const isSaving = corrections.isSavingOf(label)
+  // A corrected label's own numbers are the correction's, also while an undo
+  // is on its way: never shown as Jev's.
+  const jevs = label.corrected_option_id === null ? label : label.from_jev
   const optionName = (optionId: number) => {
     const index = label.options.findIndex((option) => option.option_id === optionId)
     const name = label.options[index]?.name ?? ''
@@ -43,14 +46,16 @@ function FoodLabel({ label, corrections }: { label: PreviewLabel; corrections: F
       <p id={headingId} className="afs-label-name">
         {label.name}
       </p>
-      {answer !== null ? (
-        <p className="afs-label-top">{t('labels.filter.yours', { answer: optionName(answer) })}</p>
-      ) : label.corrected_option_id !== null ? (
-        // undone, but the numbers here are still the correction's, not Jev's
-        <p className="afs-quiet afs-label-none">{t('labels.food.notLoaded')}</p>
-      ) : (
-        <JevsNumbers label={label} optionName={optionName} />
+      {answer === null ? null : (
+        <>
+          <p className="afs-label-top">{t('labels.filter.yours', { answer: optionName(answer) })}</p>
+          <p className="afs-label-name afs-label-jevs">{t('labels.food.jevs')}</p>
+        </>
       )}
+      <JevsNumbers numbers={jevs} kind={label.kind} optionName={optionName} />
+      {label.outdated ? (
+        <p className="afs-label-old">{t(answer === null ? 'labels.food.outdated' : 'labels.food.outdatedCorrected')}</p>
+      ) : null}
       <div className="afs-label-answer">
         <Field label={t('labels.food.yourAnswerFor', { label: label.name })} hideLabel error={corrections.errorOf(label) || undefined}>
           {(control) => (
@@ -91,10 +96,18 @@ function FoodLabel({ label, corrections }: { label: PreviewLabel; corrections: F
   )
 }
 
-/** Jev's own answer, for a label that is not corrected: the number that says most, then the others. */
-function JevsNumbers({ label, optionName }: { label: PreviewLabel; optionName: (optionId: number) => string }) {
+/** Jev's own answer: the number that says most, then the others. */
+function JevsNumbers({
+  numbers,
+  kind,
+  optionName,
+}: {
+  numbers: PreviewLabel['from_jev']
+  kind: PreviewLabel['kind']
+  optionName: (optionId: number) => string
+}) {
   const t = useT()
-  const { kind, options, score, confidence } = label
+  const { options, score, confidence } = numbers ?? { options: [], score: null, confidence: null }
   const percentOf = (percent: number | null) => (percent === null ? t('labels.food.noNumber') : valueText('confidence', percent))
   const given = options.map((option) => option.percent ?? -1)
   // Yes/no has the one number, of yes; No is the rest of it.
@@ -138,7 +151,6 @@ function JevsNumbers({ label, optionName }: { label: PreviewLabel; optionName: (
           {sure ? <li>{sure}</li> : null}
         </ul>
       )}
-      {label.outdated ? <p className="afs-label-old">{t('labels.food.outdated')}</p> : null}
     </>
   )
 }

@@ -2243,12 +2243,11 @@ export interface components {
          *     the score to one decimal.
          */
         PreviewLabel: {
-            /** Answered */
-            answered: boolean;
             /** Confidence */
             confidence: number | null;
             /** Corrected Option Id */
             corrected_option_id: number | null;
+            from_jev: components["schemas"]["PreviewNumbers"] | null;
             /**
              * Kind
              * @enum {string}
@@ -2276,12 +2275,23 @@ export interface components {
         };
         /** PreviewLabelTag */
         PreviewLabelTag: {
-            /** Label Id */
-            label_id: number;
             /** Name */
             name: string;
             /** Tag Id */
             tag_id: number;
+        };
+        /**
+         * PreviewNumbers
+         * @description A label's numbers for the food, as shown: each option's whole percent, and
+         *     the score to one decimal.
+         */
+        PreviewNumbers: {
+            /** Confidence */
+            confidence: number | null;
+            /** Options */
+            options: components["schemas"]["PreviewLabelOption"][];
+            /** Score */
+            score: number | null;
         };
         /** PreviewSource */
         PreviewSource: {

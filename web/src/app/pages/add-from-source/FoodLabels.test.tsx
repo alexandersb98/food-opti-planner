@@ -20,7 +20,7 @@ const kindOf = (percents: (number | null)[], fields: Partial<PreviewLabel> = {})
   score: null,
   confidence: 88,
   corrected_option_id: null,
-  answered: true,
+  from_jev: null,
   outdated: false,
   ...fields,
 })
@@ -35,7 +35,7 @@ const spiceOf = (percent: number | null, fields: Partial<PreviewLabel> = {}): Pr
   score: null,
   confidence: null,
   corrected_option_id: null,
-  answered: percent !== null,
+  from_jev: null,
   outdated: false,
   ...fields,
 })
@@ -47,11 +47,11 @@ const sweetness: PreviewLabel = {
   score: 1,
   confidence: 80,
   corrected_option_id: null,
-  answered: true,
+  from_jev: null,
   outdated: false,
 }
-const base = { tag_id: 51, name: 'Base', label_id: 1 }
-const dish = { tag_id: 52, name: 'Dish', label_id: 1 }
+const base = { tag_id: 51, name: 'Base' }
+const dish = { tag_id: 52, name: 'Dish' }
 
 const jev = foodPreview({
   name: 'Oats',
@@ -60,7 +60,13 @@ const jev = foodPreview({
   labels: [kindOf([91, 6, 3]), spiceOf(4), sweetness],
   label_tags: [base],
 })
-const corrected: FoodPreview = { ...jev, labels: [kindOf([0, 100, 0], { confidence: 100, corrected_option_id: 12 }), spiceOf(4), sweetness], label_tags: [dish] }
+/** Jev's own numbers, which a corrected label carries beside the correction's. */
+const ownOf = ({ options, score, confidence }: PreviewLabel): PreviewLabel['from_jev'] => ({ options, score, confidence })
+const corrected: FoodPreview = {
+  ...jev,
+  labels: [kindOf([0, 100, 0], { confidence: 100, corrected_option_id: 12, from_jev: ownOf(kindOf([91, 6, 3])) }), spiceOf(4), sweetness],
+  label_tags: [dish],
+}
 
 const previewPath = `${foodsPath}/1`
 const correctionPath = 'PUT /api/labels/1/corrections/1'
@@ -127,13 +133,50 @@ test('no answer, an option added since and an outdated answer are told about', a
   expect(partText('Spice')).not.toContain('Outdated')
 })
 
-test('a corrected answer is the user’s, and not outdated', async () => {
+test('a corrected answer is the user’s, with Jev’s own numbers marked as Jev’s under it', async () => {
   const { partText, answer } = await choose({
-    [previewPath]: { body: { ...jev, labels: [kindOf([0, 100, 0], { corrected_option_id: 12, outdated: true })] } },
+    [previewPath]: {
+      body: {
+        ...corrected,
+        labels: [
+          ...corrected.labels.slice(0, 1),
+          spiceOf(100, { corrected_option_id: 22, from_jev: ownOf(spiceOf(4)) }),
+          {
+            ...sweetness,
+            options: sweetness.options.map((option, i) => ({ ...option, percent: i === 2 ? 100 : 0 })),
+            score: 2,
+            confidence: 100,
+            corrected_option_id: 33,
+            from_jev: ownOf(sweetness),
+          },
+        ],
+      },
+    },
   })
-  expect(partText('Kind of food')).toContain('Complete dish · yours')
-  expect(partText('Kind of food')).not.toContain('Outdated')
+  const kind = partText('Kind of food')
+  expect(kind).toMatch(/Complete dish · yours.*Jev’s answer.*Base ingredient 91 %.*Complete dish 6 %.*Neither 3 %.*Confidence 88 %/)
+  expect(partText('Spice')).toMatch(/Yes · yours.*Jev’s answer.*Yes 4 %/)
+  const sweet = partText('Sweetness')
+  expect(sweet).toMatch(/2\. very sweet · yours.*Jev’s answer.*1\.0 from 0 to 2.*0\. not sweet10 %.*1\. a little80 %.*2\. very sweet10 %.*Confidence 80 %/)
+  for (const part of [kind, partText('Spice'), sweet]) expect(part).not.toMatch(/100 %|Outdated/)
   expect(answer().value).toBe('12')
+})
+
+test('Jev’s numbers under a correction say when they are outdated, but not that they count', async () => {
+  const { partText } = await choose({
+    [previewPath]: { body: { ...corrected, labels: corrected.labels.map((label) => ({ ...label, outdated: true })) } },
+  })
+  expect(partText('Kind of food')).toMatch(/Base ingredient 91 %.*Outdated, as the label or the food has changed since\./)
+  expect(partText('Kind of food')).not.toContain('still counts')
+  expect(partText('Spice')).toContain('still counts') // not corrected
+})
+
+test('a corrected food Jev never answered says that Jev has no answer', async () => {
+  const { partText } = await choose({
+    [previewPath]: { body: { ...corrected, labels: [kindOf([0, 100, 0], { confidence: 100, corrected_option_id: 12 })] } },
+  })
+  expect(partText('Kind of food')).toMatch(/Complete dish · yours.*Jev’s answer.*No answer yet/)
+  expect(partText('Kind of food')).not.toMatch(/\d+ %/)
 })
 
 test('correcting and undoing keep the typed name and the switched tags', async () => {
@@ -204,7 +247,7 @@ test('all the foods shown are asked for again after a correction', async () => {
 test('a label’s tags are sent with the food groups’ when on', async () => {
   const posts: unknown[] = []
   const { sheet, user } = await choose({
-    [previewPath]: { body: { ...jev, label_tags: [base, { ...dish, label_id: 2 }] } },
+    [previewPath]: { body: { ...jev, label_tags: [base, dish] } },
     'POST /api/ingredients/from-source': (body) => {
       posts.push(body)
       return { status: 201, body: ingredient({ id: 9, name: 'Oats' }) }
@@ -221,13 +264,21 @@ function held() {
   const reply = new Promise<FakeReply>((resolve) => (release = resolve))
   return { reply, release: (answer: FakeReply) => act(async () => release(answer)) }
 }
+/** Jev's own numbers of Kind of food are shown, and a correction's (100 and
+ * 0 %) never are; `yours` is the user's answer above them, if any. */
+function expectJevsOwn(part: string | undefined, yours: string | null) {
+  for (const number of ['Base ingredient 91 %', 'Complete dish 6 %', 'Neither 3 %', 'Confidence 88 %']) expect(part).toContain(number)
+  expect(part).not.toMatch(/\b(100|0) %/)
+  if (yours === null) expect(part).not.toContain('yours')
+  else expect(part).toContain(`${yours} · yoursJev’s answer`)
+}
 const posts = (calls: string[]) => calls.filter((call) => call.startsWith('POST'))
 
 test('Add says that it waits for a correction on its way, then adds with its tags', async () => {
   const [save, reload] = [held(), held()]
   let isSaved = false
   const bodies: unknown[] = []
-  const { sheet, user, answer, tags, calls } = await choose({
+  const { sheet, user, answer, tags, calls, partText } = await choose({
     [previewPath]: () => (isSaved ? reload.reply : { body: jev }),
     [correctionPath]: () => {
       isSaved = true
@@ -240,9 +291,11 @@ test('Add says that it waits for a correction on its way, then adds with its tag
   })
   await user.selectOptions(answer(), 'Complete dish')
   expect(answer().value).toBe('12')
+  expectJevsOwn(partText('Kind of food'), 'Complete dish')
   await user.click(sheet.getByRole('button', { name: 'Saving your answer…' }))
   await save.release(204)
   await user.click(await sheet.findByRole('button', { name: 'Loading the food…' }))
+  expectJevsOwn(partText('Kind of food'), 'Complete dish')
   expect(posts(calls)).toEqual([])
   await reload.release({ body: corrected })
   expect(tags()).toEqual(['Grains on', 'Dish on'])
@@ -261,16 +314,27 @@ test('while an undo is on its way the correction’s numbers are never shown as 
     },
   })
   await user.click(sheet.getByRole('button', { name: 'Undo your answer for Kind of food' }))
-  const expectNoNumbers = () => {
-    expect(partText('Kind of food')).toContain('Jev’s answer isn’t loaded yet.')
-    expect(partText('Kind of food')).not.toMatch(/\d+ %|yours/)
+  const expectUndone = () => {
+    expectJevsOwn(partText('Kind of food'), null)
     expect(answer().value).toBe('')
   }
-  expectNoNumbers()
+  expectUndone()
   await undo.release(204)
-  expectNoNumbers()
+  expectUndone()
   await reload.release({ body: jev })
   expect(partText('Kind of food')).toContain('Base ingredient 91 %')
+})
+
+test('an undone answer for a food Jev never answered shows no number while it is on its way', async () => {
+  const undo = held()
+  const { sheet, user, partText } = await choose({
+    [previewPath]: { body: { ...corrected, labels: [kindOf([0, 100, 0], { confidence: 100, corrected_option_id: 12 })] } },
+    [undoPath]: () => undo.reply,
+  })
+  await user.click(sheet.getByRole('button', { name: 'Undo your answer for Kind of food' }))
+  expect(partText('Kind of food')).toContain('No answer yet')
+  expect(partText('Kind of food')).not.toMatch(/\d+ %|yours/)
+  await undo.release(204)
 })
 
 test.each(['not_a_food_tag', 'unknown_tag'])('tags that have changed (%s) are loaded again and what was typed stays', async (type) => {
@@ -337,7 +401,7 @@ test('a food that can’t be loaded again after a correction keeps the answer an
   isDown = true
   await user.selectOptions(answer(), 'Complete dish')
   expect(await sheet.findByText(STALE)).toBeDefined()
-  expect(partText('Kind of food')).toContain('Complete dish · yours')
+  expectJevsOwn(partText('Kind of food'), 'Complete dish')
   expect(answer().value).toBe('12')
   const add = sheet.getByRole('button', { name: 'Add' })
   expect(add.getAttribute('aria-disabled')).toBe('true')
@@ -354,7 +418,7 @@ test('a food that can’t be loaded again after a correction keeps the answer an
   expect(sheet.getByRole('button', { name: 'Add' }).getAttribute('aria-disabled')).toBeNull()
 })
 
-test('a food that can’t be loaded again after an undo shows no numbers as Jev’s and can’t be added', async () => {
+test('a food that can’t be loaded again after an undo shows only Jev’s own numbers as Jev’s and can’t be added', async () => {
   const { state, routes } = storing()
   state.isCorrected = true
   let isDown = false
@@ -365,8 +429,7 @@ test('a food that can’t be loaded again after an undo shows no numbers as Jev�
   isDown = true
   await user.click(sheet.getByRole('button', { name: 'Undo your answer for Kind of food' }))
   expect(await sheet.findByText(STALE)).toBeDefined()
-  expect(partText('Kind of food')).toContain('Jev’s answer isn’t loaded yet.')
-  expect(partText('Kind of food')).not.toMatch(/\d+ %|yours/)
+  expectJevsOwn(partText('Kind of food'), null)
   expect(answer().value).toBe('')
   await user.click(sheet.getByRole('button', { name: 'Add' }))
   expect(posts(calls)).toEqual([])

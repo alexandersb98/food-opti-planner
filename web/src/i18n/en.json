@@ -335,7 +335,8 @@
       "undoFor": "Undo your answer for {label}",
       "gone": "{label} no longer exists. It was deleted somewhere else.",
       "foodGone": "This food no longer exists.",
-      "notLoaded": "Jev’s answer isn’t loaded yet."
+      "jevs": "Jev’s answer",
+      "outdatedCorrected": "Outdated, as the label or the food has changed since."
     },
     "stay": "1 correction stays as it is, even if the new wording makes it wrong. | {n} corrections stay as they are, even if the new wording makes some of them wrong.",
     "stayLink": "See your corrections",

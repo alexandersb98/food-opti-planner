@@ -3145,10 +3145,6 @@
       "PreviewLabel": {
         "description": "A label's numbers in force for the food, as shown: whole percents, and\nthe score to one decimal.",
         "properties": {
-          "answered": {
-            "title": "Answered",
-            "type": "boolean"
-          },
           "confidence": {
             "anyOf": [
               {
@@ -3170,6 +3166,16 @@
               }
             ],
             "title": "Corrected Option Id"
+          },
+          "from_jev": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PreviewNumbers"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "kind": {
             "enum": [
@@ -3219,7 +3225,7 @@
           "score",
           "confidence",
           "corrected_option_id",
-          "answered",
+          "from_jev",
           "outdated"
         ],
         "title": "PreviewLabel",
@@ -3257,10 +3263,6 @@
       },
       "PreviewLabelTag": {
         "properties": {
-          "label_id": {
-            "title": "Label Id",
-            "type": "integer"
-          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -3272,10 +3274,50 @@
         },
         "required": [
           "tag_id",
-          "name",
-          "label_id"
+          "name"
         ],
         "title": "PreviewLabelTag",
+        "type": "object"
+      },
+      "PreviewNumbers": {
+        "description": "A label's numbers for the food, as shown: each option's whole percent, and\nthe score to one decimal.",
+        "properties": {
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "options": {
+            "items": {
+              "$ref": "#/components/schemas/PreviewLabelOption"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          }
+        },
+        "required": [
+          "options",
+          "score",
+          "confidence"
+        ],
+        "title": "PreviewNumbers",
         "type": "object"
       },
       "PreviewSource": {

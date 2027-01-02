@@ -311,6 +311,15 @@ class PreviewLabelOption(BaseModel):
     percent: int | None  # null: no answer, or the option was added since
 
 
+class PreviewNumbers(BaseModel):
+    """A label's numbers for the food, as shown: each option's whole percent, and
+    the score to one decimal."""
+
+    options: list[PreviewLabelOption]
+    score: float | None
+    confidence: int | None
+
+
 class PreviewLabel(BaseModel):
     """A label's numbers in force for the food, as shown: whole percents, and
     the score to one decimal."""
@@ -322,16 +331,17 @@ class PreviewLabel(BaseModel):
     score: float | None  # score only
     confidence: int | None  # a whole percent; choice and score only
     corrected_option_id: int | None  # the user's own answer, if any
-    # Jev's own answer, also under a correction: whether there is one, and
-    # whether the label or the food has changed since.
-    answered: bool
+    # Under a correction: Jev's own numbers; null when Jev has not answered, or
+    # when nothing is corrected, as the numbers above are then Jev's.
+    from_jev: PreviewNumbers | None
+    # Whether the label or the food has changed since Jev's own answer, also
+    # under a correction.
     outdated: bool
 
 
 class PreviewLabelTag(BaseModel):
     tag_id: int
     name: str
-    label_id: int  # the first label, by name, that gives it
 
 
 class ExistingIngredient(BaseModel):
@@ -469,26 +479,29 @@ def _labels(db: DbSession, food_id: int) -> list[PreviewLabel]:
         .order_by(models.Label.name, models.Label.id)
     ).all()
     states = label_answers.states(db, [food_id]) if labels else {}
-    return [
-        _label(
-            label,
-            label_answers.numbers(db, label, states).get(food_id),
-            label_answers.answered(db, label, states).get(food_id),
-        )
-        for label in labels
-    ]
+    return [_label(label, label_answers.numbers(db, label, states).get(food_id)) for label in labels]
 
 
-def _label(
-    label: models.Label, found: label_answers.Numbers | None, from_jev: tuple[bool, datetime] | None
-) -> PreviewLabel:
-    probabilities = {} if found is None else found.probabilities
-    score = None if found is None else found.score
-    confidence = None if found is None else found.confidence
+def _label(label: models.Label, found: label_answers.Numbers | None) -> PreviewLabel:
+    from_jev = None if found is None else found.from_jev
+    jevs = from_jev or found  # Jev's own, unless only the user has answered
     return PreviewLabel(
         label_id=label.id,
         name=label.name,
         kind=label.kind,  # type: ignore[arg-type]
+        **_shown(label, found).model_dump(),
+        corrected_option_id=None if found is None else found.corrected,
+        from_jev=None if from_jev is None else _shown(label, from_jev),
+        outdated=jevs is not None and jevs.outdated,
+    )
+
+
+def _shown(label: models.Label, found: label_answers.Numbers | None) -> PreviewNumbers:
+    """The numbers of every option the label has now, rounded."""
+    probabilities = {} if found is None else found.probabilities
+    score = None if found is None else found.score
+    confidence = None if found is None else found.confidence
+    return PreviewNumbers(
         options=[
             PreviewLabelOption(
                 option_id=option.id,
@@ -499,9 +512,6 @@ def _label(
         ],
         score=None if score is None else float(label_answers.one_decimal(score)),
         confidence=None if confidence is None else label_answers.percent(confidence),
-        corrected_option_id=None if found is None else found.corrected,
-        answered=from_jev is not None,
-        outdated=from_jev is not None and from_jev[0],
     )
 
 
