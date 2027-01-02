@@ -4,11 +4,13 @@ from sqlalchemy import create_engine, text
 
 from server.app import create_app
 
+ALL_OFF = {"ai_configured": False, "store_configured": False, "jev_configured": False, "jev_fake": False}
+
 
 def test_health_reports_a_reachable_database(client):
     response = client.get("/api/health")
     assert response.status_code == 200
-    assert response.json() == {"database": True, "ai_configured": False, "store_configured": False, "jev_configured": False}
+    assert response.json() == {"database": True, **ALL_OFF}
 
 
 def test_health_says_whether_the_ai_is_configured(database_url, web_dist):
@@ -32,13 +34,19 @@ def test_health_says_whether_the_store_is_on(database_url, web_dist):
             assert client.get("/api/health").json()["store_configured"] is expected
 
 
-def test_health_says_whether_jev_is_on(database_url, web_dist):
+def test_health_says_whether_jev_is_on_and_whether_it_is_the_fake(database_url, web_dist):
     from .conftest import logged_in_client
 
-    for settings, expected in (({"jev_fake": True}, True), ({"jev_api_key": "sekrit"}, True), ({}, False)):
+    for settings, configured, fake in (
+        ({}, False, False),
+        ({"jev_api_key": "sekrit"}, True, False),
+        ({"jev_fake": True}, True, True),
+        ({"jev_fake": True, "jev_api_key": "sekrit"}, True, True),  # the fake wins
+    ):
         with logged_in_client(database_url, web_dist, log_in=False, **settings) as client:
             response = client.get("/api/health")
-        assert response.json()["jev_configured"] is expected
+        assert response.json()["jev_configured"] is configured
+        assert response.json()["jev_fake"] is fake
         assert "sekrit" not in response.text
 
 
@@ -48,7 +56,7 @@ def test_health_reports_an_unreachable_database(tmp_path, make_settings):
     with TestClient(create_app(settings)) as client:
         response = client.get("/api/health")
     assert response.status_code == 503
-    assert response.json() == {"database": False, "ai_configured": False, "store_configured": False, "jev_configured": False}
+    assert response.json() == {"database": False, **ALL_OFF}
 
 
 def test_health_survives_the_database_dropping_idle_connections(client, database_url):

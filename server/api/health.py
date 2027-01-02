@@ -5,6 +5,8 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from ..jev.fake import FakeJev
+
 router = APIRouter()
 
 
@@ -13,6 +15,7 @@ class Health(BaseModel):
     ai_configured: bool  # whether recipe import can run; nothing more is said
     store_configured: bool  # whether the store can be searched
     jev_configured: bool  # whether labels can be run
+    jev_fake: bool  # whether Jev's answers are invented: the end-to-end test runs labels only then
 
 
 @router.get("/health")
@@ -22,6 +25,7 @@ def health(request: Request, response: Response) -> Health:
         "ai_configured": state.ai.configured,
         "store_configured": state.store is not None,
         "jev_configured": state.jev is not None,
+        "jev_fake": isinstance(state.jev, FakeJev),
     }
     try:
         with state.engine.connect() as connection:

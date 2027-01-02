@@ -19,7 +19,7 @@ const spice = label({ id: 2, name: 'Spice', kind: 'yes_no', food_count: 2606, an
 ] })
 const sweetness = label({ id: 3, name: 'Sweetness', kind: 'score', options: ['not sweet', 'a little', 'very sweet'].map((name, i) => ({ id: 31 + i, name, description: null, tag_id: null })) })
 const labels = [kind, spice, sweetness]
-const health = (jev: boolean) => ({ body: { database: true, ai_configured: true, store_configured: true, jev_configured: jev } })
+const health = (jev: boolean) => ({ body: { database: true, ai_configured: true, store_configured: true, jev_configured: jev, jev_fake: false } })
 const ran = (fields: object): FakeReply => ({ body: { done: 0, failed: [], remaining: 0, stopped: null, before: null, ...fields } })
 
 const settle = () => act(async () => {

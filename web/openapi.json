@@ -1467,6 +1467,10 @@
             "title": "Jev Configured",
             "type": "boolean"
           },
+          "jev_fake": {
+            "title": "Jev Fake",
+            "type": "boolean"
+          },
           "store_configured": {
             "title": "Store Configured",
             "type": "boolean"
@@ -1476,7 +1480,8 @@
           "database",
           "ai_configured",
           "store_configured",
-          "jev_configured"
+          "jev_configured",
+          "jev_fake"
         ],
         "title": "Health",
         "type": "object"

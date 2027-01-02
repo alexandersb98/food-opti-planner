@@ -1669,6 +1669,8 @@ export interface components {
             database: boolean;
             /** Jev Configured */
             jev_configured: boolean;
+            /** Jev Fake */
+            jev_fake: boolean;
             /** Store Configured */
             store_configured: boolean;
         };

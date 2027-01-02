@@ -14,10 +14,11 @@ import { logIn, openPage, sent, title } from './app'
 // order.
 
 test('make a label, try and run it, filter on it, correct a food and add it with its tag', async ({ page }) => {
-  await logIn(page)
+  // Before anything else: with a real key, trying the label would ask the real Jev.
   const health = (await (await page.request.get('/api/health')).json()) as Record<string, boolean>
-  if (process.env.CI) expect(health.jev_configured, 'the server in CI has the fake Jev').toBe(true)
-  test.skip(!health.jev_configured, 'needs a server started with JEV_FAKE=true')
+  if (process.env.CI) expect(health.jev_fake, 'the server in CI has the fake Jev').toBe(true)
+  test.skip(!health.jev_fake, 'needs a server started with JEV_FAKE=true')
+  await logIn(page)
 
   // A new label, from Settings.
   await openPage(page, 'Settings')

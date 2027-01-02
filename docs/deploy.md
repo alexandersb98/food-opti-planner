@@ -48,7 +48,7 @@ Nothing, as long as use stays within the free tiers:
 |---|---|---|
 | Cloud Run | 180 000 vCPU-seconds, 2 million requests | a 30 s plan uses 30 vCPU-seconds |
 | Artifact Registry | 0.5 GB storage | 2 images of about 125 MB |
-| Secret Manager | 6 secret versions | 3 |
+| Secret Manager | 6 secret versions | 3, or 5 with the AI key (step 5b) and Jev's key (step 5d) |
 | Neon (free plan) | 0.5 GB storage, 100 compute hours | one small database |
 
 Google needs a payment card on file even for the free tiers. The budget
@@ -302,7 +302,8 @@ unset VALUE
 Never put the key in a file in the repository or in a GitHub variable.
 
 The app also has to be allowed to read it. If you are doing the steps in order, add
-`jev-api-key` to the list in step 6. If the app is deployed already, this is the whole
+`jev-api-key` to the list in step 6. If you come back to this later, or used
+`scripts/setup-gcp.sh`, the app's account exists already, and this is the whole
 command (with your own project id):
 
 ```
@@ -356,7 +357,7 @@ place of Jev's for tests, and removes it from the service if it is there.
 ## 6. Service accounts
 
 Two accounts: `meal-planner-run` is what the app runs as and can only
-read the three secrets; `meal-planner-deploy` is what GitHub signs in
+read the app's secrets (three, or up to five with the optional keys); `meal-planner-deploy` is what GitHub signs in
 as and can push images and deploy.
 
 ```
@@ -472,8 +473,9 @@ printf '%s' "$VALUE" | gcloud secrets versions add password-hash --data-file=-
 ```
 
 The same works for `session-key` (logs out every session) and
-`database-url`. The free tier counts 6 active secret versions; disable
-an old one with
+`database-url`. The free tier counts 6 active secret versions. With the
+AI key (step 5b) and Jev's key (step 5d) 5 are in use, so a second change goes past it:
+disable the old version each time with
 `gcloud secrets versions disable VERSION --secret=NAME`.
 
 To stop deploying, delete the `GCP_PROJECT_ID` repository variable; the
