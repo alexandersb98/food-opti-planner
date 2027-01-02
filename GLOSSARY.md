@@ -1,8 +1,8 @@
 # Meal planner
 
 Plans meals from recipes and ingredients so that they meet the user's goals. The
-terms here are those of store products; the older ones are defined in the main
-design document (`docs/superpowers/specs/2026-09-15-meal-optimizer-design.md`).
+terms here are those of store products and food labels; the older ones are defined in
+the main design document (`docs/superpowers/specs/2026-09-15-meal-optimizer-design.md`).
 
 ## Store products
 
@@ -50,3 +50,18 @@ How much of an ingredient's unit one of another unit makes, such as "1 st = 58 g
 **No longer sold**:
 Said of a product whose page the store has taken away. Its last known values stay in use. A **sold-out** product still has its page.
 _Avoid_: Discontinued, deleted
+
+## Food labels
+
+**Label**:
+A question the user has set up about the foods of the data sources, with its type (yes/no, pick one or score) and its possible answers.
+_Avoid_: Rule (how a recipe gets a tag from its ingredients), attribute (nutrients and cost)
+
+**Answer**:
+What Jev says about one food for one label, with all its numbers.
+
+**Correction**:
+The user's own answer for one food, which wins over Jev's.
+
+**Outdated**:
+Said of an answer given before the label's question, or the food's name or group, changed. It still filters and sorts, but gives no tag.

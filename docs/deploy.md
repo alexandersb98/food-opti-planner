@@ -206,7 +206,7 @@ The settings, all optional:
 
 Set them as repository variables with the same names (step 8); the
 deploy updates the ones that are set and removes the others from the
-service. Of the other environment variables it touches only those in step 5c
+service. Of the other environment variables it touches only those in steps 5c and 5d
 (one you set by hand in the console stays). The deploy refuses `AI_PROVIDER=fake`, a provider
 for tests that also needs `AI_ALLOW_FAKE=true` to start. To see that it works, open
 Recipes, press **+**: **Import recipe** is enabled, and
@@ -283,6 +283,76 @@ cut off in the middle.
 `--max-instances=1` matters as well: only one search or refresh runs at a time, and
 each instance keeps track of its own only.
 
+## 5d. Labels with Jev (optional)
+
+With this, Jev, a model by TypeSafe, answers your own questions ("labels") about every
+food in the data sources, to filter and sort them by. Without it the app works as
+before: labels can be made and edited, but **Try** and **Run** are off.
+
+Make an API key at TypeSafe and store it. Jev's key is its own, apart from the AI key
+in step 5b. `read -rs` keeps it off the screen and out of the shell history. In a new
+Cloud Shell, first run `gcloud config set project` with your project id:
+
+```
+read -rsp 'TypeSafe API key: ' VALUE; echo
+printf '%s' "$VALUE" | gcloud secrets create jev-api-key --data-file=-
+unset VALUE
+```
+
+Never put the key in a file in the repository or in a GitHub variable.
+
+The app also has to be allowed to read it. If you are doing the steps in order, add
+`jev-api-key` to the list in step 6. If the app is deployed already, this is the whole
+command (with your own project id):
+
+```
+PROJECT_ID=meal-planner-xyz     # yours
+gcloud secrets add-iam-policy-binding jev-api-key --project="$PROJECT_ID" \
+  --member="serviceAccount:meal-planner-run@$PROJECT_ID.iam.gserviceaccount.com" \
+  --role=roles/secretmanager.secretAccessor
+```
+
+Do both before the next step: a deploy that asks for a secret that isn't there, or that
+the app may not read, fails (the old version keeps running).
+
+Then set the repository variable `JEV_ENABLED` to `true` (step 8), so that the deploy
+passes the secret to the app, and **Run workflow** (step 9). To see that it works, open
+`/api/health`: it says `"jev_configured": true`. That only says that there is a key. To
+see that TypeSafe accepts it, open Settings, **Your labels**, make a label and press
+**Try on 20 foods**.
+
+The settings, both optional, are repository variables with the same names. The deploy
+updates the ones that are set and removes the others from the service:
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `JEV_MODEL` | the model to ask | `jev-latest` |
+| `JEV_DAILY_LIMIT` | requests to Jev a day (UTC), trials included; 0 refuses every one | 20000 |
+
+**What is sent.** For each food its name, its food groups and the label's text, to
+`api.typesafe.ai`. Nothing about you.
+
+**What it costs.** One request for each food, so 2,606 for a label on the whole
+Livsmedelsverket list: 3 to 5 US cents at the size measured in
+[the trial](../scripts/jev_trial/report.md), and about $0.30 for a day that uses up the
+limit. The price per token is one listed by third parties, so check it with TypeSafe,
+who charge for the requests.
+
+**To rotate the key,** or if you stored the wrong one, add a new version of the secret
+and **Run workflow**:
+
+```
+read -rsp 'TypeSafe API key: ' VALUE; echo
+printf '%s' "$VALUE" | gcloud secrets versions add jev-api-key --data-file=-
+unset VALUE
+```
+
+**To turn it off,** delete the variable `JEV_ENABLED` and **Run workflow**. The labels
+and the answers they have stay, and still filter, sort and give tags.
+
+The deploy refuses a repository variable `JEV_FAKE`, which puts invented answers in
+place of Jev's for tests, and removes it from the service if it is there.
+
 ## 6. Service accounts
 
 Two accounts: `meal-planner-run` is what the app runs as and can only
@@ -295,7 +365,7 @@ gcloud iam service-accounts create meal-planner-deploy --display-name="Meal plan
 RUN_SA="meal-planner-run@$PROJECT_ID.iam.gserviceaccount.com"
 DEPLOY_SA="meal-planner-deploy@$PROJECT_ID.iam.gserviceaccount.com"
 
-for secret in database-url session-key password-hash; do  # add ai-api-key if you made it (step 5b)
+for secret in database-url session-key password-hash; do  # add ai-api-key and jev-api-key if you made them (steps 5b and 5d)
   gcloud secrets add-iam-policy-binding "$secret" \
     --member="serviceAccount:$RUN_SA" --role=roles/secretmanager.secretAccessor
 done
@@ -355,7 +425,7 @@ These are not secrets. The app's passwords and keys are never stored in GitHub.
 
 For recipe import (step 5b) also add `AI_ENABLED` = `true`, and
 `AI_PROVIDER`, `AI_MODEL` or `AI_DAILY_LIMIT` if you want other values
-than the defaults. For products from Mathem, see step 5c.
+than the defaults. For products from Mathem, see step 5c, and for labels step 5d.
 
 ## 9. First deploy
 

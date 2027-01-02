@@ -8,6 +8,9 @@ export default defineConfig({
   testMatch: '*.e2e.ts',
   // One long flow (about 90 s now), so far more than the default 30 s.
   timeout: 180_000,
+  // One file at a time: they share the server's database, and catalog.e2e.ts,
+  // the first by name, expects it empty.
+  workers: 1,
   retries: 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {

@@ -74,6 +74,11 @@ the foot of each page. What the app does now:
   count in recipes and plans. What doesn't come from a product is marked: *generic*
   (the ingredient's own value), *unpriced* or *missing*. This is off until the server
   has a contact to give Mathem; see "Products from Mathem" below.
+- **Labels on foods.** A label is a question of yours, such as "What kind of food is
+  this?", that the model Jev answers for every food in a data source. **Add from data
+  source** then filters and sorts the foods on how sure Jev is, and an added ingredient
+  can get a tag from it. Running labels is off until the server has a key for Jev; see
+  "Labels with Jev" below.
 
 ### Importing from a link
 
@@ -144,6 +149,34 @@ sold: a replacement is then searched for, also after the refresh on opening the 
 ingredients then, about 4 calls). Without an AI key you can still
 search and accept by hand, one ingredient at a time.
 
+### Labels with Jev
+
+Settings, **Your labels** holds the labels: a question and its type, yes/no, pick one
+or a score. **Try on 20 foods** shows Jev's answers without storing anything, and **Run**
+asks about every food that has no up-to-date answer, a batch at a time while the app is
+open. A run that was stopped goes on where it was.
+
+In **Add from data source**, foods can be filtered ("at least 80 %") and sorted on any
+label. Foods without an answer are hidden by a filter, and a line says how many. Jev's
+certainty is always shown, and on a chosen food you can correct its answer: yours then
+counts instead, also after new runs. An answer can add a tag to the ingredient, from a
+certainty you set.
+
+After a change to a label's question or options its answers are outdated: they still
+filter and sort, but give no tag until the label is run again.
+
+To Jev (`api.typesafe.ai`) go only a food's name, its food groups and the label's text.
+A run on the whole Livsmedelsverket list is 2,606 requests and costs about 3 to 5 US
+cents, at a price listed by third parties. Without a key, labels can still be edited and
+the answers there are still count. Deployed: see [`docs/deploy.md`](docs/deploy.md),
+"Labels with Jev".
+
+In a trial on 60 foods Jev found every spice and made no false ones, and got 45 to 47 of
+60 right when asked for one of four kinds of food, mostly by taking dish components for
+complete dishes. See [the trial's report](scripts/jev_trial/report.md).
+
+### The data source file
+
 A script to build the Livsmedelsverket data file,
 `scripts/import_livsmedelsverket.py`, has been run against the live API; the
 data file (version 2026-11-15: 2,606 foods, 60 nutrient columns, 120 food
@@ -208,6 +241,12 @@ try the screens without contacting Mathem, set `STORE_FAKE=true` instead: a smal
 store of invented products, which wins over the contact if both are set. It is for
 tests and local use only, and the deploy refuses it.
 
+Running labels needs `JEV_API_KEY`, a TypeSafe key, apart from the AI key. Optional:
+`JEV_MODEL` (default `jev-latest`) and `JEV_DAILY_LIMIT` (requests a day, UTC, default
+20000; 0 refuses every one). `JEV_FAKE=true` needs no key and gives fixed, invented
+answers; it wins over the key if both are set. It too is for tests and local use only,
+and the deploy refuses it.
+
 To fill an empty local database with sample data, run `npm run sample-data` in
 `web/` with the backend started with `DATA_SOURCES_DIR=tests/data/data_sources` and
 the login password in `PLANNER_PASSWORD`. It changes nothing in a database in which
@@ -264,8 +303,8 @@ End-to-end tests (Playwright, in `web/e2e/`) drive the built app in a
 phone-sized browser. They expect a running app with an empty database,
 started with `DATA_SOURCES_DIR=$PWD/tests/data/data_sources` (next to
 `DATABASE_URL`, `PASSWORD_HASH` and `SESSION_KEY`, and `AI_PROVIDER=fake` with `AI_ALLOW_FAKE=true` for the
-import step, and `STORE_FAKE=true` for the store products flow, which is skipped
-without it; the directory holds a small
+import step, `STORE_FAKE=true` for the store products flow and `JEV_FAKE=true` for the
+labels flow, which are skipped without them; the directory holds a small
 file of fake "TEST" foods, as the flow looks at a data source), and its
 password in `E2E_PASSWORD`:
 `E2E_PASSWORD=... E2E_BASE_URL=http://localhost:8000 npm run e2e` in

@@ -1,8 +1,11 @@
 # Food Labels: Custom Questions Answered by Jev
 
-**Status:** Approved by the user on 2026-12-30. What the user decided is
-under "Decided with the user"; everything marked *(call)* was filled in while
-writing and can be changed in the review.
+**Status:** Built (2027-01-01), by the plan in
+[`2026-12-30-food-labels.md`](../plans/2026-12-30-food-labels.md), with the
+differences listed under "Built differently" at the end. Approved by the user on
+2026-12-30. What the user decided is under "Decided with the user"; everything marked
+*(call)* was filled in while writing. The real Jev has been asked only in the trial and
+its checks: a run over the whole list hasn't been tried yet.
 
 **Path:** Architectural (new tables, a new outside service, new screens, a
 change to Add from data source).
@@ -306,3 +309,28 @@ Table and module names, API shapes, batch size and number of simultaneous reques
 exact wording (English and Swedish), layout within the app's existing style, and
 whether to use TypeSafe's SDK or the app's own HTTP code. New server settings are
 documented in `docs/deploy.md`.
+
+## Built differently
+
+Where the app differs from the text above, or settles what it left open:
+
+- **Confidence** can be filtered and sorted on for score labels only, as the table under
+  "Add from data source" says. For pick one it is shown, but not offered as a number.
+- **A call gives up after 100 seconds.** A run is a row of calls of at most 40 foods each,
+  and none waits longer than that for Jev. Foods without an answer by then stay due.
+- **A corrected label shows "Base ingredient · yours"** without the 100 % and 0 %. They
+  still count in filters and sorting.
+- **Tags are picked with one select for each option,** with "New tag…" in it, and not
+  with the tag picker used elsewhere, which is for several tags at once.
+- **"+ Filter on a label"** adds a filter on the first label not yet filtered on. The label and
+  the number are then changed in one select. On a phone the button reads "+ Filter".
+- **Foods that Jev never answers fittingly** can end a run with a message instead of
+  normally: when 5 or more foods are asked in a call and no answer fits, the run stops and
+  says so, as the label's wording may be the cause.
+- **An edit during a run** can cost a batch: if an option is removed, or a score's levels
+  change, the answers on their way are dropped and those foods asked again.
+- **Nothing tells of a run's end on other pages.** The label's page, and the list of labels,
+  show it.
+- **A trial's answers go** when a new label is saved for the first time, as its own page
+  opens then.
+- **The app's texts are in English only,** as the rest of the app is.
