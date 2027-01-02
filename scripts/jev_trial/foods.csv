@@ -1,0 +1,61 @@
+﻿key;name;groups;spice;kind
+6666;Muskotnöt malen;Kryddor;yes;base
+7196;Kryddnejlika torkad malen;Kryddor;yes;base
+2306;Kanel;Kryddor;yes;base
+7199;Spiskummin frö torkad;Kryddor;yes;base
+7197;Koriander frö torkad;Kryddor;yes;base
+5973;Kryddblandning taco;Kryddor;yes;base
+7198;Gurkmeja torkad;Kryddor;yes;base
+7195;Kardemumma torkad;Kryddor;yes;base
+1978;Salt örtsalt;Salt;yes;base
+1976;Salt mineralsalt;Salt;no;base
+1975;Salt m. jod;Salt;no;base
+2883;Salt u. jod;Salt;no;base
+504;Kåldolmar råa u. sås frysvara;Köttprodukter kötträtter;no;dish
+1126;Köttfärslimpa gris ugnsstekt hemlagad;Köttprodukter kötträtter;no;component
+1132;Köttfärssås älg;Köttprodukter kötträtter;no;component
+2930;Vilt färs stekt tacokryddad;Köttprodukter kötträtter;no;component
+6984;Biryani ris m. kyckling lammkött grönsaker;Köttprodukter kötträtter;no;dish
+7062;Köttbullar stekta frysvara;Köttprodukter kötträtter;no;component
+238;Klyftpotatis u. skal ugnsstekt m. rapsolja;Potatisprodukter potatisrätter;no;component
+7191;Potatissallad u. ägg kylvara;Potatisprodukter potatisrätter;no;component
+282;Potatiskrokett värmd frysvara;Potatisprodukter potatisrätter;no;component
+270;Potatisgratäng m. mjölk kaffegrädde ost hemlagad;Potatisprodukter potatisrätter;no;component
+264;Potatissallad m. vinägrettsås;Potatisprodukter potatisrätter;no;component
+6762;Pommes frites smaksatta tillagad frysvara;Potatisprodukter potatisrätter;no;component
+433;Blomkål gratinerad;Grönsaks- rotfrukts- baljväxträtter o produkter;no;component
+824;Vinbladsdolma m. ris konserv. veg.;Grönsaks- rotfrukts- baljväxträtter o produkter;no;dish
+315;Grönsaksbiff rotfruktsbiff stekt veg.;Grönsaks- rotfrukts- baljväxträtter o produkter;no;component
+314;Rotfrukter stekta glacerade m. honung;Grönsaks- rotfrukts- baljväxträtter o produkter;no;component
+6455;Gryta chiligryta m. bönor linser sojakorv veg.;Grönsaks- rotfrukts- baljväxträtter o produkter;no;dish
+6402;Grönsaksbiff ärt- och kålrotsbiff stekt veg. kylvara;Grönsaks- rotfrukts- baljväxträtter o produkter;no;component
+259;Sillpudding;Fisk o skaldjursprodukter o rätter;no;dish
+1359;Fiskgratäng m. räkor u. potatismos;Fisk o skaldjursprodukter o rätter;no;dish
+5837;Fisk m. apelsin chili ugnsstekt;Fisk o skaldjursprodukter o rätter;no;component
+1313;Hälleflundra panerad stekt;Fisk o skaldjursprodukter o rätter;no;component
+1365;Sushi nigiri m. tonfisk;Fisk o skaldjursprodukter o rätter;no;dish
+6367;Gryta fiskgryta m. torsk kokosmjölk curry;Fisk o skaldjursprodukter o rätter;no;dish
+168;Hårt bröd glutenfritt fibrer ca 7%;Hårt bröd;no;component
+7052;Rågkli;Mjöl stärkelse kli;no;base
+1427;Blodpalt;Blodprodukter blodrätter;no;dish
+5966;Korv falukorv tillagad kött 58%;Korv;no;component
+6759;Bröd fröbröd fullkorn vete råg;Mjukt bröd;no;component
+1475;Leverpastej skivbar fett ca 22%;Kött processat;no;component
+2078;Löksås m. grädde;Sås dressing majonnäs;no;component
+1465;Gryta levergryta nöt;Inälvor organ produkter o rätter;no;dish
+1413;Västkustsallad m. musslor räkor champinjon dressing hemlagad;Sallad blandad mat;no;dish
+6265;Sojaprotein bitar frysvara typ Oumph®;Vegetabiliskt protein produkter och rätter;no;component
+1778;Glassås choklad;Söta soppor kräm o efterrättssås;no;neither
+119;Filmjölk långfil fett 3% berikad;Naturell fil yoghurt;no;neither
+4615;Alaska pollock rå;Fisk färsk fryst kokt;no;base
+610;Russin;Frukt o bär torkade;no;base
+1171;Kyckling ben rå m. skinn;Fågel;no;base
+1810;Äppelmos lättsockrad;Sylt marmelad gelé äppelmos o dyl;no;neither
+741;Räkcrêpe värmd fyllning 37% frysvara;Pannkakor, våfflor, crêpes;no;dish
+1998;Brunsås tillagad pulver m. mjölk vatten;Sås dressing majonnäs;no;component
+6802;Glass havreglass chokladfudge;Glass;no;neither
+5060;Vildsvin kött rå;Kött färskt fryst tillagat;no;base
+6870;Våffelmix glutenfri;Mjöl stärkelse kli;no;neither
+1189;Ripa stekt;Fågel;no;component
+1848;Mjölkchoklad m. hackade hasselnötter;Godis som innehåller choklad;no;neither
+1748;Saftsås;Söta soppor kräm o efterrättssås;no;neither

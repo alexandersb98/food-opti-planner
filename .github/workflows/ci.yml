@@ -81,7 +81,7 @@ jobs:
             -v "$PWD/tests/data/data_sources:/data_sources:ro" -e DATA_SOURCES_DIR=/data_sources \
             -e DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/planner_e2e \
             -e PASSWORD_HASH="$hash" -e SESSION_KEY=e2e -e AI_PROVIDER=fake -e AI_ALLOW_FAKE=true \
-            -e STORE_FAKE=true meal-planner
+            -e STORE_FAKE=true -e JEV_FAKE=true meal-planner
           curl --fail --silent --show-error --retry 10 --retry-delay 2 --retry-all-errors \
             http://localhost:8080/api/health
       - uses: actions/setup-node@v4
@@ -154,11 +154,20 @@ jobs:
           # hidden in this job's log, as a variable it is printed there.
           MATHEM_CONTACT: ${{ secrets.MATHEM_CONTACT || vars.MATHEM_CONTACT }}
           STORE_FAKE: ${{ vars.STORE_FAKE }}
+          # Labels with Jev (docs/deploy.md, step 5d), as for recipe import: the
+          # key only when JEV_ENABLED is true, the settings only when they are set.
+          JEV_ENABLED: ${{ vars.JEV_ENABLED }}
+          JEV_MODEL: ${{ vars.JEV_MODEL }}
+          JEV_DAILY_LIMIT: ${{ vars.JEV_DAILY_LIMIT }}
+          JEV_FAKE: ${{ vars.JEV_FAKE }}
         run: |
           set -euo pipefail
           secrets="DATABASE_URL=database-url:latest,SESSION_KEY=session-key:latest,PASSWORD_HASH=password-hash:latest"
           if [ "$AI_ENABLED" = "true" ]; then
             secrets="$secrets,AI_API_KEY=ai-api-key:latest"
+          fi
+          if [ "$JEV_ENABLED" = "true" ]; then
+            secrets="$secrets,JEV_API_KEY=jev-api-key:latest"
           fi
           if [ "$AI_PROVIDER" = "fake" ]; then
             echo "AI_PROVIDER=fake is for tests and must not be deployed" >&2
@@ -168,15 +177,19 @@ jobs:
             echo "STORE_FAKE is for tests: its products are invented. It must not be deployed" >&2
             exit 1
           fi
+          if [ -n "$JEV_FAKE" ]; then
+            echo "JEV_FAKE is for tests: its answers are invented. It must not be deployed" >&2
+            exit 1
+          fi
           # Only these plain variables are touched: those that are set are
           # updated, the others removed (removing one that is absent is fine),
           # so other variables set by hand in the console are never wiped.
-          # STORE_FAKE is always among the removed. The values are kept apart
-          # by $sep (gcloud topic escaping), as a contact may have a comma.
+          # STORE_FAKE and JEV_FAKE are always among the removed. The values are
+          # kept apart by $sep (gcloud topic escaping), as a contact may have a comma.
           sep="|~|"
           update=""
           remove=""
-          for name in AI_PROVIDER AI_MODEL AI_DAILY_LIMIT MATHEM_CONTACT STORE_FAKE; do
+          for name in AI_PROVIDER AI_MODEL AI_DAILY_LIMIT MATHEM_CONTACT STORE_FAKE JEV_MODEL JEV_DAILY_LIMIT JEV_FAKE; do
             value="${!name}"
             # One that ends in the separator's start would split too early.
             if [[ "$value|~" == *"$sep"* ]]; then

@@ -1,8 +1,11 @@
 # Food Labels: Custom Questions Answered by Jev
 
-**Status:** Approved by the user on 2026-12-30. What the user decided is
-under "Decided with the user"; everything marked *(call)* was filled in while
-writing and can be changed in the review.
+**Status:** Built (2027-01-01), by the plan in
+[`2026-12-30-food-labels.md`](../plans/2026-12-30-food-labels.md), with the
+differences listed under "Built differently" at the end. Approved by the user on
+2026-12-30. What the user decided is under "Decided with the user"; everything marked
+*(call)* was filled in while writing. The real Jev has been asked only in the trial and
+its checks: a run over the whole list hasn't been tried yet.
 
 **Path:** Architectural (new tables, a new outside service, new screens, a
 change to Add from data source).
@@ -110,8 +113,40 @@ API description:
 - *Speed and rate limits.*
 - *Price.* Listed by third parties as $0.042 per million input tokens. At an
   assumed 150–300 tokens a food, a run over the whole list costs about 2–3 US cents.
+  (Measured since: more, see below.)
 
-The first build step settles these with a real key before any screen is built.
+The first build step settles these with a real key before any screen is built: see
+"Trial results".
+
+### Trial results
+
+Run on 2027-01-01 with jev-1.14.0 on 60 foods whose right answers the user had
+confirmed (suggested by Claude, accepted unchanged). Full report:
+[`scripts/jev_trial/report.md`](../../../scripts/jev_trial/report.md).
+
+| Question | Language | Right | At least 80 % certain | Right among those |
+|---|---|---|---|---|
+| Spice | English | 60 of 60 | 56 | 56 |
+| Spice | Swedish | 60 of 60 | 56 | 56 |
+| Kind, four options | English | 47 of 60 | 39 | 32 |
+| Kind, four options | Swedish | 45 of 60 | 37 | 33 |
+
+- **Short Swedish names are no obstacle,** and neither question language is clearly
+  better: 2 foods of 60 is within chance.
+- **Filtering on "at least 80 % base ingredient"** showed 15 of the 17 base
+  ingredients with the English question and all 17 with the Swedish one, each with one
+  wrong food (Våffelmix).
+- **Dish component and complete dish get mixed up, one way only.** 9 (English) and 10
+  (Swedish) of the 24 components were called dishes, some at 98 % (Köttfärslimpa), and
+  no dish was called a component. Counted as one kind, "prepared food", 58 and 57 of
+  60 foods are right. The line between the two depends on the label's wording.
+- **Certainty is a fair guide, not a guarantee.** At 80 % or more, 82 % and 89 % of the kinds
+  were right, but the component mistakes include very certain ones.
+- **Speed:** 0.11 s a request, also with 8 at a time, and no rate limit met in 240
+  requests. `BATCH` in the plan stays at 40.
+- **Cost:** 315–437 tokens a food, so 3–5 US cents for a label on the whole list, at
+  the third-party price.
+- **The client's request format works live,** for all three types.
 
 ## Labels
 
@@ -123,14 +158,16 @@ Name        Kind of food
 Question    What kind of food is this?
 Answer      Pick one
 
-Options     Base ingredient   raw or barely processed
-            Complete dish     ready to eat as a meal
-            Other             anything else
+Options     Base ingredient   raw or barely processed, used for cooking
+            Dish component    prepared, and usually combined with other things to make a meal, such as boiled rice
+            Complete dish     a meal on its own
+            Neither           none of these, such as sweets, snacks or drinks
 
 [x] Also add as a tag, at [80] % or more
             Base ingredient → tag: (none)
+            Dish component  → tag: (none)
             Complete dish   → tag: Complete dish
-            Other           → tag: (none)
+            Neither         → tag: (none)
 
 2 592 of 2 606 answered · 3 corrected by you
 14 foods not answered yet            [Run on 14 foods]
@@ -179,7 +216,7 @@ user types. The word matters: a random 20 will rarely contain a single spice.
 - One label run goes at a time. It may go on beside a Mathem run, as they share nothing.
 - The run continues while the user is on other pages, and shows its progress.
 - **Daily limit:** counted in requests to Jev, trials included; 20 000 by default,
-  which at the assumed size costs under $0.30.
+  which at the size measured costs about $0.30.
 - Jev gets only what is in the public food list and the text of the label. Nothing
   about the user is sent.
 
@@ -272,3 +309,29 @@ Table and module names, API shapes, batch size and number of simultaneous reques
 exact wording (English and Swedish), layout within the app's existing style, and
 whether to use TypeSafe's SDK or the app's own HTTP code. New server settings are
 documented in `docs/deploy.md`.
+
+## Built differently
+
+Where the app differs from the text above, or settles what it left open:
+
+- **Confidence** can be filtered and sorted on for score labels only, as the table under
+  "Add from data source" says. For pick one it is shown, but not offered as a number.
+- **A call gives up after 100 seconds.** A run is a row of calls of at most 40 foods each,
+  and none waits longer than that for Jev. Foods without an answer by then stay due.
+- **A corrected label shows "Base ingredient · yours"** without the 100 % and 0 %, which
+  still count in filters and sorting. Under it, marked "Jev's answer", are Jev's own
+  numbers, and whether they are outdated, or that Jev has no answer.
+- **Tags are picked with one select for each option,** with "New tag…" in it, and not
+  with the tag picker used elsewhere, which is for several tags at once.
+- **"+ Filter on a label"** adds a filter on the first label not yet filtered on. The label and
+  the number are then changed in one select. On a phone the button reads "+ Filter".
+- **Foods that Jev never answers fittingly** can end a run with a message instead of
+  normally: when 5 or more foods are asked in a call and no answer fits, the run stops and
+  says so, as the label's wording may be the cause.
+- **An edit during a run** can cost a batch: if an option is removed, or a score's levels
+  change, the answers on their way are dropped and those foods asked again.
+- **Nothing tells of a run's end on other pages.** The label's page, and the list of labels,
+  show it.
+- **A trial's answers go** when a new label is saved for the first time, as its own page
+  opens then.
+- **The app's texts are in English only,** as the rest of the app is.

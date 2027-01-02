@@ -4,8 +4,10 @@ from datetime import UTC, date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
+    JSON,
     CheckConstraint,
     Column,
+    Float,
     ForeignKey,
     ForeignKeyConstraint,
     Index,
@@ -62,6 +64,9 @@ EXACT_NUMBER = Numeric(VALUE_DIGITS, VALUE_DECIMALS)
 # can cancel it).
 CONTRIBUTION = Numeric(30, VALUE_DECIMALS)
 ORIGIN_LENGTH = 7  # "generic" or "missing"
+LABEL_KIND_LENGTH = 6  # "yes_no", "choice" or "score"
+OPTION_NAME_LENGTH = 200  # a label's option, or a score's level text
+JEV_MODEL_LENGTH = 100
 
 
 def now() -> datetime:
@@ -770,6 +775,82 @@ class AICallCount(Base):
     calls: Mapped[int]
 
 
+class JevCallCount(Base):
+    """Requests to Jev made on one UTC day, for their own daily limit."""
+
+    __tablename__ = "jev_calls"
+
+    day: Mapped[date] = mapped_column(primary_key=True)
+    calls: Mapped[int]
+
+
+class Label(Base):
+    """A question Jev answers for every food of a data source (food labels
+    spec). `kind` is "yes_no", "choice" or "score". With `add_tag` a food gets
+    an option's tag at `tag_cutoff` percent or more. `wording` goes up when the
+    question or an option changes, which makes the answers given before outdated."""
+
+    __tablename__ = "labels"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(NAME_LENGTH), unique=True)
+    kind: Mapped[str] = mapped_column(String(LABEL_KIND_LENGTH))
+    question: Mapped[str] = mapped_column(Text)
+    add_tag: Mapped[bool] = mapped_column(default=False)
+    tag_cutoff: Mapped[int] = mapped_column(default=80)
+    wording: Mapped[int] = mapped_column(default=1)
+    options: Mapped[list["LabelOption"]] = relationship(
+        cascade="all, delete-orphan", passive_deletes=True, order_by="LabelOption.position"
+    )
+
+
+class LabelOption(Base):
+    """A possible answer to a label's question: for yes/no always "No" at
+    position 0 and "Yes" at 1; for a score its levels, from the lowest."""
+
+    __tablename__ = "label_options"
+    # The ids are keys in `LabelAnswer.probabilities`, so one is never reused.
+    __table_args__ = {"sqlite_autoincrement": True}
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    label_id: Mapped[int] = mapped_column(ForeignKey("labels.id", ondelete="CASCADE"))
+    position: Mapped[int]
+    name: Mapped[str] = mapped_column(String(OPTION_NAME_LENGTH))
+    description: Mapped[str | None] = mapped_column(Text)
+    tag_id: Mapped[int | None] = mapped_column(ForeignKey("tags.id", ondelete="SET NULL"))
+    tag: Mapped[Tag | None] = relationship()
+
+
+class LabelAnswer(Base):
+    """What Jev said about one food for one label. `wording` is the label's at
+    the time and `asked` what Jev was told about the food, as
+    `label_answers.asked_text` writes it: the answer is outdated when either
+    differs from now. `probabilities` is by option id, as text."""
+
+    __tablename__ = "label_answers"
+
+    label_id: Mapped[int] = mapped_column(ForeignKey("labels.id", ondelete="CASCADE"), primary_key=True)
+    food_id: Mapped[int] = mapped_column(ForeignKey("source_foods.id", ondelete="CASCADE"), primary_key=True)
+    wording: Mapped[int]
+    asked: Mapped[str] = mapped_column(Text)
+    probabilities: Mapped[dict[str, float]] = mapped_column(JSON)
+    score: Mapped[float | None] = mapped_column(Float)  # score only
+    confidence: Mapped[float | None] = mapped_column(Float)  # choice and score only
+    model: Mapped[str] = mapped_column(String(JEV_MODEL_LENGTH))
+    answered_at: Mapped[datetime]
+
+
+class LabelCorrection(Base):
+    """The user's own answer for one food, which wins over Jev's."""
+
+    __tablename__ = "label_corrections"
+
+    label_id: Mapped[int] = mapped_column(ForeignKey("labels.id", ondelete="CASCADE"), primary_key=True)
+    food_id: Mapped[int] = mapped_column(ForeignKey("source_foods.id", ondelete="CASCADE"), primary_key=True)
+    option_id: Mapped[int] = mapped_column(ForeignKey("label_options.id", ondelete="CASCADE"))
+    corrected_at: Mapped[datetime]
+
+
 __all__ = [
     "AICallCount",
     "Attribute",
@@ -779,6 +860,11 @@ __all__ = [
     "Ingredient",
     "IngredientConversion",
     "IngredientValue",
+    "JevCallCount",
+    "Label",
+    "LabelAnswer",
+    "LabelCorrection",
+    "LabelOption",
     "Plan",
     "PlanDayMinimum",
     "PlanMeal",

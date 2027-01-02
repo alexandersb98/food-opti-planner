@@ -70,6 +70,45 @@ def test_the_key_is_not_in_the_repr():
     assert "sekrit" not in repr(Settings(ai_api_key="sekrit"))
 
 
+def test_the_jev_settings_default(monkeypatch):
+    for name in ("JEV_API_KEY", "JEV_MODEL", "JEV_DAILY_LIMIT", "JEV_FAKE"):
+        monkeypatch.delenv(name, raising=False)
+    settings = Settings.from_env()
+    assert (settings.jev_api_key, settings.jev_model, settings.jev_daily_limit, settings.jev_fake) == (
+        "",
+        "jev-latest",
+        20_000,
+        False,
+    )
+
+
+def test_the_jev_settings_are_read_from_the_environment(monkeypatch):
+    monkeypatch.setenv("JEV_API_KEY", " sekrit\n")
+    monkeypatch.setenv("JEV_MODEL", "jev-1.14.0")
+    monkeypatch.setenv("JEV_DAILY_LIMIT", "0")
+    monkeypatch.setenv("JEV_FAKE", "true")
+    settings = Settings.from_env()
+    assert (settings.jev_api_key, settings.jev_model, settings.jev_daily_limit, settings.jev_fake) == (
+        "sekrit",
+        "jev-1.14.0",
+        0,
+        True,
+    )
+    monkeypatch.setenv("JEV_FAKE", "1")
+    assert Settings.from_env().jev_fake is False
+
+
+@pytest.mark.parametrize("value", ["abc", "-1", "1.5"])
+def test_a_bad_jev_daily_limit_stops_the_app(monkeypatch, value):
+    monkeypatch.setenv("JEV_DAILY_LIMIT", value)
+    with pytest.raises(ValueError, match="JEV_DAILY_LIMIT must be a whole number, 0 or more"):
+        Settings.from_env()
+
+
+def test_the_jev_key_is_not_in_the_repr():
+    assert "sekrit" not in repr(Settings(jev_api_key="sekrit"))
+
+
 def test_an_unknown_provider_stops_the_app(make_settings):
     with pytest.raises(ValueError, match="anthropic.*fake"):
         create_app(make_settings(ai_provider="nonsense"))

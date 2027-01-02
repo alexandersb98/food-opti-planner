@@ -142,7 +142,7 @@ python scripts/try_jev.py pick            # writes foods.csv; refuses to overwri
 python scripts/try_jev.py run --out report.md [--price 0.042]   # key from JEV_API_KEY
 ```
 
-`foods.csv` has `key,name,groups,spice,kind`. The user fills `spice` with `yes`/`no` and `kind` with `base`/`dish`/`other`.
+`foods.csv` has `key,name,groups,spice,kind`. The user fills `spice` with `yes`/`no` and `kind` with `base`/`component`/`dish`/`neither`.
 
 `pick_foods` takes 60, the same every time (`random.Random(1)`): all 8 of "Kryddor", 4 of "Salt", 6 each of "Köttprodukter kötträtter", "Potatisprodukter potatisrätter", "Grönsaks- rotfrukts- baljväxträtter o produkter" and "Fisk o skaldjursprodukter o rätter", and 24 from the other groups.
 
@@ -153,8 +153,9 @@ The questions, each asked in English and in Swedish, 240 requests in all:
 | Spice | Is this food a spice, a herb or a spice mix used for seasoning? | Är detta livsmedel en krydda, en ört eller en kryddblandning? |
 | Kind | What kind of food is this? | Vilken sorts livsmedel är detta? |
 | base | Base ingredient: raw or barely processed, used for cooking | Basråvara: rå eller lite bearbetad, används i matlagning |
-| dish | Complete dish: ready to eat as a meal | Färdig rätt: kan ätas som en måltid |
-| other | Other: anything else, such as bread, sweets or drinks | Annat: allt annat, som bröd, godis eller dryck |
+| component | Dish component: prepared, and usually combined with other things to make a meal, such as boiled rice | Del av en rätt: tillagad, och kombineras oftast med annat till en måltid, som kokt ris |
+| dish | Complete dish: a meal on its own | Färdig rätt: en måltid för sig |
+| neither | Neither: none of these, such as sweets, snacks or drinks | Inget av dessa: inget av ovanstående, som godis, snacks eller dryck |
 
 - [ ] **Step 1: Write the failing tests:** `test_pick_is_stable_and_has_the_spices` (on the committed data file: 60 unique foods, the 8 spices among them, twice the same); `test_pick_never_overwrites_marks`; `test_run_refuses_unmarked_foods` (names the first unmarked one); `test_report_numbers` on hand-made answers: correct per question and language, correct per certainty band (50–59, 60–69, 70–79, 80–89, 90–100), the share at 80 % or more and how many of those are right, every wrong answer listed with its number, seconds per request alone and 8 at a time, tokens per food, and the cost of 2 606 foods at `--price`.
 - [ ] **Step 2:** `python -m pytest tests/scripts/test_try_jev.py -q`. Expected: FAIL.

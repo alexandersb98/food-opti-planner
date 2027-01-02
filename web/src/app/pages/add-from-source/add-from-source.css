@@ -6,7 +6,8 @@
 .afs-quiet { font-family: var(--serif); font-style: italic; color: var(--muted); padding: var(--s3) 0; }
 
 /* ---------- search and results ---------- */
-.afs-results { display: grid; gap: var(--s2); }
+/* the columns may be narrower than a long select */
+.afs-results { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s2); }
 .afs-results[hidden] { display: none; }
 .afs-results > .field { margin-bottom: var(--s3); }
 .afs-search { position: relative; }
@@ -21,6 +22,46 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* reached by focus when the food left is no longer listed, never by Tab */
+.afs-count:focus { outline: none; }
+
+/* the filters and sorting by labels: two short lines a filter on a phone, so
+   that the foods keep most of the screen, and one on a desktop */
+.afs-by-label { display: grid; grid-template-columns: minmax(0, 1fr); font-family: var(--sans); font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--muted); }
+.afs-filter {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--s3);
+  padding-bottom: var(--s1); border-bottom: 1px dotted var(--rule);
+}
+.afs-filter-number, .afs-sort { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s2); min-width: 0; }
+.afs-filter-number > label { overflow-wrap: anywhere; }
+.afs-filter .select { max-width: 100%; }
+.afs-filter-bounds { grid-column: 1; grid-row: 2; display: flex; flex-wrap: wrap; gap: 0 var(--s4); }
+.afs-bound { display: inline-flex; align-items: center; gap: var(--s1); }
+.afs-bound > input { width: 3.25rem; text-align: right; font-family: var(--serif); color: var(--ink); }
+.afs-bound > [aria-invalid="true"] { border-bottom-color: var(--accent); box-shadow: inset 0 -1px 0 var(--accent); }
+.afs-filter-remove { grid-column: 2; grid-row: 1; margin-right: -12px; font-family: var(--serif); font-size: 26px; }
+.afs-filter > :is(.field-hint, .field-error) { grid-column: 1 / -1; padding: var(--s1) 0; }
+.afs-by-label-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--s4); }
+.afs-by-label-foot > .btn-text { flex: none; }
+.afs-sort { flex-wrap: nowrap; white-space: nowrap; }
+.afs-sort .select { min-width: 0; }
+.afs-sort select { font-size: 15px; }
+/* a phone shows "+ Filter", to leave room for what the foods are sorted by */
+@media (max-width: 559.98px) {
+  .afs-add-on { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@media (min-width: 560px) {
+  .afs-filter { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .afs-filter-bounds { grid-column: 2; grid-row: 1; }
+  .afs-filter-remove { grid-column: 3; }
+}
+.afs-outdated, .afs-label-old {
+  font-family: var(--serif); font-style: italic; font-size: 15px; line-height: var(--lh-sm); color: var(--muted);
+}
+.afs-none-pass { padding: var(--s3) 0; font-family: var(--serif); font-size: 17px; line-height: 24px; overflow-wrap: anywhere; }
+.afs-none-pass > p { font-style: italic; color: var(--muted); }
+.afs-none-pass > ul { margin: var(--s2) 0 var(--s4); padding-left: 1.2em; font-variant-numeric: lining-nums; }
+
 /* the foods: D2's picker list, each with its source groups under it */
 .afs-foods { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--rule-strong); }
 .afs-foods[aria-busy="true"] { opacity: .6; transition: opacity .15s .2s; }
@@ -34,6 +75,11 @@
 .afs-food:focus-visible { outline-offset: -2px; }
 .afs-food-name { font-family: var(--serif); font-size: 19px; line-height: 24px; font-variation-settings: "opsz" 24; overflow-wrap: anywhere; }
 .afs-food-groups { font-family: var(--sans); font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--muted); overflow-wrap: anywhere; }
+.afs-food-numbers {
+  display: flex; flex-wrap: wrap; gap: 0 var(--s4);
+  font-family: var(--sans); font-size: var(--fs-sm); line-height: var(--lh-sm); font-weight: 600; color: var(--ink-2);
+  font-variant-numeric: lining-nums tabular-nums; overflow-wrap: anywhere;
+}
 @media (hover: hover) {
   .afs-food:hover .afs-food-name { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; text-decoration-color: var(--accent); }
 }
@@ -71,6 +117,30 @@
 .afs-value dd { margin: 0; font-family: var(--serif); font-size: 17px; line-height: 24px; font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; }
 .afs-skipped { margin-top: var(--s2); font-family: var(--serif); font-style: italic; font-size: 15px; line-height: var(--lh-sm); color: var(--muted); }
 
+/* the labels: each a ruled entry, its name over the number that says most */
+.afs-labels { display: grid; grid-template-columns: minmax(0, 1fr); border-top: 1px solid var(--rule); }
+.afs-label { min-width: 0; padding: var(--s3) 0 var(--s1); border-bottom: 1px solid var(--rule); overflow-wrap: anywhere; }
+.afs-label-name { font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--muted); }
+.afs-label-top { font-family: var(--serif); font-size: 19px; line-height: 28px; font-variant-numeric: lining-nums; }
+.afs-label-top b { font-weight: 600; }
+.afs-label-none { padding: 0; }
+.afs-label-jevs { margin-top: var(--s2); }
+.afs-label-rest {
+  display: flex; flex-wrap: wrap; gap: 0 var(--s4); margin: 0; padding: 0; list-style: none;
+  font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--ink-2);
+}
+.afs-levels { margin: 0; font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--ink-2); }
+.afs-levels > div { display: flex; justify-content: space-between; gap: var(--s4); padding: 2px 0; }
+.afs-levels dt { min-width: 0; }
+.afs-levels dd { margin: 0; white-space: nowrap; }
+.afs-label-old { margin-top: var(--s1); }
+.afs-levels + .afs-label-rest { margin-top: var(--s1); }
+.afs-label-answer { display: flex; align-items: center; justify-content: space-between; gap: 0 var(--s4); min-height: var(--touch); }
+.afs-label-answer > .field { flex: 1 1 0; grid-template-columns: minmax(0, 1fr); }
+.afs-label-choice { display: flex; align-items: center; gap: var(--s2); white-space: nowrap; font-size: var(--fs-sm); color: var(--muted); }
+.afs-label-choice .select { min-width: 0; }
+.afs-label-choice select[aria-disabled="true"] { opacity: .55; cursor: progress; }
+
 /* an earlier ingredient from the same food: a pencilled margin note */
 .afs-note {
   padding: var(--s2) var(--s3); border-left: 3px solid var(--accent);
@@ -84,3 +154,5 @@
 .afs-form > .sheet-actions { margin-top: 0; }
 /* Add while its answer is awaited (a second press sends nothing) */
 .afs-form .btn[aria-busy="true"] { opacity: .7; cursor: progress; }
+/* and while the food is older than a correction */
+.afs-form .btn[aria-disabled="true"]:not([aria-busy="true"]) { opacity: .55; cursor: not-allowed; }

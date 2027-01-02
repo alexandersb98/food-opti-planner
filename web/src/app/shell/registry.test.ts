@@ -31,7 +31,7 @@ test('a Contents page belongs to itself', () => {
 
 test('a detail route belongs to the page that lists it', () => {
   const parents = Object.fromEntries(
-    ['/plans/3', '/recipes/new', '/recipes/import', '/recipes/12', '/ingredients/new', '/ingredients/7', '/settings/data-sources/livsmedelsverket', '/plan', '/plan/schedule', '/plan/goals', '/plan/filters', '/plan/time', '/plan/review', '/plan/recipes'].map(
+    ['/plans/3', '/recipes/new', '/recipes/import', '/recipes/12', '/ingredients/new', '/ingredients/7', '/settings/data-sources/livsmedelsverket', '/settings/labels', '/settings/labels/new', '/settings/labels/3', '/settings/labels/3/corrections', '/plan', '/plan/schedule', '/plan/goals', '/plan/filters', '/plan/time', '/plan/review', '/plan/recipes'].map(
       (path) => [path, pageFor(path)?.id],
     ),
   )
@@ -43,6 +43,10 @@ test('a detail route belongs to the page that lists it', () => {
     '/ingredients/new': 'ingredients',
     '/ingredients/7': 'ingredients',
     '/settings/data-sources/livsmedelsverket': 'settings',
+    '/settings/labels': 'settings',
+    '/settings/labels/new': 'settings',
+    '/settings/labels/3': 'settings',
+    '/settings/labels/3/corrections': 'settings',
     '/plan': 'plan',
     '/plan/schedule': 'plan',
     '/plan/goals': 'plan',

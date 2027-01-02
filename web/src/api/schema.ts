@@ -144,8 +144,9 @@ export interface paths {
         /**
          * Search Foods
          * @description The source's foods (not withdrawn) whose name contains `search`, ignoring
-         *     case, 20 at a time: names starting with it first, then by name. Matched in
-         *     Python on the case-folded name, as SQLite's lower() knows only ASCII.
+         *     case, 20 at a time: names starting with it first, then by name, unless
+         *     `sort` says otherwise. Matched in Python on the case-folded name, as
+         *     SQLite's lower() knows only ASCII.
          */
         get: operations["search_foods_api_data_sources__key__foods_get"];
         put?: never;
@@ -219,10 +220,10 @@ export interface paths {
         put?: never;
         /**
          * Create From Source
-         * @description Make an ingredient from a source food: its name and chosen source tags
-         *     are the user's, the unit, basis and values come from the food as the
-         *     mapping and preferences stand now. It stays linked to the food, and each
-         *     value remembers the source's number.
+         * @description Make an ingredient from a source food: its name and the tags chosen among
+         *     the food's own and its labels' are the user's, the unit, basis and values
+         *     come from the food as the mapping and preferences stand now. It stays linked
+         *     to the food, and each value remembers the source's number.
          */
         post: operations["create_from_source_api_ingredients_from_source_post"];
         delete?: never;
@@ -502,6 +503,130 @@ export interface paths {
          *     row goes. An unlinked ingredient is answered as it is.
          */
         post: operations["unlink_ingredient_api_ingredients__ingredient_id__unlink_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Labels */
+        get: operations["list_labels_api_labels_get"];
+        put?: never;
+        /** Create Label */
+        post: operations["create_label_api_labels_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labels/try": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Try Label
+         * @description Ask Jev about 20 foods at random, or about up to 20 whose name contains
+         *     the word. Stores nothing.
+         */
+        post: operations["try_label_api_labels_try_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labels/{label_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Label */
+        get: operations["get_label_api_labels__label_id__get"];
+        /** Update Label */
+        put: operations["update_label_api_labels__label_id__put"];
+        post?: never;
+        /** Delete Label */
+        delete: operations["delete_label_api_labels__label_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labels/{label_id}/corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Corrections
+         * @description The label's corrections by food name, those of withdrawn foods too, as
+         *     an edit counts them.
+         */
+        get: operations["list_corrections_api_labels__label_id__corrections_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labels/{label_id}/corrections/{food_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Correct Food
+         * @description Store the user's own answer for the food, over an earlier one.
+         */
+        put: operations["correct_food_api_labels__label_id__corrections__food_id__put"];
+        post?: never;
+        /**
+         * Undo Correction
+         * @description Give Jev's answer, if any, back. Without a correction nothing happens.
+         */
+        delete: operations["undo_correction_api_labels__label_id__corrections__food_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labels/{label_id}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run Label
+         * @description Ask Jev about up to 40 foods that are due, and store the answers.
+         *     Corrections stay.
+         */
+        post: operations["run_label_api_labels__label_id__run_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1154,6 +1279,22 @@ export interface components {
             /** Name */
             name: string | null;
         };
+        /**
+         * ClearsAnswers
+         * @description The score's levels are others, or in another order, so all the label's
+         *     answers and corrections would go: this many of each.
+         */
+        ClearsAnswers: {
+            /** Answers */
+            answers: number;
+            /** Corrections */
+            corrections: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "clears_answers";
+        };
         /** ColumnMapping */
         ColumnMapping: {
             /** Attribute Id */
@@ -1181,6 +1322,22 @@ export interface components {
             factor: number | string;
             /** Unit */
             unit: string;
+        };
+        /** Correction */
+        Correction: {
+            /** Food Id */
+            food_id: number;
+            /** Food Name */
+            food_name: string;
+            /** Option Id */
+            option_id: number;
+            /** Option Name */
+            option_name: string;
+        };
+        /** CorrectionFields */
+        CorrectionFields: {
+            /** Option Id */
+            option_id: number;
         };
         /** Counts */
         Counts: {
@@ -1258,6 +1415,23 @@ export interface components {
             /** Version */
             version: string;
         };
+        /**
+         * DropsCorrections
+         * @description The option would be removed, and the corrections to it with it.
+         */
+        DropsCorrections: {
+            /** Corrections */
+            corrections: number;
+            /** Name */
+            name: string;
+            /** Option Id */
+            option_id: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "drops_corrections";
+        };
         /** ExistingIngredient */
         ExistingIngredient: {
             /** Id */
@@ -1303,6 +1477,20 @@ export interface components {
              */
             skip: number[];
         };
+        /**
+         * FoodNumber
+         * @description One of a label's numbers for a food, as the filters compare it.
+         */
+        FoodNumber: {
+            /** Corrected */
+            corrected: boolean;
+            /** Label Id */
+            label_id: number;
+            /** Number */
+            number: number | ("score" | "confidence");
+            /** Value */
+            value: number;
+        };
         /** FoodPage */
         FoodPage: {
             /** Foods */
@@ -1313,6 +1501,8 @@ export interface components {
             offset: number;
             /** Total */
             total: number;
+            /** Unanswered */
+            unanswered: components["schemas"]["Unanswered"][];
         };
         /**
          * FoodPreview
@@ -1327,6 +1517,10 @@ export interface components {
             groups: components["schemas"]["PreviewGroup"][];
             /** Id */
             id: number;
+            /** Label Tags */
+            label_tags: components["schemas"]["PreviewLabelTag"][];
+            /** Labels */
+            labels: components["schemas"]["PreviewLabel"][];
             /** Name */
             name: string;
             /** Skipped */
@@ -1349,6 +1543,8 @@ export interface components {
             id: number;
             /** Name */
             name: string;
+            /** Numbers */
+            numbers: components["schemas"]["FoodNumber"][];
         };
         /** FoundProducts */
         FoundProducts: {
@@ -1471,6 +1667,10 @@ export interface components {
             ai_configured: boolean;
             /** Database */
             database: boolean;
+            /** Jev Configured */
+            jev_configured: boolean;
+            /** Jev Fake */
+            jev_fake: boolean;
             /** Store Configured */
             store_configured: boolean;
         };
@@ -1669,6 +1869,148 @@ export interface components {
         Ingredients: {
             /** Ingredient Ids */
             ingredient_ids: number[];
+        };
+        /** Label */
+        Label: {
+            /** Add Tag */
+            add_tag: boolean;
+            /** Answered */
+            answered: number;
+            /** Corrected */
+            corrected: number;
+            /** Due */
+            due: number;
+            /** Food Count */
+            food_count: number;
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "yes_no" | "choice" | "score";
+            /** Name */
+            name: string;
+            /** Options */
+            options: components["schemas"]["LabelOption"][];
+            /** Outdated */
+            outdated: number;
+            /** Question */
+            question: string;
+            /** Tag Cutoff */
+            tag_cutoff: number;
+        };
+        /** LabelFields */
+        LabelFields: {
+            /**
+             * Add Tag
+             * @default false
+             */
+            add_tag: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "yes_no" | "choice" | "score";
+            /** Name */
+            name: string;
+            /** Options */
+            options: components["schemas"]["LabelOptionFields"][];
+            /** Question */
+            question: string;
+            /**
+             * Tag Cutoff
+             * @default 80
+             */
+            tag_cutoff: number;
+        };
+        /** LabelOption */
+        LabelOption: {
+            /** Description */
+            description: string | null;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Tag Id */
+            tag_id: number | null;
+        };
+        /**
+         * LabelOptionFields
+         * @description A possible answer; for a score a level, whose text is the name.
+         */
+        LabelOptionFields: {
+            /** Description */
+            description?: string | null;
+            /** Id */
+            id?: number | null;
+            /** Name */
+            name: string;
+            /** Tag Id */
+            tag_id?: number | null;
+        };
+        /**
+         * LabelQuestions
+         * @description The 409 body when a change would lose answers or corrections.
+         */
+        LabelQuestions: {
+            /** Questions */
+            questions: (components["schemas"]["ClearsAnswers"] | components["schemas"]["DropsCorrections"])[];
+        };
+        /**
+         * LabelRan
+         * @description What one call did. The run is over when nothing remains, or when
+         *     `stopped` says why it must end; what was done is kept.
+         */
+        LabelRan: {
+            /** Before */
+            before: string | null;
+            /** Done */
+            done: number;
+            /** Failed */
+            failed: number[];
+            /** Remaining */
+            remaining: number;
+            /** Stopped */
+            stopped: ("daily_limit" | "key_refused" | "unreachable" | "question_refused" | "bad_answers") | null;
+        };
+        /** LabelTried */
+        LabelTried: {
+            /** Failed */
+            failed: number;
+            /** Foods */
+            foods: components["schemas"]["TriedFood"][];
+            /** Stopped */
+            stopped: ("daily_limit" | "key_refused" | "unreachable" | "question_refused" | "bad_answers") | null;
+        };
+        /** LabelUpdate */
+        LabelUpdate: {
+            /**
+             * Add Tag
+             * @default false
+             */
+            add_tag: boolean;
+            /**
+             * Confirm
+             * @default false
+             */
+            confirm: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "yes_no" | "choice" | "score";
+            /** Name */
+            name: string;
+            /** Options */
+            options: components["schemas"]["LabelOptionFields"][];
+            /** Question */
+            question: string;
+            /**
+             * Tag Cutoff
+             * @default 80
+             */
+            tag_cutoff: number;
         };
         /** Login */
         Login: {
@@ -1894,6 +2236,62 @@ export interface components {
             name: string;
             /** Tag Id */
             tag_id: number;
+        };
+        /**
+         * PreviewLabel
+         * @description A label's numbers in force for the food, as shown: whole percents, and
+         *     the score to one decimal.
+         */
+        PreviewLabel: {
+            /** Confidence */
+            confidence: number | null;
+            /** Corrected Option Id */
+            corrected_option_id: number | null;
+            from_jev: components["schemas"]["PreviewNumbers"] | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "yes_no" | "choice" | "score";
+            /** Label Id */
+            label_id: number;
+            /** Name */
+            name: string;
+            /** Options */
+            options: components["schemas"]["PreviewLabelOption"][];
+            /** Outdated */
+            outdated: boolean;
+            /** Score */
+            score: number | null;
+        };
+        /** PreviewLabelOption */
+        PreviewLabelOption: {
+            /** Name */
+            name: string;
+            /** Option Id */
+            option_id: number;
+            /** Percent */
+            percent: number | null;
+        };
+        /** PreviewLabelTag */
+        PreviewLabelTag: {
+            /** Name */
+            name: string;
+            /** Tag Id */
+            tag_id: number;
+        };
+        /**
+         * PreviewNumbers
+         * @description A label's numbers for the food, as shown: each option's whole percent, and
+         *     the score to one decimal.
+         */
+        PreviewNumbers: {
+            /** Confidence */
+            confidence: number | null;
+            /** Options */
+            options: components["schemas"]["PreviewLabelOption"][];
+            /** Score */
+            score: number | null;
         };
         /** PreviewSource */
         PreviewSource: {
@@ -2354,6 +2752,21 @@ export interface components {
             /** Unit */
             unit: string;
         };
+        /** RunLabel */
+        RunLabel: {
+            /**
+             * Again
+             * @default false
+             */
+            again: boolean;
+            /** Before */
+            before?: string | null;
+            /**
+             * Skip
+             * @default []
+             */
+            skip: number[];
+        };
         /** Section */
         "Section-Input": {
             /** Items */
@@ -2570,6 +2983,35 @@ export interface components {
             /** Value */
             value: string;
         };
+        /** TriedFood */
+        TriedFood: {
+            /** Confidence */
+            confidence: number | null;
+            /** Groups */
+            groups: string[];
+            /** Name */
+            name: string;
+            /** Probabilities */
+            probabilities: number[];
+            /** Score */
+            score: number | null;
+        };
+        /** TryLabel */
+        TryLabel: {
+            label: components["schemas"]["UnnamedLabel"];
+            /**
+             * Word
+             * @default
+             */
+            word: string;
+        };
+        /** Unanswered */
+        Unanswered: {
+            /** Count */
+            count: number;
+            /** Label Id */
+            label_id: number;
+        };
         /**
          * UndoAccept
          * @description Undo an Accept: one product, as it was before.
@@ -2662,6 +3104,31 @@ export interface components {
             type: "conversion_needs_decimals" | "conversion_too_large" | "conversion_rounds_to_zero" | "unit_not_for_ingredient" | "unit_not_for_source" | "unit_mismatch" | "unit_has_dependents" | "conversion_for_new_unit";
             /** Unit */
             unit?: string | null;
+        };
+        /**
+         * UnnamedLabel
+         * @description All of a label but its name.
+         */
+        UnnamedLabel: {
+            /**
+             * Add Tag
+             * @default false
+             */
+            add_tag: boolean;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "yes_no" | "choice" | "score";
+            /** Options */
+            options: components["schemas"]["LabelOptionFields"][];
+            /** Question */
+            question: string;
+            /**
+             * Tag Cutoff
+             * @default 80
+             */
+            tag_cutoff: number;
         };
         /**
          * Unpriced
@@ -3104,6 +3571,10 @@ export interface operations {
             query?: {
                 search?: string;
                 offset?: number;
+                /** @description `<label id>:<number>:<min>:<max>`, where the number is an option's id, `score` or `confidence`, and one bound may be empty. Bounds are whole percents, or a score with at most one decimal. A food must pass every filter. */
+                filter?: string[];
+                /** @description `<label id>:<number>:desc` or `:asc`. Foods without the number come last. */
+                sort?: string | null;
             };
             header?: never;
             path: {
@@ -3129,13 +3600,13 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation Error */
+            /** @description A filter or sort that can't be used */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["FieldErrors"];
                 };
             };
         };
@@ -3290,7 +3761,7 @@ export interface operations {
                     "application/json": components["schemas"]["FieldErrors"];
                 };
             };
-            /** @description An unknown or withdrawn food, a tag that is not one of the food's, or an unknown tag */
+            /** @description An unknown or withdrawn food, a tag that neither the food nor its labels give, or an unknown tag */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -4077,6 +4548,411 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_labels_api_labels_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Label"][];
+                };
+            };
+        };
+    };
+    create_label_api_labels_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelFields"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Label"];
+                };
+            };
+            /** @description The name is already in use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    try_label_api_labels_try_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TryLabel"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelTried"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Jev is off: the server has no key for it */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"];
+                };
+            };
+        };
+    };
+    get_label_api_labels__label_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                label_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Label"];
+                };
+            };
+            /** @description No such label */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_label_api_labels__label_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                label_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Label"];
+                };
+            };
+            /** @description No such label */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The name is already in use (`detail`), or the change needs answers (`questions`) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"] | components["schemas"]["LabelQuestions"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_label_api_labels__label_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                label_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such label */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_corrections_api_labels__label_id__corrections_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                label_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Correction"][];
+                };
+            };
+            /** @description No such label */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    correct_food_api_labels__label_id__corrections__food_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                label_id: number;
+                food_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorrectionFields"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such label or food */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The label has no such option */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"];
+                };
+            };
+        };
+    };
+    undo_correction_api_labels__label_id__corrections__food_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                label_id: number;
+                food_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such label or food */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_label_api_labels__label_id__run_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                label_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunLabel"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelRan"];
+                };
+            };
+            /** @description No such label */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Another label run is going on */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Jev is off: the server has no key for it */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FieldErrors"];
                 };
             };
         };

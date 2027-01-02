@@ -2,26 +2,19 @@
 per call. The browser repeats the call until nothing remains."""
 
 from datetime import UTC, datetime
-from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Request, status
-from pydantic import AfterValidator, AwareDatetime, BaseModel
+from pydantic import BaseModel
 
 from .. import product_refresh, store_run
 from ..db import DbSession
+from ..fields import UtcTime
 from .errors import FieldError, FieldErrors
 from .products import NOT_CONFIGURED, ActiveStore
 
 router = APIRouter(prefix="/products", tags=["products"])
 
 BUSY = {409: {"model": FieldErrors, "description": "Another run is searching for products or refreshing them"}}
-
-
-def _to_utc(time: datetime) -> datetime:
-    try:
-        return time.astimezone(UTC)
-    except OverflowError:
-        raise ValueError("The time is out of range") from None
 
 
 class RefreshProducts(BaseModel):
@@ -31,7 +24,7 @@ class RefreshProducts(BaseModel):
     force: bool = False
     # From the run's first answer, sent back in its later calls: only products
     # last read before it are due. Null in the first call; else `force` has no other effect.
-    cutoff: Annotated[AwareDatetime, AfterValidator(_to_utc)] | None = None
+    cutoff: UtcTime | None = None
     # The products that failed earlier in this run.
     skip: list[int] = []
 

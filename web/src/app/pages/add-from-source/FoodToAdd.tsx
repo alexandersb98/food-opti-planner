@@ -3,30 +3,53 @@ import { useNavigate } from 'react-router'
 import { api } from '../../../api/client'
 import { fieldErrors } from '../../../api/errors'
 import type { DataSourceSummary, FoodPreview, FoodSummary } from '../../../api/types'
-import { useLoad } from '../../hooks/useLoad'
+import { useLoad, type Load } from '../../hooks/useLoad'
 import { findNew } from '../../stores/productRun'
 import { useT } from '../../i18n/i18n'
 import { buttonClass } from '../../ui/button/Button'
 import { Chip, Chips } from '../../ui/chips/Chips'
 import { Field, Fieldset } from '../../ui/field/Field'
 import { LoadState } from '../../ui/loadState/LoadState'
+import { FoodLabels } from './FoodLabels'
+import type { Corrections, FoodCorrections } from './useCorrections'
 
-/** The name and tags as edited; until the first edit, the preview's. */
-interface Edits {
-  name: string
-  tagIds: ReadonlySet<number>
-}
+/** The tags a food gives: its food groups', then its labels'. */
+const tagsOf = (preview: FoodPreview) => [...preview.groups, ...preview.label_tags]
 
 /** The chosen food: the ingredient it would become, its name and tags to
- * change, what is not copied, an earlier ingredient from the same food,
- * and Add. */
-export function FoodToAdd({ source, food, onBack }: { source: DataSourceSummary; food: FoodSummary; onBack: () => void }) {
+ * change, its labels to correct, what is not copied, an earlier ingredient
+ * from the same food, and Add. */
+export function FoodToAdd({
+  source,
+  food,
+  corrections: allCorrections,
+  onBack,
+}: {
+  source: DataSourceSummary
+  food: FoodSummary
+  corrections: Corrections
+  onBack: () => void
+}) {
   const t = useT()
   const navigate = useNavigate()
-  const preview = useLoad((signal) =>
-    api.GET('/api/data-sources/{key}/foods/{food_id}', { params: { path: { key: source.key, food_id: food.id } }, signal }),
+  // Loaded again after each correction. What is shown meanwhile, or when that
+  // fails, is known by its version to be from before it.
+  const version = allCorrections.versionOf(food.id)
+  const preview = useLoad(
+    async (signal) => {
+      const { data } = await api.GET('/api/data-sources/{key}/foods/{food_id}', {
+        params: { path: { key: source.key, food_id: food.id } },
+        signal,
+      })
+      return { data: data && { food: data, version } }
+    },
+    version,
+    { group: food.id },
   )
-  const [edits, setEdits] = useState<Edits | null>(null)
+  // The name as typed; until then the preview's.
+  const [typedName, setTypedName] = useState<string | null>(null)
+  // The tags switched off. The others are on, also one a correction brings.
+  const [tagsOff, setTagsOff] = useState<ReadonlySet<number>>(() => new Set())
   const [errors, setErrors] = useState<{ name?: string; save?: string }>({})
   const [adding, setAdding] = useState(false)
   const busy = useRef(false)
@@ -39,20 +62,22 @@ export function FoodToAdd({ source, food, onBack }: { source: DataSourceSummary;
     headingRef.current?.focus()
   }, [])
 
-  const data = preview.data
-  const name = edits?.name ?? data?.suggested_name ?? ''
-  const tagIds = edits?.tagIds ?? new Set(data?.groups.map((group) => group.tag_id))
-  const edit = (change: Partial<Edits>) => setEdits({ name, tagIds, ...change })
+  const data = preview.data?.food
+  const name = typedName ?? data?.suggested_name ?? ''
+  const loadedVersion = preview.data?.version ?? 0
+  const corrections = allCorrections.of(food.id, loadedVersion)
+  // While the food is older than a correction its tags may be wrong.
+  const wait = corrections.isSaving ? 'saving' : preview.loading ? 'loading' : loadedVersion !== version ? 'old' : null
 
   const toggleTag = (tagId: number) => {
-    const next = new Set(tagIds)
+    const next = new Set(tagsOff)
     if (!next.delete(tagId)) next.add(tagId)
-    edit({ tagIds: next })
+    setTagsOff(next)
   }
 
   async function add(event: FormEvent) {
     event.preventDefault()
-    if (!data || busy.current) return
+    if (!data || busy.current || wait) return
     setErrors({})
     const typed = name.trim()
     if (!typed) {
@@ -67,7 +92,7 @@ export function FoodToAdd({ source, food, onBack }: { source: DataSourceSummary;
         body: {
           food_id: data.id,
           name: typed,
-          tag_ids: data.groups.filter((group) => tagIds.has(group.tag_id)).map((group) => group.tag_id),
+          tag_ids: tagsOf(data).flatMap((tag) => (tagsOff.has(tag.tag_id) ? [] : [tag.tag_id])),
         },
       })
       if (added) {
@@ -81,6 +106,9 @@ export function FoodToAdd({ source, food, onBack }: { source: DataSourceSummary;
         nameRef.current?.focus()
       } else if (byField.food_id === 'withdrawn') {
         preview.reload() // the preview now says so, and Add is off
+      } else if (Object.keys(byField).some((field) => field.startsWith('tag_ids'))) {
+        setErrors({ save: t('addFromSource.tagsChanged') })
+        preview.reload() // with the tags there are now
       } else {
         setErrors({ save: t('common.saveFailed') })
       }
@@ -114,11 +142,14 @@ export function FoodToAdd({ source, food, onBack }: { source: DataSourceSummary;
         <Preview
           preview={data}
           name={name}
-          tagIds={tagIds}
+          tagsOff={tagsOff}
+          corrections={corrections}
+          reload={preview}
+          wait={wait}
           errors={errors}
           adding={adding}
           nameRef={nameRef}
-          onName={(value) => edit({ name: value })}
+          onName={setTypedName}
           onToggleTag={toggleTag}
           onSubmit={add}
           onBack={onBack}
@@ -131,7 +162,10 @@ export function FoodToAdd({ source, food, onBack }: { source: DataSourceSummary;
 function Preview({
   preview,
   name,
-  tagIds,
+  tagsOff,
+  corrections,
+  reload,
+  wait,
   errors,
   adding,
   nameRef,
@@ -142,7 +176,13 @@ function Preview({
 }: {
   preview: FoodPreview
   name: string
-  tagIds: ReadonlySet<number>
+  tagsOff: ReadonlySet<number>
+  corrections: FoodCorrections
+  /** The load of the preview, which may fail when it is loaded again. */
+  reload: Pick<Load<unknown>, 'loading' | 'failed' | 'reload'>
+  /** Why it can't be added yet: a correction is being saved, the food is
+   * being loaded again, or that failed and it is older than a correction. */
+  wait: 'saving' | 'loading' | 'old' | null
   errors: { name?: string; save?: string }
   adding: boolean
   nameRef: RefObject<HTMLInputElement | null>
@@ -152,6 +192,8 @@ function Preview({
   onBack: () => void
 }) {
   const t = useT()
+  const oldId = useId()
+  const tags = tagsOf(preview)
   return (
     <form className="afs-form" onSubmit={onSubmit} noValidate>
       <Field label={t('common.name')} error={errors.name}>
@@ -189,14 +231,16 @@ function Preview({
         ) : null}
       </div>
 
+      <FoodLabels labels={preview.labels} corrections={corrections} />
+
       <Fieldset legend={t('addFromSource.tags')}>
-        {preview.groups.length === 0 ? (
+        {tags.length === 0 ? (
           <p className="afs-quiet">{t('addFromSource.noTags')}</p>
         ) : (
           <Chips>
-            {preview.groups.map((group) => (
-              <Chip key={group.tag_id} pressed={tagIds.has(group.tag_id)} onClick={() => onToggleTag(group.tag_id)}>
-                {group.name}
+            {tags.map((tag) => (
+              <Chip key={tag.tag_id} pressed={!tagsOff.has(tag.tag_id)} onClick={() => onToggleTag(tag.tag_id)}>
+                {tag.name}
               </Chip>
             ))}
           </Chips>
@@ -211,6 +255,11 @@ function Preview({
           {t('addFromSource.withdrawn')}
         </p>
       ) : null}
+      {reload.failed ? (
+        <div id={oldId}>
+          <LoadState of={reload} message={t(wait === 'old' ? 'addFromSource.reloadFailed' : 'addFromSource.loadFoodFailed')} />
+        </div>
+      ) : null}
       {errors.save ? (
         <p className="afs-alert" role="alert">
           {errors.save}
@@ -221,8 +270,15 @@ function Preview({
         <button type="button" className={buttonClass({ variant: 'ghost' })} onClick={onBack}>
           {t('addFromSource.backToResults')}
         </button>
-        <button type="submit" className={buttonClass({ variant: 'primary' })} disabled={preview.withdrawn} aria-busy={adding}>
-          {t('addFromSource.add')}
+        <button
+          type="submit"
+          className={buttonClass({ variant: 'primary' })}
+          disabled={preview.withdrawn}
+          aria-disabled={wait ? true : undefined} // not `disabled`, which would drop the focus
+          aria-busy={adding || wait === 'saving' || wait === 'loading'}
+          aria-describedby={wait === 'old' ? oldId : undefined}
+        >
+          {t(wait === 'saving' ? 'addFromSource.waitSaving' : wait === 'loading' ? 'addFromSource.waitLoading' : 'addFromSource.add')}
         </button>
       </div>
     </form>

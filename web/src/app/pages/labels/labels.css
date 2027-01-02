@@ -1,0 +1,168 @@
+/* The labels' pages: the list and the corrections are set like Settings and
+   its data sources (a cover, then ruled entries), a label like the ingredient
+   page (a bar with Save, the name written large, then parts between rules).
+   Class prefix: labels-. */
+
+.labels { padding-bottom: var(--s7); }
+.labels-back { margin: var(--s3) 0 0 -2px; text-align: left; overflow-wrap: anywhere; }
+
+/* base.css's .cover, closer under the back link */
+.cover.labels-cover { padding-top: var(--s4); }
+.cover-title.labels-title {
+  font-style: italic; font-weight: 300; font-variation-settings: "opsz" 144, "SOFT" 100; overflow-wrap: anywhere;
+}
+/* a label's name or question can be one long word */
+.labels-cover > .kicker { overflow-wrap: anywhere; }
+
+/* ---------- entries ---------- */
+.labels-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule-strong); }
+.labels-entry {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s4); align-items: center;
+  min-height: var(--touch); padding: var(--s4) 0;
+  border-bottom: 1px solid var(--rule); color: inherit; text-decoration: none;
+}
+.labels-entry:active { background: var(--press); }
+.labels-entry-text { min-width: 0; }
+.labels-entry-name { display: block; font-family: var(--serif); font-size: 21px; line-height: 28px; overflow-wrap: anywhere; }
+.labels-entry-meta {
+  display: block; font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--muted);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.labels-entry-chev { color: var(--muted); font-family: var(--serif); font-size: 22px; }
+@media (hover: hover) {
+  .labels-entry:hover .labels-entry-name { text-decoration: underline; text-underline-offset: .18em; text-decoration-thickness: 1px; }
+}
+.labels-none {
+  padding: var(--s5) 0; border-top: 1px solid var(--rule-strong); border-bottom: 1px solid var(--rule);
+  font-family: var(--serif); font-style: italic; font-size: var(--fs-lead); line-height: var(--lh-lead); color: var(--ink-2);
+}
+.labels-new { margin-top: var(--s5); }
+
+/* ---------- a label ---------- */
+/* the bar under the masthead: back to the list, and Save */
+.labels-bar {
+  position: sticky; top: calc(var(--mast) + env(safe-area-inset-top)); z-index: 10;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--s3);
+  margin: 0 calc(-1 * var(--gutter)); padding: 4px var(--gutter); min-height: 52px;
+  background: var(--paper); /* solid, as it can hold lines of text */
+  border-bottom: 1px solid var(--rule);
+}
+.labels-bar .btn { flex: none; }
+.labels-bar-line { flex: 1 0 100%; }
+.labels-bar-line:not(:empty) { padding: var(--s1) 0 var(--s2); }
+.labels-bar-line:has(.labels-stay) { display: flex; align-items: flex-start; gap: var(--s2); }
+.labels-bar-line .btn-icon { margin: -8px -12px 0 auto; font-family: var(--serif); font-size: 26px; }
+.labels-stay { font-family: var(--serif); font-size: 16px; line-height: 24px; font-variant-numeric: lining-nums; }
+/* a field focused or scrolled to stays clear of the masthead and the bar */
+.labels form :is(input, textarea, select, button) { scroll-margin-top: calc(var(--mast) + 52px + var(--s4)); }
+/* with the corrections' notice, which takes three lines on a phone */
+.labels form:has(.labels-stay) :is(input, textarea, select, button) { scroll-margin-top: calc(var(--mast) + 9.5rem + var(--s4)); }
+/* a new label on its way to the server can't be edited */
+.labels form[aria-busy="true"] :is(.labels-head, .labels-part) { opacity: .6; }
+
+.labels-head { padding: var(--s5) 0; }
+.labels-kicker { margin: 0; color: var(--accent); }
+.labels-name { margin: var(--s2) 0 var(--s5); }
+.labels-name input {
+  font-family: var(--serif); font-size: 34px; line-height: 40px; font-weight: 380;
+  letter-spacing: -.02em; font-variation-settings: "opsz" 96, "SOFT" 30; padding: 4px 2px;
+}
+.labels-name input::placeholder { font-style: italic; font-weight: 300; }
+
+/* text that grows with what is written */
+.labels-text { display: block; resize: none; field-sizing: content; min-height: var(--touch); }
+.labels-question { font-family: var(--serif); font-size: 20px; line-height: 28px; }
+
+.labels-part { padding: var(--s5) 0; border-top: 1px solid var(--rule); min-width: 0; }
+.labels-heading {
+  font-family: var(--serif); font-size: var(--fs-h3); line-height: var(--lh-h3); font-weight: 400;
+  letter-spacing: normal; font-variation-settings: normal; margin: 0 0 var(--s3);
+}
+.labels-note {
+  font-family: var(--serif); font-style: italic; font-size: 15px; line-height: 20px; color: var(--muted);
+  margin-top: var(--s2); max-width: 36em;
+}
+.labels-part-lead { margin: 0 0 var(--s4); }
+.labels-kind { font-family: var(--serif); font-size: 20px; line-height: 28px; }
+.labels-meanings, .labels-tags { display: grid; gap: var(--s5); }
+
+/* the options: the name beside its arrows and cross, its meaning under it */
+.labels-options { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s5); }
+.labels-option { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s1); align-items: start; }
+.labels-option-name > input, .labels-levels .labels-text { font-family: var(--serif); font-size: 20px; }
+.labels-levels .labels-text { line-height: 28px; }
+.labels-option-meaning { grid-column: 1 / -1; }
+.labels-option-meaning > textarea { border-bottom-color: var(--rule); }
+.labels-option-actions { display: flex; }
+.labels-option-actions .btn-icon { font-family: var(--serif); }
+.labels-option-actions .btn-icon:last-child { font-size: 26px; }
+.labels-levels { gap: var(--s3); }
+.labels-levels .labels-option { grid-template-columns: 1.5rem minmax(0, 1fr) auto; }
+.labels-option-no { font-family: var(--serif); font-size: 20px; line-height: 28px; padding-top: 8px; color: var(--muted); }
+.labels-add { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); margin-top: var(--s3); }
+.labels-add .labels-note { margin-top: 0; }
+
+/* the tags */
+.labels-switch { display: flex; align-items: center; gap: var(--s3); min-height: var(--touch); font-size: 16px; line-height: 24px; cursor: pointer; }
+.labels-switch input { flex: none; margin: 0; }
+.labels-tags { margin-top: var(--s5); }
+.labels-cutoff { display: flex; align-items: baseline; gap: var(--s1); }
+.labels-cutoff input { width: 3.5em; text-align: right; }
+@media (min-width: 560px) {
+  .labels-tags { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .labels-tags > :first-child { grid-column: 1 / -1; }
+}
+.labels-tags .field-label { overflow-wrap: anywhere; }
+.labels-new-tag { display: grid; gap: var(--s5); }
+.labels-new-tag > .sheet-actions { margin-top: 0; }
+
+.labels-counts { font-family: var(--serif); font-size: var(--fs-text); line-height: var(--lh-text); font-variant-numeric: lining-nums; }
+.labels-delete { padding-top: var(--s3); border-top: 3px double var(--rule-strong); }
+
+/* ---------- running and trying it ---------- */
+/* laid out by products/run.css */
+.labels-run-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s5); }
+.labels-try { display: grid; gap: var(--s4); justify-items: start; }
+.labels-try > .field { width: 100%; }
+.labels-try .btn[aria-disabled="true"] { opacity: .55; cursor: progress; }
+.labels-tried-outcome { margin-top: var(--s5); }
+/* under the outcome, which has room below it */
+.labels-tried-old { margin-top: 0; padding-bottom: var(--s4); }
+.labels-tried { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule-strong); }
+.labels-tried-food {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 42%); gap: var(--s1) var(--s4);
+  padding: var(--s3) 0; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere;
+}
+.labels-tried-name { font-family: var(--serif); font-size: 17px; line-height: 24px; font-variation-settings: "opsz" 18; }
+.labels-tried-groups { font-family: var(--sans); font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--muted); }
+.labels-tried-top { text-align: right; font-size: var(--fs-sm); line-height: var(--lh-sm); }
+.labels-tried-top > b { display: block; font-family: var(--serif); font-size: 21px; line-height: 24px; font-weight: 500; }
+.labels-tried-rest {
+  grid-column: 1 / -1; list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0 var(--s4);
+  font-size: var(--fs-sm); line-height: var(--lh-sm); color: var(--ink-2); font-variant-numeric: lining-nums tabular-nums;
+}
+.labels-tried-rest b { font-weight: 600; color: var(--ink); white-space: nowrap; }
+.labels-tried-levels { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); margin: 0; }
+.labels-tried-levels > div { min-width: 2.5rem; }
+.labels-tried-levels dt { color: var(--muted); }
+.labels-tried-levels dd { margin: 0; }
+.labels-tried-levels + p { align-self: end; }
+
+/* ---------- the corrections ---------- */
+.labels-correction {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s4); align-items: start;
+  padding: var(--s3) 0; border-bottom: 1px solid var(--rule);
+}
+.labels-correction-food {
+  grid-column: 1 / -1; font-family: var(--serif); font-size: 17px; line-height: 24px; font-variation-settings: "opsz" 18;
+  overflow-wrap: anywhere;
+}
+.labels-correction select[aria-disabled="true"] { opacity: .55; cursor: progress; }
+@media (min-width: 560px) {
+  .labels-correction { grid-template-columns: minmax(0, 1fr) minmax(0, 16rem) auto; }
+  .labels-correction-food { grid-column: auto; padding-top: 10px; }
+}
+
+@media (min-width: 768px) {
+  .labels-name input { font-size: 44px; line-height: 48px; }
+}
